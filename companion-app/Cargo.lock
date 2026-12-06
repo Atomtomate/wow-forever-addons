@@ -1192,6 +1192,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "forever-friends-headless"
+version = "0.0.1"
+dependencies = [
+ "forever-friends-core",
+ "tempfile",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

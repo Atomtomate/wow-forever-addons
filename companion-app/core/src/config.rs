@@ -154,6 +154,13 @@ pub struct State {
     /// Whether the hub revoked this device.
     #[serde(skip_serializing_if = "is_false")]
     pub revoked: bool,
+    /// Unix seconds of the last answer from the hub, for `status`; not in the Go program.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub heard: i64,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 fn is_false(b: &bool) -> bool {
@@ -188,6 +195,7 @@ impl State {
             roster_etag: jsonio::str_field(e, "roster_etag")?.unwrap_or("").to_owned(),
             roster_hash: jsonio::str_field(e, "roster_hash")?.unwrap_or("").to_owned(),
             revoked: jsonio::bool_field(e, "revoked")?.unwrap_or(false),
+            heard: jsonio::i64_field(e, "heard")?.unwrap_or(0),
         })
     }
 }

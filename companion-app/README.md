@@ -27,8 +27,9 @@ Windows.
 
 ## Layout
 
-`core/` is `forever-friends-core`: logic with no Tauri or GUI dependency, tested alone. `app/` is
-`forever-friends`, the thin Tauri shell (`src/`, the plain HTML page in `ui/`, `capabilities/`,
+`core/` is `forever-friends-core`: logic with no Tauri or GUI dependency, tested alone.
+`headless/` is `forever-friends-headless`, the companion without a window for the Steam Deck
+(below). `app/` is `forever-friends`, the thin Tauri shell (`src/`, the plain HTML page in `ui/`, `capabilities/`,
 `tauri.conf.json`, `icons/`: see `ASSETS.md`). The app's own operating-system differences are
 functions in `app/src/platform.rs`; the core's (process list, case rules, install candidates) are
 in `core/src/platform/`. Dependencies follow the rule in the root `CLAUDE.md`; the app uses `tauri`,
@@ -49,6 +50,7 @@ that the Go code generated.
 | `platform` | `platform` | The process list (`/proc`, toolhelp, or none), case folding, Windows install candidates. |
 | `instance` | `instance` | One companion per user (a lock), and the stop-request file. |
 | (new) | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
+| `syncer` | `syncer` | The background loop: when to sync, the outage report, what each answer does (piece 9). |
 
 Things to know:
 
@@ -145,6 +147,50 @@ Evaluation.
 |---|---------|------------|
 | 15 | Make sure "Start with Windows" is **on** again. Quit nothing: leave the app running. Uninstall from Settings, Apps. | Did the uninstaller close the running app, or ask you to? |
 | 16 | Look at what is left. Task Manager, Startup apps: is a "Forever Friends" entry still listed? Then open each of these in File Explorer: `%LOCALAPPDATA%\Forever Friends` (the install folder), `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (the web view's data), `%APPDATA%\io.github.atomtomate.foreverfriends` (holds `first-start-done`). Also the Start menu. | For each: still there? (Note: the uninstaller removes the two data folders only if you tick its "delete application data" box; say whether you ticked it.) |
+
+## On a Steam Deck
+
+`forever-friends-headless` does the companion's jobs with no window, as a `systemctl --user`
+service, because Game Mode has no tray and no desktop autostart (D10). The owner sets it up once,
+in Desktop Mode, in Konsole (or over `ssh`); the father then just plays.
+
+```sh
+mkdir -p ~/.local/bin && cd ~/.local/bin
+base=https://github.com/Atomtomate/wow-forever-addons/releases/download/headless-v0.0.1
+curl -LO $base/forever-friends-headless-linux-x86_64 -LO $base/forever-friends-headless-linux-x86_64.sha256
+sha256sum -c forever-friends-headless-linux-x86_64.sha256
+mv forever-friends-headless-linux-x86_64 forever-friends-headless && chmod +x forever-friends-headless
+./forever-friends-headless setup --hub https://<the site> --game "<the _forever_ folder>"   # press Link on the site
+./forever-friends-headless service install
+./forever-friends-headless status
+```
+
+The `_forever_` folder is usually under
+`~/.local/share/Steam/steamapps/compatdata/<number>/pfx/drive_c/Program Files (x86)/World of Warcraft/`
+(S3 below finds it). The binary is static (musl): it needs nothing from SteamOS.
+
+| Command | What it does |
+|---|---|
+| `setup` | Links the PC (prints the code and the address to approve it at, then waits) and installs the addon. Without a dialogue: `--hub URL` or `FF_HUB`, `--game DIR` or `FF_GAME`, optionally `--name NAME` or `FF_NAME` (default: the hostname). Whatever is missing is asked on the terminal; with no terminal it stops and names the flag. Exit 0 linked, 1 failed, 2 the code expired or was declined. Run again, it keeps the link and updates the addon. |
+| `run` | The loop the service runs: installs or updates the carried addon, then syncs (characters on change, "game running" every minute, the member list, outages). Log: `~/.config/forever-friends/companion.log`. |
+| `status` | What it sees, in plain lines: link, last answer from the site, the game folder and how its folders are spelled, the addon's version, the SavedVariables files and their age, whether the game runs and by which rule, the service. **The one command to run when something looks wrong.** |
+| `service install` / `service remove` | Writes, enables and starts (or stops and deletes) `~/.config/systemd/user/forever-friends.service`. Only once linked. No `sudo`. |
+| `remove [--yes]` | Unlinks the PC, removes the service, both addon folders and the settings; leaves the program file. |
+
+Every command takes `--config-dir DIR` (`FF_CONFIG_DIR`). An installer runs `setup` with the
+flags, then `service install`.
+
+Expected, **not yet observed on a Deck** (check with `status`, and the table below):
+
+- That the game is seen as running under Proton (S1, S1b). If not, `status` says
+  "Game running: no" and everything else still works: the father just never shows as in game.
+- That a user service runs while the Deck is in Game Mode: from another PC, `ssh` in during
+  play and run `status` (the service should be `active`).
+- That it survives a SteamOS update: `~/.config` and `~/.local` live on `/home`, which an
+  update keeps; run `status` after the next one.
+- Lingering is not switched on: the service runs while the `deck` user is logged in, which Game
+  Mode does by itself. If it is found stopped after a reboot into Game Mode, that is the cause.
+- `systemctl stop` ends the program at once; its files are written whole or not at all.
 
 ## Verify on a Steam Deck
 

@@ -151,18 +151,23 @@ pub fn worth_reading(exe: &str, comm: &str) -> bool {
     WINE_LOADERS.iter().any(|l| base.eq_ignore_ascii_case(l)) || name_matches("", comm, GAME_EXE_NAMES)
 }
 
-fn is_game(p: &ProcessFacts, game_dir: &str, rules: &Rules) -> bool {
+fn is_game(p: &ProcessFacts, game_dir: &str, rules: &Rules) -> Option<&'static str> {
     let prefix = format!(
         "{}{}",
         norm(rules.style, rules.fold_case, game_dir),
         rules.style.separator()
     );
     if !p.exe.is_empty() && norm(rules.style, rules.fold_case, &p.exe).starts_with(&prefix) {
-        return true;
+        return Some("native");
     }
-    rules.style == Style::Unix
-        && (wine_path_inside(&p.argv0, game_dir)
-            || (!p.cwd.is_empty() && within_ci(&p.cwd, game_dir) && name_matches(&p.argv0, &p.comm, GAME_EXE_NAMES)))
+    if rules.style != Style::Unix {
+        return None;
+    }
+    if wine_path_inside(&p.argv0, game_dir) {
+        return Some("Wine, by path");
+    }
+    (!p.cwd.is_empty() && within_ci(&p.cwd, game_dir) && name_matches(&p.argv0, &p.comm, GAME_EXE_NAMES))
+        .then_some("Wine, fallback")
 }
 
 /// Whether any process is the game running from one of `game_dirs`.
@@ -182,7 +187,14 @@ fn is_game(p: &ProcessFacts, game_dir: &str, rules: &Rules) -> bool {
 ///    **and** the first argument's base name, or the kernel name, is [`GAME_EXE_NAMES`]. The
 ///    name check keeps launcher helpers that sit in the game folder while patching from counting.
 pub fn running(procs: &[ProcessFacts], game_dirs: &[&str], rules: &Rules) -> bool {
-    procs.iter().any(|p| game_dirs.iter().any(|g| is_game(p, g, rules)))
+    running_by(procs, game_dirs, rules).is_some()
+}
+
+/// [`running`], naming the rule that matched: `native`, `Wine, by path` or `Wine, fallback`.
+pub fn running_by(procs: &[ProcessFacts], game_dirs: &[&str], rules: &Rules) -> Option<&'static str> {
+    procs
+        .iter()
+        .find_map(|p| game_dirs.iter().find_map(|g| is_game(p, g, rules)))
 }
 
 #[cfg(test)]
@@ -315,7 +327,7 @@ mod tests {
             "Wow.exe",
             DECK_GAME,
         );
-        assert!(running(&[p], &[DECK_GAME], &unix_rules()));
+        assert_eq!(running_by(&[p], &[DECK_GAME], &unix_rules()), Some("Wine, by path"));
         let z = wine(&format!("Z:{}/Wow.exe", DECK_GAME.replace('/', "\\")), "Wow.exe", "/");
         assert!(running(&[z], &[DECK_GAME], &unix_rules()));
     }
@@ -323,7 +335,7 @@ mod tests {
     #[test]
     fn proton_game_by_name() {
         let p = wine("Wow.exe", "Wow.exe", DECK_GAME);
-        assert!(running(&[p], &[DECK_GAME], &unix_rules()));
+        assert_eq!(running_by(&[p], &[DECK_GAME], &unix_rules()), Some("Wine, fallback"));
         let by_comm = wine("", "wow.exe", &format!("{DECK_GAME}/Cache"));
         assert!(running(&[by_comm], &[DECK_GAME], &unix_rules()));
     }

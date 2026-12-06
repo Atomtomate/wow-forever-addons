@@ -1,15 +1,17 @@
 name: Release
-# A release is a tag. The tag must be "v" plus the "## Version" line of the addon's .toc: the
-# addon and the companion share that one number. workflow_dispatch builds the files and keeps them
-# as a run artifact without publishing anything.
+# A release is a tag. A "v" tag must be "v" plus the "## Version" line of the addon's .toc: the
+# addon and the Go companion share that one number. A "headless-v" tag must be "headless-v" plus
+# the version in companion-app/Cargo.toml and releases only the headless Linux program (D10).
+# workflow_dispatch builds both and keeps them as run artifacts without publishing anything.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "headless-v*"]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   release:
+    if: github.ref_type != 'tag' || startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,3 +46,40 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+
+  # The Steam Deck's program: static (musl), so it runs on SteamOS without any library from it.
+  headless:
+    if: github.ref_type != 'tag' || startsWith(github.ref_name, 'headless-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion-app
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is headless-v plus the workspace version
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "headless-v$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME is not headless-v$v (the version in companion-app/Cargo.toml)"
+            exit 1
+          fi
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo test -p forever-friends-core -p forever-friends-headless --locked
+      - name: Build
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl -p forever-friends-headless
+          mkdir dist
+          cp target/x86_64-unknown-linux-musl/release/forever-friends-headless dist/forever-friends-headless-linux-x86_64
+          strip dist/forever-friends-headless-linux-x86_64
+          (cd dist && sha256sum forever-friends-headless-linux-x86_64 > forever-friends-headless-linux-x86_64.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: forever-friends-headless-linux-x86_64
+          path: companion-app/dist/*
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes "The Forever Friends companion without a window, for Linux x86_64 and the Steam Deck. See companion-app/README.md, On a Steam Deck."
