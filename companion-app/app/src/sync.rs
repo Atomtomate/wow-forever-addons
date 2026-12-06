@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use forever_friends_core::clock::{CancelFlag, Sleeper, SystemClock, SystemSleeper};
-use forever_friends_core::config::{ConfigDir, default_dir};
+use forever_friends_core::config::ConfigDir;
 use forever_friends_core::gamefind;
 use forever_friends_core::key::OsKeys;
 use forever_friends_core::link;
 use forever_friends_core::pathx::{self, Style};
-use forever_friends_core::platform::{game_candidates, host_process_source};
-use forever_friends_core::service::{self, Event, Stopped};
+use forever_friends_core::platform::{default_dir, game_candidates, host_name, host_process_source};
+use forever_friends_core::service::{self, Event};
 use forever_friends_core::transport::ureq::UreqTransport;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -22,8 +22,6 @@ use crate::view::{self, Form, View};
 
 /// What the window was last told; managed state.
 pub struct Current(pub Mutex<View>);
-
-const UNLINKED: &str = "This PC is no longer linked to the site. Connect it again.";
 
 fn state(app: &AppHandle) -> &'static str {
     app.state::<Current>().0.lock().unwrap_or_else(|e| e.into_inner()).state
@@ -35,13 +33,12 @@ fn publish(app: &AppHandle, v: View) {
     let _ = app.emit("view", v);
 }
 
-fn config_dir() -> ConfigDir {
+const NO_DIR: &str = "Cannot find a place on this PC to keep the settings, so setup cannot start.";
+
+fn config_dir() -> Option<ConfigDir> {
     let env = |k: &str| std::env::var(k).ok();
-    ConfigDir::new(
-        env("FF_CONFIG_DIR")
-            .filter(|v| !v.is_empty())
-            .map_or_else(|| default_dir(env), Into::into),
-    )
+    let given = env("FF_CONFIG_DIR").filter(|v| !v.is_empty()).map(Into::into);
+    given.or_else(|| default_dir(env)).map(ConfigDir::new)
 }
 
 /// The setup form as the saved settings leave it, with the game folder found if it is not saved.
@@ -65,7 +62,9 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     let flag = app.state::<CancelFlag>().inner().clone();
     std::thread::spawn(move || {
-        let dir = config_dir();
+        let Some(dir) = config_dir() else {
+            return publish(&app, View::form(Some(NO_DIR.into()), Form::default()));
+        };
         let transport = UreqTransport::new(Duration::from_secs(20));
         let procs = host_process_source();
         let sleeper = SystemSleeper::new(flag);
@@ -82,16 +81,20 @@ pub fn start(app: &AppHandle) {
                     publish(&app, view::rows(roster, in_game));
                 }
             });
-            let shown = state(&app);
-            let (view, wait) = match stopped {
-                Stopped::Cancelled => return,
-                Stopped::AlreadyRunning => (View::of("elsewhere"), 60),
-                Stopped::Unlinked => (View::form(Some(UNLINKED.into()), form(&dir)), 5),
-                Stopped::NotLinked | Stopped::Unusable(_) => (View::form(None, form(&dir)), 5),
+            let Some((next, note, wait)) = view::after(&stopped) else {
+                return;
             };
             // The form and a link in progress are the member's to finish; this never replaces them.
-            if shown != view.state && shown != "linking" {
-                publish(&app, view);
+            let shown = state(&app);
+            if shown != next && shown != "linking" {
+                publish(
+                    &app,
+                    if next == "elsewhere" {
+                        View::of(next)
+                    } else {
+                        View::form(note, form(&dir))
+                    },
+                );
             }
             if sleeper.sleep(Duration::from_secs(wait)).is_err() {
                 return;
@@ -110,7 +113,10 @@ pub fn connect(app: &AppHandle, hub: String, game: String) {
     let flag = app.state::<CancelFlag>().inner().clone();
     std::thread::spawn(move || {
         publish(&app, View::of("linking"));
-        let (dir, ua) = (config_dir(), service::user_agent());
+        let Some(dir) = config_dir() else {
+            return publish(&app, View::form(Some(NO_DIR.into()), Form { hub, game }));
+        };
+        let ua = service::user_agent();
         let transport = UreqTransport::new(Duration::from_secs(20));
         let sleeper = SystemSleeper::new(flag);
         let env = link::Env {
@@ -120,13 +126,8 @@ pub fn connect(app: &AppHandle, hub: String, game: String) {
             sleeper: &sleeper,
             keys: &OsKeys,
         };
-        let name = crate::platform::host_name();
-        let req = service::SetUp {
-            hub: &hub,
-            game: &game,
-            name: &name,
-        };
-        let done = service::set_up(&env, &dir, &req, &mut |c| {
+        let name = host_name();
+        let done = service::set_up(&env, &dir, &hub, &game, &name, &mut |c| {
             let view = View {
                 code: Some(c.code.clone()),
                 url: Some(c.url.clone()),
@@ -134,12 +135,11 @@ pub fn connect(app: &AppHandle, hub: String, game: String) {
             };
             publish(&app, view);
         });
-        publish(
-            &app,
-            match done {
-                Ok(_) => View::of("starting"),
-                Err(e) => View::form(Some(e.to_string()), Form { hub, game }),
-            },
-        );
+        match done {
+            // A sync may have answered already: the list stays.
+            Ok(_) if state(&app) == "list" => {}
+            Ok(_) => publish(&app, View::of("starting")),
+            Err(e) => publish(&app, View::form(Some(view::plain(&e)), Form { hub, game })),
+        }
     });
 }

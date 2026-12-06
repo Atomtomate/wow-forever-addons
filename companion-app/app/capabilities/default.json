@@ -6,7 +6,6 @@
     "allow-get-view",
     "allow-connect",
     "allow-pick-folder",
-    "core:event:allow-listen",
-    "core:event:allow-unlisten"
+    "core:event:allow-listen"
   ]
 }

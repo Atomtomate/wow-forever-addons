@@ -1,5 +1,7 @@
 //! What the window shows, made from what the hub said. No Tauri here, so it is tested alone.
 
+use forever_friends_core::link::LinkError;
+use forever_friends_core::service::{SetUpError, Stopped};
 use forever_friends_core::wire::{InGame, Roster};
 use serde::Serialize;
 
@@ -13,7 +15,7 @@ pub struct Row {
 }
 
 /// What the setup form starts with.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Form {
     pub hub: String,
     pub game: String,
@@ -22,7 +24,7 @@ pub struct Form {
 /// The page's whole state. `state` is one of `starting`, `list`, `not_set_up` (with a `form`),
 /// `linking` (with the `code` and its `url` once the site has given them) and `elsewhere`;
 /// `count` is `None` when the hub does not say who is in game; `note` is what went wrong.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct View {
     pub state: &'static str,
     pub count: Option<usize>,
@@ -37,12 +39,7 @@ impl View {
     pub fn of(state: &'static str) -> Self {
         Self {
             state,
-            count: None,
-            rows: Vec::new(),
-            note: None,
-            form: None,
-            code: None,
-            url: None,
+            ..Self::default()
         }
     }
 
@@ -63,6 +60,39 @@ impl View {
             ("linking", _) => "Setting up".into(),
             _ => "Forever Friends".into(),
         }
+    }
+}
+
+const UNLINKED: &str = "This PC is no longer linked to the site. Connect it again.";
+
+/// What the window shows once the loop stopped, and how many seconds until it looks again: the
+/// state, a note for the form, the wait. `None` when the app is quitting.
+pub fn after(stopped: &Stopped) -> Option<(&'static str, Option<String>, u64)> {
+    Some(match stopped {
+        Stopped::Cancelled => return None,
+        Stopped::AlreadyRunning => ("elsewhere", None, 60),
+        Stopped::Unlinked | Stopped::Removed => ("not_set_up", Some(UNLINKED.into()), 5),
+        Stopped::Unusable(why) => ("not_set_up", Some(why.clone()), 5),
+        Stopped::NotLinked => ("not_set_up", None, 5),
+    })
+}
+
+/// A setup failure in plain words, with what to do next.
+pub fn plain(e: &SetUpError) -> String {
+    match e {
+        SetUpError::Game => format!("{e} Pick the folder named _forever_ inside World of Warcraft."),
+        SetUpError::Address(why) => {
+            format!("The site address does not look right ({why}). Copy it from the site's Companion page.")
+        }
+        SetUpError::Expired => "The code expired or was declined. Press Connect for a new one.".into(),
+        SetUpError::Link(LinkError::Busy) => "The site is busy. Try again in a few minutes.".into(),
+        SetUpError::Link(LinkError::Unreachable(why)) => format!(
+            "Could not reach the site ({why}). Check the address and the internet connection, then press Connect again."
+        ),
+        SetUpError::Link(LinkError::Rejected(why)) => {
+            format!("The site refused this PC ({why}). Check the address and try again.")
+        }
+        e => format!("{e} Press Connect to try again."),
     }
 }
 
@@ -148,6 +178,21 @@ mod tests {
         );
         assert_eq!((v.state, v.count), ("list", Some(2)));
         assert_eq!(v.line(), "2 in game");
+    }
+
+    #[test]
+    fn what_stopped_decides_the_window_and_the_wait() {
+        assert_eq!(after(&Stopped::Cancelled), None);
+        assert_eq!(after(&Stopped::AlreadyRunning), Some(("elsewhere", None, 60)));
+        assert_eq!(after(&Stopped::NotLinked), Some(("not_set_up", None, 5)));
+        let gone = after(&Stopped::Removed).expect("shown");
+        assert!(gone.1.expect("note").contains("no longer linked"));
+        assert_eq!(
+            after(&Stopped::Unusable("key".into())).and_then(|a| a.1).as_deref(),
+            Some("key")
+        );
+        let said = plain(&SetUpError::Link(LinkError::Unreachable("timeout".into())));
+        assert!(said.contains("timeout") && said.ends_with("press Connect again."));
     }
 
     #[test]

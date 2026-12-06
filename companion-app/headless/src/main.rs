@@ -5,7 +5,7 @@
 use forever_friends_core::app_log;
 use forever_friends_core::clock::{CancelFlag, Clock, Sleeper, SystemClock, SystemSleeper, format_utc};
 use forever_friends_core::config::{
-    self, CONFIG_FILE, Config, ConfigDir, KEY_FILE, LOCK_FILE, LOG_FILE, STATE_FILE, STOP_FILE,
+    CONFIG_FILE, Config, ConfigDir, KEY_FILE, LOCK_FILE, LOG_FILE, STATE_FILE, STOP_FILE,
 };
 use forever_friends_core::gamefind::ProcessSource;
 use forever_friends_core::hub::{Client, Outcome, parse_origin};
@@ -117,10 +117,15 @@ fn main() -> ExitCode {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env("HOME").unwrap_or_default()).join(".config"));
-    let dir_path = opts
+    let Some(dir_path) = opts
         .config_dir
         .clone()
-        .map_or_else(|| config::default_dir(env), PathBuf::from);
+        .map(PathBuf::from)
+        .or_else(|| platform::default_dir(env))
+    else {
+        eprintln!("Cannot tell where to keep the settings (HOME is not set): give --config-dir.");
+        return ExitCode::FAILURE;
+    };
     let transport = UreqTransport::new(Duration::from_secs(20));
     let procs = platform::host_process_source();
     let sleeper = SystemSleeper::new(CancelFlag::new());
@@ -140,9 +145,7 @@ fn main() -> ExitCode {
         dir_path,
         unit_dir: base.join("systemd").join("user"),
         exe: std::env::current_exe().unwrap_or_default(),
-        hostname: std::fs::read_to_string("/proc/sys/kernel/hostname")
-            .map(|h| h.trim().to_owned())
-            .unwrap_or_default(),
+        hostname: platform::host_name(),
         transport: &transport,
         clock: Arc::new(SystemClock),
         sleeper: &sleeper,
@@ -221,13 +224,9 @@ fn setup(c: &mut Ctx<'_>, o: &Opts) -> u8 {
         keys: c.keys,
     };
     let name = o.name.as_deref().unwrap_or(&c.hostname);
-    let req = service::SetUp {
-        hub: &hub,
-        game: game.as_deref().unwrap_or_default(),
-        name,
-    };
     let out = &mut *c.out;
-    let done = service::set_up(&env, &c.dir, &req, &mut |code| {
+    let game = game.as_deref().unwrap_or_default();
+    let done = service::set_up(&env, &c.dir, &hub, game, name, &mut |code| {
         let _ = writeln!(out, "Your code: {}", code.code);
         let _ = writeln!(
             out,
@@ -264,13 +263,13 @@ fn setup(c: &mut Ctx<'_>, o: &Opts) -> u8 {
             say!(c, "{e} Give it with --game or FF_GAME.");
             1
         }
+        Err(service::SetUpError::Expired) => {
+            say!(c, "The code expired or was declined. Run setup again for a new one.");
+            2
+        }
         Err(e) => {
             say!(c, "{e}");
-            if matches!(e, service::SetUpError::Expired) {
-                2
-            } else {
-                1
-            }
+            1
         }
     }
 }
@@ -301,6 +300,10 @@ fn run(c: &mut Ctx<'_>) -> u8 {
                 c,
                 "This PC is no longer linked to the site. Run setup to link it again."
             );
+            0
+        }
+        Stopped::Removed => {
+            say!(c, "The site no longer knows this PC. Run setup to link it again.");
             0
         }
         Stopped::NotLinked => {

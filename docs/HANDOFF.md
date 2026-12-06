@@ -19,7 +19,7 @@ calls. Piece 4 below is done by it except the §5 lines noted there.
   the window says "last on". A `/reload` after logging in makes it the current one. Removing the
   character from the window is one line in `companion-app/app/ui/main.js`.
 - **Verify on the PC:** the owner runs the new five-minute list in `companion-app/README.md`
-  (its "Verify on the PC", eleven rows) on Windows, from the installer artifact of the pull
+  (its "Verify on the PC", ten rows) on Windows, from the installer artifact of the pull
   request's CI run. Nothing in the window has been seen on a real display.
 - **Left:** the hub sends `in_game` (hub repository); after setup the window does not repeat
   "restart the game once" (the line is in headless `setup` only); the window cannot cancel a link
@@ -27,6 +27,9 @@ calls. Piece 4 below is done by it except the §5 lines noted there.
   "Getting the list from the site..." at first); autostart is still the skeleton's toggle;
   `docs/CONTRACT.md` §5 still owes the installer folder, the autostart entry, the app's data
   folder and the web view's cache before any release to members.
+- **Deck asymmetry, noted not coded:** the unit has `Restart=on-failure`, and a headless `run` that finds
+  the app holding the lock exits 0 and is not restarted, while the app takes over from headless.
+  Only Desktop Mode can have both.
 - Earlier, unchanged: the headless program is in the pull request from `companion-app/headless-deck`.
   Before anyone relies on it on the Deck: the owner pushes `headless-v0.0.1` after the merge, runs
   "On a Steam Deck" and "Verify on a Steam Deck" in `companion-app/README.md` (S1 to S6 and the

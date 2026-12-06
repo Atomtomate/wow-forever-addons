@@ -21,7 +21,9 @@
     var li = add(parent, "li", "", "");
     add(li, "span", "name", row.name);
     if (row.in_game) {
-      add(li, "span", "dim", row.character ? "in game, last on " + row.character : "in game");
+      var said = "in game";
+      if (row.character) { said += ", last on " + row.character; } // D8 revised 2026-12-06: delete this line to drop the character
+      add(li, "span", "dim", said);
     } else if (row.character) {
       add(li, "span", "dim", "main: " + row.character);
     }
@@ -47,12 +49,10 @@
     add(list, "p", "", "To see your friends, link this PC to the site once.");
     var hub = field(list, "The site\u2019s address, for example https://example.org", view.form.hub);
     var game = field(list, "The game folder (the _forever_ folder inside World of Warcraft)", view.form.game);
-    if (!view.form.game) {
-      var choose = add(list, "button", "", "Choose\u2026");
-      choose.addEventListener("click", function () {
-        tauri.core.invoke("pick_folder").then(function (path) { if (path) { game.value = path; } }).catch(function () {});
-      });
-    }
+    var choose = add(list, "button", "quiet", "Choose\u2026");
+    choose.addEventListener("click", function () {
+      tauri.core.invoke("pick_folder").then(function (path) { if (path) { game.value = path; } }).catch(function () {});
+    });
     var go = add(list, "button", "", "Connect");
     go.addEventListener("click", function () {
       go.disabled = true;
@@ -77,12 +77,14 @@
       linking(list, view);
     }
     if (view.state !== "list") { return; }
-    if (view.count === null) {
-      group(list, "", view.rows);
+    var here = view.rows.filter(function (r) { return r.in_game; });
+    var rest = view.rows.filter(function (r) { return !r.in_game; });
+    if (!here.length) {
+      group(list, "", rest);
       return;
     }
-    group(list, "In game", view.rows.filter(function (r) { return r.in_game; }));
-    group(list, "Everyone", view.rows.filter(function (r) { return !r.in_game; }));
+    group(list, "In game", here);
+    group(list, "Everyone else", rest);
   }
 
   // No right-click menu: this is an app window, not a web page.

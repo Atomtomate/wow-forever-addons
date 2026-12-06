@@ -11,7 +11,7 @@ use crate::gamefind::{ProcessFacts, ProcessSource, Rules};
 use crate::pathx::{self, Style};
 use std::ffi::OsString;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub use proc_linux::ProcFs;
 #[cfg(windows)]
@@ -79,6 +79,34 @@ pub fn windows_game_candidates(env: impl Fn(&str) -> Option<OsString>) -> Vec<St
         .collect()
 }
 
+/// Where a program keeps its config folder unless told otherwise (`docs/CONTRACT.md` §5), from
+/// the environment through `env` so a test passes its own. `None` when the variable it needs is
+/// unset or empty: the key must never land in the working folder.
+pub fn default_dir(env: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let var = |k: &str| env(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        Some(var("LOCALAPPDATA")?.join("ForeverFriends"))
+    } else if cfg!(target_os = "macos") {
+        Some(var("HOME")?.join("Library/Application Support/forever-friends"))
+    } else {
+        Some(
+            var("XDG_CONFIG_HOME")
+                .or_else(|| Some(var("HOME")?.join(".config")))?
+                .join("forever-friends"),
+        )
+    }
+}
+
+/// What this PC is called on the site: the computer's name, or "PC".
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| fs::read_to_string("/proc/sys/kernel/hostname"))
+        .map(|n| n.trim().to_owned())
+        .ok()
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "PC".to_owned())
+}
+
 /// The process source of the system this build runs on.
 #[cfg(windows)]
 pub fn host_process_source() -> Box<dyn ProcessSource> {
@@ -103,6 +131,25 @@ mod tests {
 
     fn env(vars: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<OsString> {
         move |k| vars.iter().find(|(n, _)| *n == k).map(|(_, v)| OsString::from(*v))
+    }
+
+    #[test]
+    fn default_dir_follows_the_systems_habit_and_never_goes_relative() {
+        let vars = |k: &str| match k {
+            "HOME" => Some("/h".to_owned()),
+            "XDG_CONFIG_HOME" => Some(String::new()),
+            "LOCALAPPDATA" => Some("L".to_owned()),
+            _ => None,
+        };
+        let want = if cfg!(windows) {
+            "L/ForeverFriends"
+        } else if cfg!(target_os = "macos") {
+            "/h/Library/Application Support/forever-friends"
+        } else {
+            "/h/.config/forever-friends"
+        };
+        assert_eq!(default_dir(vars), Some(PathBuf::from(want)));
+        assert_eq!(default_dir(|_| Some(String::new())), None);
     }
 
     #[test]

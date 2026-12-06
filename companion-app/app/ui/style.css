@@ -81,6 +81,8 @@ button {
   cursor: pointer;
 }
 
+button.quiet { color: var(--accent); background: transparent; border: 1px solid var(--line); }
+
 button:disabled { opacity: 0.6; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 

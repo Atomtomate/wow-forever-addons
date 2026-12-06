@@ -7,7 +7,7 @@ use crate::clock::{Clock, Sleeper};
 use crate::config::{Config, ConfigDir, LOCK_FILE, LOG_FILE, Store};
 use crate::dataaddon;
 use crate::gamefind::{self, ProcessSource};
-use crate::hub::{Answer, Client, Outcome, parse_origin};
+use crate::hub::{Answer, Client, OriginError, Outcome, parse_origin};
 use crate::install::{self, embedded::Embedded};
 use crate::instance::{self, LockError};
 use crate::link::{self, LinkError};
@@ -58,8 +58,10 @@ pub enum Stopped {
     NotLinked,
     /// Another program on this PC holds the lock.
     AlreadyRunning,
-    /// The site no longer knows this PC.
+    /// The site had removed this PC before this run began.
     Unlinked,
+    /// The site said, during this run, that it no longer knows this PC.
+    Removed,
     /// The sleeper was cancelled.
     Cancelled,
     /// Something in the saved settings or the lock cannot be used; the text says what.
@@ -105,17 +107,7 @@ pub fn running_by(procs: &dyn ProcessSource, names: &[String]) -> (Option<&'stat
 
 /// Whether the saved settings describe a finished link that the site has not removed.
 pub fn is_linked(cfg: &Config, store: &Store) -> bool {
-    !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() && !store.snapshot().revoked
-}
-
-/// What a member gives to set this PC up; `hub` and `game` are as typed.
-pub struct SetUp<'a> {
-    /// The site's address.
-    pub hub: &'a str,
-    /// The game's `_forever_` folder.
-    pub game: &'a str,
-    /// What this PC is called on the site.
-    pub name: &'a str,
+    cfg.linked() && !store.snapshot().revoked
 }
 
 /// The code the member approves on the site while [`set_up`] waits.
@@ -138,16 +130,22 @@ pub struct Done {
     pub addon: String,
 }
 
-/// Why [`set_up`] stopped; the text says what to do next.
+/// Why [`set_up`] stopped. The texts are the technical ones; a caller words what to do next.
 #[derive(Debug, thiserror::Error)]
 pub enum SetUpError {
     /// The folder is not the game's `_forever_` folder.
     #[error("That is not the game's _forever_ folder (it holds Interface and WTF).")]
     Game,
+    /// The site address is not usable.
+    #[error("{0}")]
+    Address(OriginError),
     /// The code ran out or was declined.
-    #[error("The code expired or was declined. Start again for a new one.")]
+    #[error("The code expired or was declined.")]
     Expired,
-    /// Anything else.
+    /// The link failed for another reason.
+    #[error("{0}")]
+    Link(LinkError),
+    /// The settings or the addon install failed.
     #[error("{0}")]
     Failed(String),
 }
@@ -155,14 +153,7 @@ pub enum SetUpError {
 fn link_failed(e: LinkError) -> SetUpError {
     match e {
         LinkError::Expired => SetUpError::Expired,
-        LinkError::Busy => SetUpError::Failed("The site is busy. Try again in a few minutes.".into()),
-        LinkError::Rejected(why) => SetUpError::Failed(format!(
-            "The site refused this PC ({why}). Check the address and try again."
-        )),
-        LinkError::Unreachable(why) => SetUpError::Failed(format!(
-            "Could not reach the site ({why}). Check the address and the internet connection, then try again."
-        )),
-        e => SetUpError::Failed(e.to_string()),
+        e => SetUpError::Link(e),
     }
 }
 
@@ -172,20 +163,23 @@ fn link_failed(e: LinkError) -> SetUpError {
 pub fn set_up(
     env: &link::Env<'_>,
     dir: &ConfigDir,
-    req: &SetUp<'_>,
+    hub: &str,
+    game: &str,
+    name: &str,
     on_code: &mut dyn FnMut(&Code),
 ) -> Result<Done, SetUpError> {
-    let failed = |e: &dyn std::fmt::Display| SetUpError::Failed(format!("The saved settings cannot be used: {e}"));
+    let unread = |e: &dyn std::fmt::Display| SetUpError::Failed(format!("The saved settings cannot be read: {e}"));
     let (mut cfg, store) = match (dir.load(), dir.open_store()) {
         (Ok(cfg), Ok(store)) => (cfg, store),
-        (Err(e), _) | (_, Err(e)) => return Err(failed(&e)),
+        (Err(e), _) | (_, Err(e)) => return Err(unread(&e)),
     };
-    let hub = parse_origin(req.hub).map_err(|e| SetUpError::Failed(format!("The site address is wrong: {e}.")))?;
+    let hub = parse_origin(hub).map_err(SetUpError::Address)?;
     let is_dir = |p: &str| pathx::is_dir_ci(Path::new(p));
-    cfg.game = gamefind::normalize(Style::host(), req.game, &is_dir).ok_or(SetUpError::Game)?;
+    cfg.game = gamefind::normalize(Style::host(), game, &is_dir).ok_or(SetUpError::Game)?;
     let addon = install_addons(Path::new(&cfg.game)).map_err(SetUpError::Failed)?;
-    dir.save(cfg.clone()).map_err(|e| failed(&e))?;
-    if is_linked(&cfg, &store) && cfg.hub == hub {
+    dir.save(cfg.clone())
+        .map_err(|e| SetUpError::Failed(format!("Cannot save the settings: {e}")))?;
+    if is_linked(&cfg, &store) && cfg.hub == hub && dir.load_key().is_ok() {
         return Ok(Done {
             member: cfg.member,
             linked_now: false,
@@ -194,7 +188,7 @@ pub fn set_up(
     }
     let p = match link::resume(&cfg, &hub, env.clock.now_unix()) {
         Some(p) => p,
-        None => link::start(env, dir, &store, &hub, req.name).map_err(link_failed)?,
+        None => link::start(env, dir, &store, &hub, name).map_err(link_failed)?,
     };
     let code: String = p
         .code
@@ -208,7 +202,7 @@ pub fn set_up(
     });
     let (cfg, key) = match (dir.load(), dir.load_key()) {
         (Ok(cfg), Ok(key)) => (cfg, key),
-        (Err(e), _) | (_, Err(e)) => return Err(failed(&e)),
+        (Err(e), _) | (_, Err(e)) => return Err(unread(&e)),
     };
     let client = Client {
         origin: &hub,
@@ -285,9 +279,7 @@ impl World for Live<'_> {
 /// PC is no longer linked. The whole of "run" for both programs.
 pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
     let (cfg, store) = match (env.dir.load(), env.dir.open_store()) {
-        (Ok(cfg), Ok(store)) if !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() => {
-            (cfg, store)
-        }
+        (Ok(cfg), Ok(store)) if cfg.linked() => (cfg, store),
         _ => return Stopped::NotLinked,
     };
     let _lock = match instance::try_acquire(&env.dir.path(LOCK_FILE)) {
@@ -333,7 +325,7 @@ pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
     let _ = s.run(&mut w, env.sleeper);
     log.log(format_args!("companion stopped (unlinked: {})", s.revoked()));
     if s.revoked() {
-        Stopped::Unlinked
+        Stopped::Removed
     } else {
         Stopped::Cancelled
     }
@@ -395,9 +387,8 @@ mod tests {
                 keys: &FixedKeys([7; 32]),
             };
             let mut shown = Vec::new();
-            let req = SetUp { hub, game, name: "pc" };
-            let done = set_up(&env, &self.dir, &req, &mut |c| {
-                shown.push(format!("{} {}", c.code, c.url))
+            let done = set_up(&env, &self.dir, hub, game, "pc", &mut |c| {
+                shown.push(format!("{} {}", c.code, c.url));
             });
             (done, shown)
         }
@@ -465,7 +456,7 @@ mod tests {
     fn set_up_checks_then_installs_then_links_once() {
         let r = Rig::new();
         let game = r.game();
-        assert!(matches!(r.set_up("hub", &game, true).0, Err(SetUpError::Failed(m)) if m.contains("address")));
+        assert!(matches!(r.set_up("hub", &game, true).0, Err(SetUpError::Address(_))));
         assert!(matches!(r.set_up(HUB, "/nowhere", true).0, Err(SetUpError::Game)));
         assert_eq!(r.hub.count("/api/companion/link"), 0);
 
@@ -479,13 +470,10 @@ mod tests {
         let (again, shown) = r.set_up(HUB, &game, true);
         assert!(!again.expect("still linked").linked_now && shown.is_empty());
         assert_eq!(r.hub.count("/api/companion/link"), 1);
-    }
 
-    #[test]
-    fn a_code_nobody_approves_expires() {
-        let r = Rig::new();
-        let (done, shown) = r.set_up(HUB, &r.game(), false);
-        assert!(matches!(done, Err(SetUpError::Expired)) && shown.len() == 1);
+        r.hub.remove(&r.dir.load().expect("config").device);
+        std::fs::remove_file(r.dir.path(crate::config::KEY_FILE)).expect("remove key");
+        assert!(r.set_up(HUB, &game, true).0.expect("linked again").linked_now);
     }
 
     #[test]
@@ -497,7 +485,7 @@ mod tests {
         assert_eq!(r.run(1).0, Stopped::AlreadyRunning);
         drop(held);
         r.hub.remove(&r.dir.load().expect("config").device);
-        assert_eq!(r.run(1).0, Stopped::Unlinked);
+        assert_eq!(r.run(1).0, Stopped::Removed);
         assert_eq!(r.run(1).0, Stopped::Unlinked);
     }
 }

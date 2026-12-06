@@ -115,6 +115,13 @@ pub struct Config {
 }
 
 impl Config {
+    /// Whether a link is finished: a device, a member and no code still waiting.
+    pub fn linked(&self) -> bool {
+        !self.device.is_empty() && !self.member.is_empty() && self.pending.is_none()
+    }
+}
+
+impl Config {
     fn from_node(n: &Node) -> Result<Self, Mismatch> {
         let e = jsonio::object(n)?;
         let pending = match jsonio::merged_object(e, "pending", true)? {
@@ -218,22 +225,6 @@ fn read_json<T: Default>(
 fn write_json<T: Serialize>(path: &std::path::Path, v: &T) -> Result<(), ConfigError> {
     let b = jsonio::to_vec_indent(v)?;
     Ok(atomic_file::write(path, &b, 0o700, 0o600)?)
-}
-
-/// Where a program keeps its config folder unless told otherwise (`docs/CONTRACT.md` §5), from the
-/// environment through `env` so a test passes its own.
-pub fn default_dir(env: impl Fn(&str) -> Option<String>) -> PathBuf {
-    let var = |k: &str| env(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let home = var("HOME").unwrap_or_default();
-    if cfg!(windows) {
-        var("LOCALAPPDATA").unwrap_or_default().join("ForeverFriends")
-    } else if cfg!(target_os = "macos") {
-        home.join("Library/Application Support/forever-friends")
-    } else {
-        var("XDG_CONFIG_HOME")
-            .unwrap_or_else(|| home.join(".config"))
-            .join("forever-friends")
-    }
 }
 
 impl ConfigDir {
@@ -345,25 +336,6 @@ impl SeqStore for Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn default_dir_follows_the_systems_habit() {
-        let env = |k: &str| match k {
-            "HOME" => Some("/h".to_owned()),
-            "XDG_CONFIG_HOME" => Some(String::new()),
-            "LOCALAPPDATA" => Some("L".to_owned()),
-            _ => None,
-        };
-        let got = default_dir(env);
-        let want = if cfg!(windows) {
-            "L/ForeverFriends"
-        } else if cfg!(target_os = "macos") {
-            "/h/Library/Application Support/forever-friends"
-        } else {
-            "/h/.config/forever-friends"
-        };
-        assert_eq!(got, PathBuf::from(want));
-    }
 
     fn dir() -> (tempfile::TempDir, ConfigDir) {
         let t = tempfile::tempdir().expect("temp dir");
