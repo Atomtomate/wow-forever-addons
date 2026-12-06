@@ -7,3 +7,12 @@ version = "0.0.1"
 edition = "2024"
 rust-version = "1.90"
 publish = false
+
+# Debug-mode curve arithmetic made the core's tests take seconds (hundreds of signed requests);
+# optimising only these dependencies keeps compile times and debuggability of our own code.
+[profile.test.package.curve25519-dalek]
+opt-level = 3
+[profile.test.package.ed25519-dalek]
+opt-level = 3
+[profile.test.package.sha2]
+opt-level = 3

@@ -9,24 +9,34 @@ use std::time::Duration;
 
 /// Serve one raw answer to one connection; returns the address and the request head it saw.
 fn serve(answer: Vec<u8>) -> (String, std::thread::JoinHandle<String>) {
+    serve_with(answer, true)
+}
+
+/// As [`serve`]; with `read_request` false the answer is sent at once, for a client that speaks
+/// something other than HTTP first (a TLS hello has no blank line to wait for).
+fn serve_with(answer: Vec<u8>, read_request: bool) -> (String, std::thread::JoinHandle<String>) {
     let l = TcpListener::bind("127.0.0.1:0").expect("bind");
     let addr = format!("127.0.0.1:{}", l.local_addr().expect("addr").port());
     let h = std::thread::spawn(move || {
         let (mut c, _) = l.accept().expect("accept");
-        c.set_read_timeout(Some(Duration::from_secs(5))).expect("timeout");
+        c.set_read_timeout(Some(Duration::from_secs(2))).expect("timeout");
         // Read the whole request, body included: closing a socket that still holds unread data
         // sends a reset, which the client would see as "Peer disconnected" instead of the answer.
         let mut seen = Vec::new();
         let mut buf = [0u8; 4096];
-        let head_end = loop {
-            if let Some(i) = seen.windows(4).position(|w| w == b"\r\n\r\n") {
-                break i + 4;
+        let head_end = if !read_request {
+            0
+        } else {
+            loop {
+                if let Some(i) = seen.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break i + 4;
+                }
+                let n = c.read(&mut buf).unwrap_or(0);
+                if n == 0 {
+                    break seen.len();
+                }
+                seen.extend_from_slice(&buf[..n]);
             }
-            let n = c.read(&mut buf).unwrap_or(0);
-            if n == 0 {
-                break seen.len();
-            }
-            seen.extend_from_slice(&buf[..n]);
         };
         let head = String::from_utf8_lossy(&seen[..head_end]).to_lowercase();
         let want: usize = head
@@ -120,7 +130,7 @@ fn a_body_at_the_limit_is_read() {
 #[test]
 fn a_tls_handshake_fails_cleanly_without_a_provider_panic() {
     // a plain-text server cannot complete a handshake: an error, not a panic
-    let (addr, h) = serve(b"not tls".to_vec());
+    let (addr, h) = serve_with(b"not tls".to_vec(), false);
     assert!(matches!(
         post(&format!("https://{addr}/api")),
         Err(TransportError::Failed(_))
