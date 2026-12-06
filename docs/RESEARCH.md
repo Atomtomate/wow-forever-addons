@@ -247,6 +247,7 @@ friend sees, about reputation and about the stacks is unaffected.
   460 days) [S]. Friends see the owner's legal name as publisher. SmartScreen most likely still
   warns: reputation "can take several weeks and hundreds of clean installs from a wide audience"
   [P]. Whether Smart App Control passes a new, validly signed file was **not verified**.
+  *Settled 2026-12-06:* the owner chose to ship unsigned for now, after pricing these routes (D9, decision 1).
 - **Free signing for open source**: SignPath Foundation needs an OSI licence (this repository has
   none), MFA, a published signing policy and their approval; the publisher shown is "SignPath
   Foundation" [S]. Certum's "Open Source" certificate asks for the project's website and puts "Open
