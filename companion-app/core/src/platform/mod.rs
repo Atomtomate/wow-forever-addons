@@ -137,16 +137,17 @@ mod tests {
     #[test]
     fn game_dir_names_has_the_stored_and_the_canonical_name() {
         let t = tempfile::tempdir().unwrap();
-        let real = t.path().join("real");
+        let base = fs::canonicalize(t.path()).unwrap(); // macOS temp folders sit behind a link
+        let real = base.join("real");
         fs::create_dir_all(real.join("game")).unwrap();
-        std::os::unix::fs::symlink(&real, t.path().join("link")).unwrap();
-        let stored = t.path().join("link/game");
+        std::os::unix::fs::symlink(&real, base.join("link")).unwrap();
+        let stored = base.join("link/game");
         let names = game_dir_names(&stored);
         assert_eq!(names.len(), 2);
         assert_eq!(names[0], stored.to_string_lossy());
         assert_eq!(names[1], fs::canonicalize(real.join("game")).unwrap().to_string_lossy());
         // A plain folder has one name; a missing one too.
         assert_eq!(game_dir_names(&real.join("game")).len(), 1);
-        assert_eq!(game_dir_names(&t.path().join("none")).len(), 1);
+        assert_eq!(game_dir_names(&base.join("none")).len(), 1);
     }
 }

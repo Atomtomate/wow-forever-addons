@@ -287,7 +287,12 @@ fn a_folder_in_other_casing_is_the_addon_folder() {
     let rep = go(&addon("0.1.0", &[("Core.lua", "new")]), &addons).unwrap();
     assert_eq!(rep.action, Action::Updated);
     assert_eq!(text(&addons.join("foreverfriends/Core.lua")), "new");
-    assert!(!addons.join("ForeverFriends").exists(), "a second folder was made");
+    let entries: Vec<_> = fs::read_dir(&addons).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(
+        entries,
+        vec![std::ffi::OsString::from("foreverfriends")],
+        "a second folder was made"
+    );
 }
 
 #[test]
