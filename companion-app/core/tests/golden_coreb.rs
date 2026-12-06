@@ -28,6 +28,19 @@ fn show(b: &[u8]) -> String {
 }
 
 #[test]
+fn savedvars_read_matches_go() {
+    let mut cases = 0;
+    for dir in sorted(&vectors().join("savedvars/read")) {
+        let got = canon::snapshot(&forever_friends_core::savedvars::read(&dir.join("tree")));
+        let want = read(&dir.join("want"));
+        assert_eq!(show(got.as_bytes()), show(&want), "{}", dir.display());
+        assert_eq!(got.as_bytes(), want.as_slice(), "{}", dir.display());
+        cases += 1;
+    }
+    assert!(cases >= 25, "only {cases} read cases found");
+}
+
+#[test]
 fn savedvars_parse_matches_go() {
     let mut cases = 0;
     for p in sorted(&vectors().join("savedvars/parse")) {

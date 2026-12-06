@@ -1,0 +1,1 @@
+ForeverFriendsDB = { version = 1.5, characters = {} }

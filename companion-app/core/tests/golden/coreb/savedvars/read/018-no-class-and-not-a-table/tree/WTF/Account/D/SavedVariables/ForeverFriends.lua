@@ -1,0 +1,1 @@
+ForeverFriendsDB = { version = 1, characters = { ["noclass"] = { name = "N", realm = "R" }, ["notable"] = 3, ["classempty"] = { name = "N", realm = "R", class = "" }, } }

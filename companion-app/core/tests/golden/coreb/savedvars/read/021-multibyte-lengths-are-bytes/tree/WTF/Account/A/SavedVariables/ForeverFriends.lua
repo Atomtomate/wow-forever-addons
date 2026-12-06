@@ -1,0 +1,1 @@
+ForeverFriendsDB = { version = 1, characters = { ["m1"] = { name = "öööööööööööööööööööööööööööööööö", realm = "R", class = "C", seen = 5 },["m2"] = { name = "ööööööööööööööööööööööööööööööööö", realm = "R", class = "C", seen = 4 }, } }

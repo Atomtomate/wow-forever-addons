@@ -6,7 +6,7 @@
 //! Values: `["nil"]`, `["b",true]`, `["s","..."]`, `["t",[[K,V],...]]` in source order,
 //! numbers `["i",N]` when integral, below 2^53 and not -0, else `["f","<16 hex of the bits>"]`.
 
-use forever_friends_core::savedvars::{Value, parse};
+use forever_friends_core::savedvars::{Snapshot, Value, parse};
 
 /// A canonical string, lossless for bytes.
 pub fn qs(s: &[u8]) -> String {
@@ -51,6 +51,45 @@ pub fn value(v: &Value) -> String {
             format!("[\"t\",[{}]]", items.join(","))
         }
     }
+}
+
+/// What `read` found, without fingerprints:
+/// `{"files":[[path,ok,kind],...],"characters":[[name,realm,class,race,level,seen,[[id,rank,max],...]],...]}`.
+pub fn snapshot(s: &Snapshot) -> String {
+    let files: Vec<String> = s
+        .files
+        .iter()
+        .map(|f| {
+            let kind = f.problem.as_ref().map_or("", |p| p.kind());
+            format!("[{},{},{}]", qs(f.path.as_bytes()), f.ok(), qs(kind.as_bytes()))
+        })
+        .collect();
+    let chars: Vec<String> = s
+        .characters
+        .iter()
+        .map(|c| {
+            let skills: Vec<String> = c
+                .skills
+                .iter()
+                .map(|k| format!("[{},{},{}]", k.id, k.rank, k.max))
+                .collect();
+            format!(
+                "[{},{},{},{},{},{},[{}]]",
+                qs(c.name.as_bytes()),
+                qs(c.realm.as_bytes()),
+                qs(c.class.as_bytes()),
+                qs(c.race.as_bytes()),
+                c.level,
+                c.seen,
+                skills.join(",")
+            )
+        })
+        .collect();
+    format!(
+        "{{\"files\":[{}],\"characters\":[{}]}}\n",
+        files.join(","),
+        chars.join(",")
+    )
 }
 
 /// The top-level assignments sorted by name, or the syntax error; ends in LF.

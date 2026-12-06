@@ -213,9 +213,18 @@ pub fn is_inside(style: Style, fold_case: bool, path: &str, dir: &str) -> bool {
 }
 
 /// Finds the entry of `dir` named `name` in any ASCII case: the exact name first, else the first
-/// match in sorted order. Names that are not UTF-8 never match.
-fn find_ci(dir: &Path, name: &OsStr) -> Option<OsString> {
+/// match in sorted order. Names that are not UTF-8 never match. `None` when there is none, or
+/// `dir` is not a folder that can be read.
+pub fn lookup_ci(dir: &Path, name: &OsStr) -> Option<OsString> {
+    if dir.join(name).symlink_metadata().is_ok() {
+        return Some(name.to_os_string());
+    }
     let want = name.to_str()?;
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
     let mut names: Vec<OsString> = fs::read_dir(dir)
         .ok()?
         .filter_map(|e| e.ok())
@@ -231,12 +240,7 @@ fn find_ci(dir: &Path, name: &OsStr) -> Option<OsString> {
 /// casing, else as written, and then every later step is "as written" (`missing`).
 fn step(cur: &mut PathBuf, name: &OsStr, missing: &mut bool) {
     if !*missing {
-        let exact = cur.join(name);
-        if exact.symlink_metadata().is_ok() {
-            *cur = exact;
-            return;
-        }
-        if let Some(found) = find_ci(cur, name) {
+        if let Some(found) = lookup_ci(cur, name) {
             cur.push(found);
             return;
         }
