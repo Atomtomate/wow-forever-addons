@@ -237,6 +237,7 @@ label.row { cursor: pointer; }
 
 .alert {
   display: flex;
+  outline-offset: 1px;
   gap: 10px;
   margin: 0 0 16px;
   padding: 10px 12px;
@@ -406,5 +407,7 @@ button.button:disabled { opacity: 0.55; cursor: default; }
 /* Windows high contrast: let the system colours through, keep shapes readable. */
 @media (forced-colors: active) {
   .tab[aria-selected="true"]::after, .switch:checked { background: Highlight; }
+  .switch::before { background: CanvasText; }
+  .switch:checked::before { background: Canvas; }
   .card, .badge, .avatar, .count { border: 1px solid CanvasText; }
 }

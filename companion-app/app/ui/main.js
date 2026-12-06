@@ -115,11 +115,12 @@
     group(panel, here.length ? "Everyone else" : "Everyone", rest, 0);
   }
 
-  function field(parent, label, value, hint) {
-    var wrap = add(parent, "label", "field", "");
-    add(wrap, "span", "field-name", label);
-    var line = add(wrap, "span", "inline", "");
+  function field(parent, id, label, value, hint) {
+    var wrap = add(parent, "div", "field", "");
+    add(wrap, "label", "field-name", label).htmlFor = id;
+    var line = add(wrap, "div", "inline", "");
     var input = add(line, "input", "", "");
+    input.id = id;
     input.type = "text";
     input.value = value || "";
     input.spellcheck = false;
@@ -129,18 +130,20 @@
   }
 
   function form(panel, view) {
+    var alert = null;
     picture(panel, "art-rings", "Welcome to Forever Friends",
       "Link this PC to your group’s site once, and you will see who is in game.");
     if (view.note) {
-      var alert = add(panel, "div", "alert", "");
+      alert = add(panel, "div", "alert", "");
       alert.setAttribute("role", "alert");
+      alert.tabIndex = -1;
       symbol(alert, "i-alert", "icon");
       add(alert, "span", "", view.note);
     }
     var f = add(panel, "form", "", "");
-    var hub = field(f, "Site address", view.form && view.form.hub, "Copy it from the site’s Companion page.");
+    var hub = field(f, "hub", "Site address", view.form && view.form.hub, "Copy it from the site’s Companion page.");
     hub.placeholder = "https://…";
-    var game = field(f, "Game folder", view.form && view.form.game,
+    var game = field(f, "game", "Game folder", view.form && view.form.game,
       "The _forever_ folder inside World of Warcraft.");
     var browse = button(game.parentNode, "Browse…", true, "i-folder");
     browse.addEventListener("click", function () {
@@ -154,12 +157,13 @@
       tauri.core.invoke("connect", { hub: hub.value.trim(), game: game.value.trim() })
         .catch(function () { go.disabled = false; });
     });
-    if (!hub.value) { hub.focus(); }
+    // After a failed Connect the keyboard starts at the message; on a fresh form, at the address.
+    if (alert) { alert.focus(); } else if (!hub.value) { hub.focus(); }
   }
 
   function copy(text, b) {
     var said = b.lastChild;
-    navigator.clipboard.writeText(text).then(function () {
+    Promise.resolve().then(function () { return navigator.clipboard.writeText(text); }).then(function () {
       said.textContent = "Copied";
       setTimeout(function () { said.textContent = "Copy"; }, 1600);
     }).catch(function () {
