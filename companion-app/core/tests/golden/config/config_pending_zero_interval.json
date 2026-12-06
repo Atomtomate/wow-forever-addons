@@ -1,0 +1,12 @@
+{
+ "v": 1,
+ "hub": "h",
+ "device": "d",
+ "device_name": "",
+ "game": "",
+ "pending": {
+  "code": "A",
+  "expires": 5,
+  "interval": 0
+ }
+}

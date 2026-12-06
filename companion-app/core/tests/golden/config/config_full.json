@@ -1,0 +1,13 @@
+{
+ "v": 1,
+ "hub": "https://hub.example",
+ "device": "0123456789abcdef",
+ "device_name": "JULIAN-PC",
+ "member": "Anna",
+ "game": "C:\\Games\\Forever \u003cx\u003e\u0026",
+ "pending": {
+  "code": "HKRT-BCDF",
+  "expires": 1000600,
+  "interval": 5
+ }
+}
