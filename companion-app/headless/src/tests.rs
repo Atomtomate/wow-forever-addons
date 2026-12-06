@@ -157,7 +157,12 @@ fn an_expired_code_exits_2() {
 #[test]
 fn run_syncs_and_writes_the_member_list_until_cancelled() {
     let t = T::new();
-    assert_eq!(t.cmd("run", &Opts::default(), "").0, 1);
+    let (code, out) = t.cmd("run", &Opts::default(), "");
+    let want = format!(
+        "This PC is not linked (settings folder: {}). Run setup first.\n",
+        t.tmp.path().join("cfg").display()
+    );
+    assert_eq!((code, out), (1, want));
     t.setup();
     t.hub.set_roster(r#"{"members":[{"name":"Anna","characters":[]}]}"#);
     t.sleeper.on_poll(|_| {});

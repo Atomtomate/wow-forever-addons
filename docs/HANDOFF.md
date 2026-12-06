@@ -1,11 +1,36 @@
-# Handoff — 2026-12-06 (the tray window session), over the companion app record of 2026-11-14
+# Handoff — 2026-12-06 (Windows fixes from the owner's first headless run), over the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
+
+**This session (`claude/wizardly-rubin-duvk3b`):** the findings of the owner's first run of the
+headless program on Windows.
+
+- **Fixed:** a settings file that exists and cannot be read is no longer reported as "not linked"
+  (`service::run` returns `Unusable` with the reason; the app shows it as the setup form's note);
+  headless `run` names the settings folder when not linked; headless `setup` suggests
+  `service install` only on Linux, `run` elsewhere. The settings folder (`%LOCALAPPDATA%\ForeverFriends`)
+  and the PC's name (`COMPUTERNAME`) were already right since #12.
+- **`status` exit 255, not reproduced:** the code returns 0 and `headless/tests/exit_codes.rs` now
+  starts the built program and checks the exit codes of `status` (also with a game folder, which
+  lists processes) and `run` on all three systems in CI. If the owner still sees 255 with a build of
+  this branch, the next step is the shell: try `cmd /c "forever-friends-headless.exe status & echo %errorlevel%"`
+  and, in PowerShell, `.\forever-friends-headless.exe status; $LASTEXITCODE`.
+- **The two `http_loopback` tests on the owner's Windows PC:** the likely cause was the test
+  server's 2-second read timeout. On Windows a receive that times out leaves the socket unusable
+  and closing it can reset a connection the client still reads, dropping the unread part of the
+  4 MiB answer ("Peer disconnected"); CI's runners are fast enough never to hit it. The server now
+  waits up to 60 s (past the client's 5 s), and the assertions print what came back. **Verify on the
+  PC:** `cd companion-app` then `cargo test -p forever-friends-core --test http_loopback`.
+- Measured by the owner in the client, not built on: no file names the current character before
+  logout; `WTF\Config.wtf` gets `lastCharacterIndex` 15–25 s after entering the world, an index into
+  `WTF\Account\<acc>\character-list-order.txt` by id, not name.
 
 **Addon realm fix (2026-12-06, `addon/forever-realm`):** the first real-client run showed
 `GetRealmName()` is `""` on Forever and the realm is `UnitName`'s second return; the addon recorded
 nothing. Fixed (`docs/CONTRACT.md` §1, `docs/RESEARCH.md` §8). Owner tries `/reload`, `/ff status`,
 `/dump ForeverFriendsDB.characters`. Left: MarketScan still reads `GetRealmName()`.
+
+The tray window session's record, still current:
 
 **This session (`companion-app/tray-window`):** the owner asked for "a small gui up and running
 soon that shows who is online with which character". The window now lists who is in game, with
