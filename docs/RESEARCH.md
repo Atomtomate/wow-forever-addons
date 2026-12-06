@@ -470,6 +470,39 @@ not touched here.
 `login: <Name>-<Realm> level <n>`, no "could not be named"). On two characters also: `/dump UnitName("player")`,
 `/dump UnitFullName("player")`, `/dump GetRealmName()`, `/dump GetNormalizedRealmName()`.
 
+## 9. Blizzard's web API for Forever, probed 2026-12-06
+
+Measured from a cloud session with the owner's API client (client-credentials token from
+`oauth.battle.net`, calls to `eu.api.blizzard.com`), on the owner's own two characters. Every
+line is **[measured]**; nothing here is from Blizzard's documentation, which does not mention
+Forever.
+
+- **The section exists.** `namespace=profile-forever-eu` answers. A character is addressed as
+  `/profile/wow/character/{name}-{surname}`, lower case. Static data answers under the
+  namespace the profile links to (`static-1.60.1_70399-forever-eu` on that day).
+- **One character answered, one did not.** The level 11 character returned 200; the other
+  returned 404 on every route. Why is not known: retail's API leaves out characters below
+  level 10, and that is the first thing to check.
+- **The profile** carries: id, name, `surname`, `name_search` ("name surname"), gender,
+  faction, race, class, level, experience, `ruleset` (name "Normal", id 2),
+  `last_login_timestamp`, and links to the routes below. No realm.
+- **Worn items** (`/equipment`): per item the slot, the item's id and name, quality, item
+  class and subclass (Armor / Cloth), armor, the stats with their values, the required level
+  where there is one, how it binds, and the sell price. Ten slots came back for a character
+  wearing ten things.
+- **Professions** (`/professions`): primaries and secondaries, each with skill points, the
+  maximum, and **the list of known recipes** by id and name.
+- **A recipe** (static data, `/data/wow/recipe/{id}`): the crafted item and **its reagents
+  with ids and quantities**. So "what could this character craft, and from what" is answerable
+  from the web API alone.
+- **Also answered:** specializations, statistics (health, primary stats, weapon damage and
+  more), achievements, collections, quests, reputations, titles, appearance, status.
+- **Not there:** bags, bank or any inventory beyond worn items (`/bags`, `/inventory`: 404),
+  `/media` and `/hunter-pets` (404).
+- **Not tried:** the routes that need the member's own Battle.net login (the list of all
+  characters of an account), how soon after a logout the data changes, the other regions, and
+  what an API client may do under Blizzard's developer terms.
+
 ## Open questions (max 8)
 1. Does the launch client still fail to load SavedVariables, and is Blizzard's fix scheduled?
 2. Are `ReplicateItems` results usable (non-secret) by an untainted addon on Forever?
