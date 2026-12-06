@@ -102,8 +102,22 @@ describe("ForeverFriends Snapshot (pure)", function()
 
         it("creates nothing without a usable name or realm, nor a remembered one", function()
             assert.is_nil(ns.buildEntry({}, read({ name = wow.secret() }), 9))
-            assert.is_nil(ns.buildEntry({}, read({ realm = wow.secret() }), 9))
             assert.is_nil(ns.buildEntry({}, read({ name = wow.secret() }), 9, {}))
+        end)
+
+        it("uses ns.NO_REALM when no source gave a realm, and still moves seen", function()
+            for _, realm in ipairs({ "", wow.secret() }) do
+                local key, entry = ns.buildEntry({}, read({ realm = realm }), 9)
+                assert.are.equal("Thrallina-" .. ns.NO_REALM, key)
+                assert.are.equal(ns.NO_REALM, entry.realm)
+                assert.are.equal(9, entry.seen)
+            end
+        end)
+
+        it("keeps the remembered realm of the same name when a read gives none", function()
+            local remembered = { name = "Thrallina", realm = "Everlook" }
+            local key = ns.buildEntry({}, read({ realm = wow.secret() }), 9, remembered)
+            assert.are.equal("Thrallina-Everlook", key)
         end)
 
         it("creates nothing without a class, but updates an entry that has one", function()

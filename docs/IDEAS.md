@@ -93,3 +93,6 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   Forever set yet, retail's is the closest.
 - **Publishing on CurseForge or Wago** — later, only if an addon is useful beyond the group.
   The BigWigs packager handles it; whether it knows Forever as a flavour is unverified.
+
+- MarketScan realm: `addons/MarketScan/Core.lua` stores `GetRealmName()`, which is `""` on Forever; take it
+  the way ForeverFriends does (`docs/RESEARCH.md` §8).

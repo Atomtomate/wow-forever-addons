@@ -2,6 +2,11 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+**Addon realm fix (2026-12-06, `addon/forever-realm`):** the first real-client run showed
+`GetRealmName()` is `""` on Forever and the realm is `UnitName`'s second return; the addon recorded
+nothing. Fixed (`docs/CONTRACT.md` §1, `docs/RESEARCH.md` §8). Owner tries `/reload`, `/ff status`,
+`/dump ForeverFriendsDB.characters`. Left: MarketScan still reads `GetRealmName()`.
+
 **This session (`companion-app/tray-window`):** the owner asked for "a small gui up and running
 soon that shows who is online with which character". The window now lists who is in game, with
 setup and linking inside it, on the core's one `service::run` that the headless program also
