@@ -21,12 +21,12 @@ pub mod origin;
 use crate::jsonio::{self, Node};
 use crate::key::DeviceKey;
 use crate::transport::{Request, Transport};
+pub use crate::wire::signing_string;
 use crate::wire::{self, LinkRequest, LinkResponse, StatusResponse, SyncRequest, SyncResponse, VersionOnly};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 pub use origin::{OriginError, parse_origin};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 /// What a request came to, in the terms the contract's status table uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,16 +96,6 @@ pub struct Client<'a> {
     pub transport: &'a dyn Transport,
     /// The contract's `User-Agent`, `ForeverFriendsCompanion/<version>`; empty sends none.
     pub user_agent: &'a str,
-}
-
-/// The byte string §3.2 signs.
-pub fn signing_string(method: &str, path: &str, device: &str, seq: u64, body: &[u8]) -> Vec<u8> {
-    let sum = Sha256::digest(body);
-    let mut hex = String::with_capacity(64);
-    for b in sum {
-        hex.push_str(&format!("{b:02x}"));
-    }
-    format!("FF1\n{method}\n{path}\n{device}\n{seq}\n{hex}").into_bytes()
 }
 
 /// The base64 signature for a request.
@@ -228,17 +218,10 @@ impl Client<'_> {
 
     /// Ask whether the member has approved this device yet.
     pub fn link_status(&self) -> (StatusResponse, Answer) {
-        let mut res = self.post("/api/companion/link/status", &VersionOnly { v: wire::VERSION });
-        if res.outcome != Outcome::Ok {
-            return (StatusResponse::default(), res);
-        }
-        match read_status(&res.body) {
-            Some(out) => (out, res),
-            None => {
-                res.outcome = Outcome::Unreachable;
-                (StatusResponse::default(), res)
-            }
-        }
+        decode(
+            self.post("/api/companion/link/status", &VersionOnly { v: wire::VERSION }),
+            |b| read_status(b).ok_or(None),
+        )
     }
 
     /// Remove this device on the hub; a 401 means it is already gone.
@@ -249,19 +232,25 @@ impl Client<'_> {
     /// Upload and fetch the member list. A 200 whose member list has the wrong shape is
     /// Unreachable; entries out of bounds are skipped ([`wire::parse_roster`]).
     pub fn sync(&self, req: &SyncRequest) -> (SyncResponse, Answer) {
-        let mut res = self.post("/api/companion/sync", req);
-        if res.outcome != Outcome::Ok {
-            return (SyncResponse::default(), res);
-        }
-        match read_sync(&res.body) {
-            Ok(out) => (out, res),
-            Err(reason) => {
-                res.outcome = Outcome::Unreachable;
-                if let Some(r) = reason {
-                    res.error = r;
-                }
-                (SyncResponse::default(), res)
+        decode(self.post("/api/companion/sync", req), read_sync)
+    }
+}
+
+/// The OK-path rule of every call: an answer that is not OK is returned as it is with a default
+/// value; an OK answer is read with `read`, and a body it cannot read turns the answer
+/// Unreachable, with `Some(text)` replacing the error and `None` keeping the hub's own.
+fn decode<T: Default>(mut res: Answer, read: impl FnOnce(&[u8]) -> Result<T, Option<String>>) -> (T, Answer) {
+    if res.outcome != Outcome::Ok {
+        return (T::default(), res);
+    }
+    match read(&res.body) {
+        Ok(out) => (out, res),
+        Err(reason) => {
+            res.outcome = Outcome::Unreachable;
+            if let Some(r) = reason {
+                res.error = r;
             }
+            (T::default(), res)
         }
     }
 }
@@ -315,19 +304,9 @@ pub fn start_link(
         Ok(b) => b,
         Err(e) => return (LinkResponse::default(), Answer::unreachable(e.to_string())),
     };
-    let mut res = match send(transport, origin, user_agent, "/api/companion/link", &body, None) {
-        Ok(r) => r,
-        Err(e) => return (LinkResponse::default(), Answer::unreachable(e)),
-    };
-    if res.outcome != Outcome::Ok {
-        return (LinkResponse::default(), res);
-    }
-    match read_link(&res.body) {
-        Some(out) => (out, res),
-        None => {
-            res.outcome = Outcome::Unreachable;
-            (LinkResponse::default(), res)
-        }
+    match send(transport, origin, user_agent, "/api/companion/link", &body, None) {
+        Ok(res) => decode(res, |b| read_link(b).ok_or(None)),
+        Err(e) => (LinkResponse::default(), Answer::unreachable(e)),
     }
 }
 

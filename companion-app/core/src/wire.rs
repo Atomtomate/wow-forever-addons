@@ -10,6 +10,7 @@
 
 use crate::jsonio::{self, Node};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 /// Protocol version in every body.
 pub const VERSION: i64 = 1;
@@ -32,14 +33,14 @@ pub const MAX_DEVICE_NAME: usize = 40;
 pub const MAX_ANSWER_BYTES: usize = 4 << 20;
 
 /// Why a body could not be written or the member list not read.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum WireError {
     /// The member list is not an object with a `members` array.
     #[error("member list has the wrong shape")]
     RosterShape,
     /// A value could not be turned into JSON.
-    #[error("{0}")]
-    Json(String),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
 }
 
 fn is_zero<T: Default + PartialEq>(v: &T) -> bool {
@@ -193,9 +194,15 @@ pub struct SyncResponse {
     pub roster: Option<Roster>,
 }
 
+/// The byte string `docs/CONTRACT.md` §3.2 signs. Here, in a module with no client code, so that
+/// [`crate::hub`] and the fake hub build it from one definition; `hub/signing.json` pins it.
+pub fn signing_string(method: &str, path: &str, device: &str, seq: u64, body: &[u8]) -> Vec<u8> {
+    format!("FF1\n{method}\n{path}\n{device}\n{seq}\n{:x}", Sha256::digest(body)).into_bytes()
+}
+
 /// Write `v` as the exact bytes Go's `json.Marshal` would.
 pub fn to_body<T: Serialize>(v: &T) -> Result<Vec<u8>, WireError> {
-    jsonio::to_vec_compact(v).map_err(|e| WireError::Json(e.to_string()))
+    Ok(jsonio::to_vec_compact(v)?)
 }
 
 /// Read the member list the hub sent. It skips an entry outside the contract's bounds and keeps

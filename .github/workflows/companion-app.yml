@@ -35,9 +35,6 @@ jobs:
             companion-app/target
           key: cargo-check-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
           restore-keys: cargo-check-${{ runner.os }}-
-      # Before the GUI libraries are installed: the core crate must need nothing but Rust.
-      - name: Core crate alone
-        run: cargo test -p forever-friends-core --locked
       - name: GUI libraries
         run: |
           sudo apt-get update
@@ -46,7 +43,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
-  # The core library on its own, on every system it will run on: no GUI libraries, no Tauri.
+  # The core library on its own, on every system it will run on: no GUI libraries, no Tauri (the
+  # Linux leg is the proof that it needs nothing but Rust).
   # Its golden vectors (core/tests/golden) are kept current by the "Golden vectors are current"
   # step in ci.yml, which also runs when companion/ changes.
   core:

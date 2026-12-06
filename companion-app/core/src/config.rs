@@ -52,8 +52,8 @@ pub enum ConfigError {
     #[error("{0}")]
     Key(#[from] KeyError),
     /// A value could not be turned into JSON.
-    #[error("{0}")]
-    Encode(String),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
 }
 
 /// The config folder.
@@ -208,7 +208,7 @@ fn read_json<T: Default>(
 }
 
 fn write_json<T: Serialize>(path: &std::path::Path, v: &T) -> Result<(), ConfigError> {
-    let b = jsonio::to_vec_indent(v).map_err(|e| ConfigError::Encode(e.to_string()))?;
+    let b = jsonio::to_vec_indent(v)?;
     Ok(atomic_file::write(path, &b, 0o700, 0o600)?)
 }
 

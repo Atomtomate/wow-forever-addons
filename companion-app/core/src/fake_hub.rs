@@ -1,23 +1,29 @@
 //! An in-process hub that checks requests the way `docs/CONTRACT.md` §3.2 says, for tests of this
 //! crate and of later ones (enable the `fake-hub` feature as a dev-dependency). The port of Go's
 //! `hubfake`, except that it is a [`Transport`] instead of a socket server: no ports, no threads,
-//! the same ids and codes on every run.
+//! the same ids and codes on every run. The fakes of the other seams (clock, sleeper, key source,
+//! sequence store) are re-exported from here.
 //!
-//! It builds the signing string itself and imports nothing from [`crate::hub`] or
-//! [`crate::key`], so its check of a signature is independent of the code it tests; read the
-//! `use` lines to confirm. Answers are written out as text, field order and spacing as the Go
+//! It imports nothing from [`crate::hub`] or [`crate::key`], so its check of a signature is
+//! independent of the code it tests; the one thing it shares is the signing string of
+//! [`crate::wire::signing_string`], which `hub/signing.json` pins byte for byte. Read the `use`
+//! lines to confirm. Answers are written out as text, field order and spacing as the Go
 //! fake wrote them, because the link-flow golden files depend on what the client stores from them.
 #![deny(missing_docs, clippy::unwrap_used, clippy::expect_used)]
 
+mod seams;
+
 use crate::jsonio;
 use crate::transport::{Request, Response, Transport, TransportError};
+use crate::wire::signing_string;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
+
+pub use seams::{FakeClock, FakeSleeper, FixedKeys, MemSeq, StepClock};
 
 /// What [`FakeHub::set_override`] returns: the status and body to answer with instead of the
 /// normal handler, or `None` for the normal handler.
@@ -245,12 +251,10 @@ impl Inner {
         let (Some(seq), Some(sig), Some(d), false) = (seq, sig, self.devices.get_mut(id), bad) else {
             return Err(unauthorized());
         };
-        let digest = Sha256::digest(req.body);
-        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-        let msg = format!("FF1\nPOST\n{path}\n{id}\n{seq_text}\n{hex}");
+        let msg = signing_string("POST", path, id, seq, req.body);
         let verified = VerifyingKey::from_bytes(&d.key)
             .ok()
-            .is_some_and(|k| k.verify_strict(msg.as_bytes(), &Signature::from_bytes(&sig)).is_ok());
+            .is_some_and(|k| k.verify_strict(&msg, &Signature::from_bytes(&sig)).is_ok());
         if !verified {
             return Err(unauthorized());
         }

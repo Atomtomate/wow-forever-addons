@@ -1,18 +1,16 @@
 //! Shared helpers of the integration tests: the golden files, fakes for the seams, a fixture.
 #![allow(dead_code)]
 
-use forever_friends_core::clock::{Cancelled, Clock, Sleeper};
 use forever_friends_core::config::{ConfigDir, Store};
-use forever_friends_core::fake_hub::FakeHub;
-use forever_friends_core::key::{DeviceKey, KeyError, KeySource};
+#[allow(unused_imports)]
+pub use forever_friends_core::fake_hub::{FakeClock, FakeHub, FakeSleeper, FixedKeys, MemSeq, StepClock};
+use forever_friends_core::key::DeviceKey;
 use forever_friends_core::link::Env;
 use forever_friends_core::transport::{Request, Response, Transport, TransportError};
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 pub const ORIGIN: &str = "https://hub.test";
 pub const USER_AGENT: &str = "ForeverFriendsCompanion/0.0.1";
@@ -71,121 +69,6 @@ pub fn strip_nulls(v: &mut Value) {
         }
         Value::Array(a) => a.iter_mut().for_each(strip_nulls),
         _ => {}
-    }
-}
-
-#[derive(Debug)]
-pub struct FakeClock(pub AtomicI64);
-
-impl FakeClock {
-    pub fn new(t: i64) -> Self {
-        Self(AtomicI64::new(t))
-    }
-    pub fn advance(&self, secs: i64) {
-        self.0.fetch_add(secs, Ordering::SeqCst);
-    }
-}
-
-impl Clock for FakeClock {
-    fn now_unix(&self) -> i64 {
-        self.0.load(Ordering::SeqCst)
-    }
-}
-
-/// A clock that returns `next` and then moves on by `step` at every reading.
-#[derive(Debug)]
-pub struct StepClock {
-    next: AtomicI64,
-    step: i64,
-}
-
-impl StepClock {
-    pub fn new(start: i64, step: i64) -> Self {
-        Self {
-            next: AtomicI64::new(start),
-            step,
-        }
-    }
-}
-
-impl Clock for StepClock {
-    fn now_unix(&self) -> i64 {
-        self.next.fetch_add(self.step, Ordering::SeqCst)
-    }
-}
-
-type PollHook = Box<dyn Fn(usize) + Send + Sync>;
-
-/// A sleeper that never sleeps: it advances the fake clock, counts the polls and runs a hook.
-pub struct FakeSleeper {
-    clock: Arc<FakeClock>,
-    pub polls: AtomicUsize,
-    hook: Mutex<Option<PollHook>>,
-    cancel_at: AtomicUsize,
-}
-
-impl FakeSleeper {
-    pub fn new(clock: Arc<FakeClock>) -> Self {
-        Self {
-            clock,
-            polls: AtomicUsize::new(0),
-            hook: Mutex::new(None),
-            cancel_at: AtomicUsize::new(0),
-        }
-    }
-    pub fn on_poll(&self, f: impl Fn(usize) + Send + Sync + 'static) {
-        *self.hook.lock().expect("lock") = Some(Box::new(f));
-    }
-    /// Return `Cancelled` from the n-th sleep (1-based).
-    pub fn cancel_at(&self, n: usize) {
-        self.cancel_at.store(n, Ordering::SeqCst);
-    }
-    pub fn count(&self) -> usize {
-        self.polls.load(Ordering::SeqCst)
-    }
-}
-
-impl Sleeper for FakeSleeper {
-    fn sleep(&self, d: Duration) -> Result<(), Cancelled> {
-        let n = self.polls.fetch_add(1, Ordering::SeqCst) + 1;
-        if self.cancel_at.load(Ordering::SeqCst) == n {
-            return Err(Cancelled);
-        }
-        self.clock.advance(i64::try_from(d.as_secs()).expect("small"));
-        if let Some(h) = self.hook.lock().expect("lock").as_ref() {
-            h(n);
-        }
-        Ok(())
-    }
-}
-
-pub struct FixedKeys(pub [u8; 32]);
-
-impl KeySource for FixedKeys {
-    fn new_seed(&self) -> Result<[u8; 32], KeyError> {
-        Ok(self.0)
-    }
-}
-
-/// A sequence store in memory.
-#[derive(Default)]
-pub struct MemSeq(pub Mutex<u64>);
-
-impl forever_friends_core::hub::SeqStore for MemSeq {
-    fn reserve(&self) -> Result<u64, forever_friends_core::hub::SeqError> {
-        let mut n = self.0.lock().expect("lock");
-        *n += 1;
-        Ok(*n)
-    }
-    fn adopt(&self, last: u64) -> Result<(), forever_friends_core::hub::SeqError> {
-        *self.0.lock().expect("lock") = last;
-        Ok(())
-    }
-}
-
-impl MemSeq {
-    pub fn value(&self) -> u64 {
-        *self.0.lock().expect("lock")
     }
 }
 

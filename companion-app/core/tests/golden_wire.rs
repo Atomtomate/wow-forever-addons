@@ -81,7 +81,7 @@ fn roster_parsing_matches_go() {
         let name = s(&c, "name");
         let got = wire::parse_roster(s(&c, "input").as_bytes());
         if c["err"].as_bool().expect("err") {
-            assert_eq!(got, Err(wire::WireError::RosterShape), "case {name}");
+            assert!(matches!(got, Err(wire::WireError::RosterShape)), "case {name}");
         } else {
             assert_eq!(roster_value(&got.expect(name)), c["roster"], "case {name}");
         }

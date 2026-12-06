@@ -710,6 +710,72 @@
       ]
     },
     {
+      "name": "surrogate_lone_high",
+      "input": "{\"members\":[{\"name\":\"A\\ud83d\"}]}",
+      "err": false,
+      "roster": [
+        {
+          "name": "A�",
+          "characters": []
+        }
+      ]
+    },
+    {
+      "name": "surrogate_lone_high_then_text",
+      "input": "{\"members\":[{\"name\":\"A\\ud83dB\"}]}",
+      "err": false,
+      "roster": [
+        {
+          "name": "A�B",
+          "characters": []
+        }
+      ]
+    },
+    {
+      "name": "surrogate_lone_low",
+      "input": "{\"members\":[{\"name\":\"A\\ude00B\"}]}",
+      "err": false,
+      "roster": [
+        {
+          "name": "A�B",
+          "characters": []
+        }
+      ]
+    },
+    {
+      "name": "surrogate_high_then_other_escape",
+      "input": "{\"members\":[{\"name\":\"A\\ud83d\\u0041\"}]}",
+      "err": false,
+      "roster": [
+        {
+          "name": "A�A",
+          "characters": []
+        }
+      ]
+    },
+    {
+      "name": "surrogate_two_highs_then_low",
+      "input": "{\"members\":[{\"name\":\"\\ud83d\\ud83d\\ude00\"}]}",
+      "err": false,
+      "roster": [
+        {
+          "name": "�😀",
+          "characters": []
+        }
+      ]
+    },
+    {
+      "name": "surrogate_low_then_high",
+      "input": "{\"members\":[{\"name\":\"\\ude00\\ud83d\"}]}",
+      "err": false,
+      "roster": [
+        {
+          "name": "��",
+          "characters": []
+        }
+      ]
+    },
+    {
       "name": "whitespace",
       "input": " \n\t{ \"members\" : [ { \"name\" : \"A\" } ] } \n",
       "err": false,

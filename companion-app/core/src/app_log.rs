@@ -5,6 +5,7 @@
 //! the path it is given; it touches nothing else. A line is `2006-01-02T15:04:05Z message`.
 #![deny(missing_docs, clippy::unwrap_used, clippy::expect_used)]
 
+use crate::atomic_file;
 use crate::clock::{Clock, format_utc};
 use std::ffi::OsString;
 use std::fmt;
@@ -53,7 +54,7 @@ impl Logger {
     pub fn log(&self, args: fmt::Arguments<'_>) {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let parent = self.path.parent().filter(|p| !p.as_os_str().is_empty());
-        if parent.is_some_and(|p| make_dirs(p).is_err()) {
+        if parent.is_some_and(|p| atomic_file::make_dirs(p, 0o700).is_err()) {
             return;
         }
         if fs::metadata(&self.path).is_ok_and(|m| m.len() > self.max) {
@@ -63,17 +64,6 @@ impl Logger {
         let line = format!("{} {}\n", format_utc(self.clock.now_unix()), args);
         let _ = f.write_all(line.as_bytes());
     }
-}
-
-#[cfg(unix)]
-fn make_dirs(dir: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
-}
-
-#[cfg(not(unix))]
-fn make_dirs(dir: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(dir)
 }
 
 #[cfg(unix)]

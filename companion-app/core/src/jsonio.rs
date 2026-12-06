@@ -35,14 +35,14 @@ pub(crate) fn to_vec_indent<T: Serialize>(v: &T) -> Result<Vec<u8>, serde_json::
     let fmt = serde_json::ser::PrettyFormatter::with_indent(b" ");
     let mut ser = serde_json::Serializer::with_formatter(&mut out, fmt);
     v.serialize(&mut ser)?;
-    let s = String::from_utf8(out).map_err(|_| <serde_json::Error as serde::ser::Error>::custom("not UTF-8"))?;
-    Ok(escape(s).into_bytes())
+    // serde_json writes UTF-8 only.
+    Ok(escape(String::from_utf8_lossy(&out).into_owned()).into_bytes())
 }
 
 /// Write a string as a JSON string with Go's escaping.
 #[cfg(any(test, feature = "fake-hub"))]
 pub(crate) fn quote(s: &str) -> String {
-    escape(serde_json::to_string(s).unwrap_or_else(|_| String::from("\"\"")))
+    escape(serde_json::Value::from(s).to_string())
 }
 
 fn escape(s: String) -> String {
@@ -87,7 +87,56 @@ pub(crate) struct Mismatch;
 /// Parse a whole document.
 pub(crate) fn parse(bytes: &[u8]) -> Result<Node, ParseError> {
     let text = String::from_utf8_lossy(bytes);
+    let text = replace_lone_surrogates(&text);
     serde_json::from_str::<Node>(&text).map_err(|e| ParseError(e.to_string()))
+}
+
+fn hex4(b: &[u8]) -> Option<u32> {
+    if b.len() < 4 || !b[..4].iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    u32::from_str_radix(std::str::from_utf8(&b[..4]).ok()?, 16).ok()
+}
+
+/// Go turns a `\uD83D` escape that is not half of a surrogate pair into U+FFFD; `serde_json`
+/// refuses the document. Rewrite such escapes in the text before parsing. A pair stays as it is.
+/// Everything else (including malformed escapes) is left for the parser to judge.
+fn replace_lone_surrogates(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains("\\u") {
+        return text.into();
+    }
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut copied, mut in_str) = (0, 0, false);
+    while i < b.len() {
+        match b[i] {
+            b'"' => in_str = !in_str,
+            b'\\' if in_str => {
+                if b.get(i + 1) == Some(&b'u')
+                    && let Some(u) = hex4(&b[i + 2..])
+                    && (0xD800..0xE000).contains(&u)
+                {
+                    let pair = u < 0xDC00
+                        && b.get(i + 6..i + 8) == Some(b"\\u")
+                        && hex4(&b[i + 8..]).is_some_and(|l| (0xDC00..0xE000).contains(&l));
+                    if pair {
+                        i += 12;
+                    } else {
+                        out.push_str(&text[copied..i]);
+                        out.push_str("\\ufffd");
+                        i += 6;
+                        copied = i;
+                    }
+                    continue;
+                }
+                i += 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push_str(&text[copied..]);
+    out.into()
 }
 
 struct NodeVisitor;

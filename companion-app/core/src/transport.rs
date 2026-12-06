@@ -22,6 +22,8 @@
 pub use crate::wire::MAX_ANSWER_BYTES;
 
 #[cfg(feature = "http")]
+mod proxy;
+#[cfg(feature = "http")]
 pub mod ureq;
 
 /// One POST to send.

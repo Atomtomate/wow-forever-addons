@@ -257,6 +257,12 @@ func wireRoster(s *sink) {
 		{"shape_trailing", `{"members":[]} x`},
 		{"shape_bad_escape", `{"members":[{"name":"\q"}]}`},
 		{"escapes", `{"members":[{"name":"A\u00e9\ud83d\ude00\n","characters":[{"n\u0061me":"c"}]}]}`},
+		{"surrogate_lone_high", `{"members":[{"name":"A\ud83d"}]}`},
+		{"surrogate_lone_high_then_text", `{"members":[{"name":"A\ud83dB"}]}`},
+		{"surrogate_lone_low", `{"members":[{"name":"A\ude00B"}]}`},
+		{"surrogate_high_then_other_escape", `{"members":[{"name":"A\ud83d\u0041"}]}`},
+		{"surrogate_two_highs_then_low", `{"members":[{"name":"\ud83d\ud83d\ude00"}]}`},
+		{"surrogate_low_then_high", `{"members":[{"name":"\ude00\ud83d"}]}`},
 		{"whitespace", " \n\t{ \"members\" : [ { \"name\" : \"A\" } ] } \n"},
 	}
 	var out []c

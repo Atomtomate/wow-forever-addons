@@ -1,9 +1,8 @@
-//! The whole path against the in-process hub: link, signed sync, conflict, removal, and what the
-//! log may hold.
+//! The whole path against the in-process hub: link, signed sync, conflict, removal. (Nothing in
+//! the core writes to the log: the callers do, so there is nothing of the core's to assert on it.)
 mod common;
 
 use common::{Fixture, ORIGIN, USER_AGENT};
-use forever_friends_core::app_log::Logger;
 use forever_friends_core::hub::{Client, Outcome};
 use forever_friends_core::link;
 use forever_friends_core::wire::{Character, SyncRequest};
@@ -22,9 +21,6 @@ fn link_sync_conflict_remove() {
         transport: &*f.hub,
         user_agent: USER_AGENT,
     };
-    let log_path = f.tmp.path().join("companion.log");
-    let log = Logger::new(log_path.clone(), 10_000, f.clock.clone());
-    log.log(format_args!("linking with a code of {} characters", p.code.len()));
     f.hub.approve(&p.code, "Anna");
     assert_eq!(link::wait(&f.env(), &client, &f.dir, &p).expect("approved"), "Anna");
 
@@ -53,8 +49,4 @@ fn link_sync_conflict_remove() {
     f.hub.remove(&cfg.device);
     let (_, a) = client.sync(&req);
     assert_eq!(a.outcome, Outcome::Unlinked);
-
-    let log_text = std::fs::read_to_string(&log_path).expect("log");
-    assert!(!log_text.contains(&p.code));
-    assert!(!log_text.contains(&key.public_b64()));
 }

@@ -34,14 +34,15 @@ pub fn write(path: &Path, data: &[u8], dir_mode: u32, file_mode: u32) -> io::Res
     }
 }
 
+/// Create `dir` and its parents; on Unix with `mode`.
 #[cfg(unix)]
-fn make_dirs(dir: &Path, mode: u32) -> io::Result<()> {
+pub(crate) fn make_dirs(dir: &Path, mode: u32) -> io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
     fs::DirBuilder::new().recursive(true).mode(mode).create(dir)
 }
 
 #[cfg(not(unix))]
-fn make_dirs(dir: &Path, _mode: u32) -> io::Result<()> {
+pub(crate) fn make_dirs(dir: &Path, _mode: u32) -> io::Result<()> {
     fs::create_dir_all(dir)
 }
 
