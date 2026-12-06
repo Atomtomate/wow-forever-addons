@@ -39,6 +39,22 @@ describe("ForeverFriends Core (simulated client)", function()
         assert.are.same({}, wow.printed)
     end)
 
+    it("takes the realm from UnitName's second return when GetRealmName is empty (Forever)", function()
+        assert.are.equal("", GetRealmName())
+        wow.fire("PLAYER_LOGIN")
+        assert.is_table(ForeverFriendsDB.characters["Thrallina-TestRealm"])
+        assert.is_nil(ForeverFriendsDB.log[1]:match("could not be named"))
+    end)
+
+    it("falls back to GetRealmName, then to the placeholder realm", function()
+        wow.player.realm, wow.realm = nil, "Everlook"
+        wow.fire("PLAYER_LOGIN")
+        assert.is_table(ForeverFriendsDB.characters["Thrallina-Everlook"])
+        wow.player.realm, wow.realm = wow.secret(), ""
+        wow.fire("PLAYER_LOGOUT")
+        assert.is_table(ForeverFriendsDB.characters["Thrallina-Unknown"])
+    end)
+
     it("keeps the characters of an existing table and starts from nil without error", function()
         wow.reset()
         local old = { name = "Old", realm = "Realm", class = "MAGE" }

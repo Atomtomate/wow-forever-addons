@@ -35,9 +35,12 @@ lines (`/dump ForeverFriendsDB.log`).
 Tests cover the logic and a simulated client (`spec/support/wow.lua`); nothing here is known to
 work in the real game until these are answered.
 
-1. `/dump select(4, GetBuildInfo())` is 16001; `/dump GetRealmName()` (spelling, spaces).
-2. `/dump UnitClass("player")` and `/dump UnitRace("player")`: the second values are the tokens;
-   what are the two Skyborne race tokens? (The hub's table lacks them.)
+Verified on 2026-12-06 (`docs/RESEARCH.md` §8): build 16001; `GetRealmName()` is `""` and the
+realm is `UnitName`'s second return; class and race tokens are as documented.
+
+1. After `/reload`: `/ff status` counts 1 or more, `/dump ForeverFriendsDB.characters` shows the
+   realm, and the last log line ends `login: <Name>-<Realm> level <n>`.
+2. What are the two Skyborne race tokens? (`/dump UnitRace("player")`; the hub's table lacks them.)
 3. `/dump C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret("player")` in town, in combat and in
    an instance; `/run local n=UnitName("player") print(pcall(function() return (n.."")==n end))`;
    `/dump issecretvalue`.
