@@ -4,6 +4,11 @@
 //! only a Rust toolchain. It reaches the network, the clock and the file system only through what
 //! the caller passes in (a root path, a closure or trait the app crate implements).
 
+pub mod pathx;
+#[doc(hidden)]
+pub mod pending_wire;
+pub mod savedvars;
+
 /// The app's version, from the workspace's `Cargo.toml`.
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

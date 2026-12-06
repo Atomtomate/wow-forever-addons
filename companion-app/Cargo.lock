@@ -1097,6 +1097,12 @@ dependencies = [
 [[package]]
 name = "forever-friends-core"
 version = "0.0.1"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "form_urlencoded"
