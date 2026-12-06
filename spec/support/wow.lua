@@ -70,7 +70,8 @@ end
 function wow.reset()
     wow.frames, wow.timers, wow.printed = {}, {}, {}
     wow.auctions, wow.replicateCalls, wow.throttleReady = {}, 0, true
-    wow.time, wow.realm = 1700000000, "TestRealm"
+    -- Forever: GetRealmName() is empty; the realm is UnitName's second return (RESEARCH §8).
+    wow.time, wow.realm = 1700000000, ""
 
     _G.CreateFrame = function(kind, name, parent)
         local frame = newFrame(kind, name, parent)
@@ -97,12 +98,13 @@ function wow.reset()
     _G.MarketScanDB, _G.AuctionHouseFrame = nil, nil
 
     -- The player and the skill list, as the client's own documentation shapes them. Any field may be
-    -- replaced by wow.secret(); wow.restrictIdentity() does it for the three identity fields.
+    -- replaced by wow.secret(); wow.restrictIdentity() does it for the identity fields.
     wow.player = {
-        name = "Thrallina", className = "Shaman", class = "SHAMAN", raceName = "Orc", race = "Orc", level = 23,
+        name = "Thrallina", realm = "TestRealm", className = "Shaman", class = "SHAMAN", raceName = "Orc",
+        race = "Orc", level = 23,
     }
     wow.skills, wow.identityRestricted = {}, false
-    _G.UnitName = function() return wow.player.name end
+    _G.UnitName = function() return wow.player.name, wow.player.realm end
     _G.UnitClass = function() return wow.player.className, wow.player.class, 7 end
     _G.UnitRace = function() return wow.player.raceName, wow.player.race, 2 end
     _G.UnitLevel = function() return wow.player.level end
@@ -121,10 +123,10 @@ function wow.reset()
     _G.SLASH_FOREVERFRIENDS1, _G.SLASH_FOREVERFRIENDS2 = nil, nil
 end
 
--- Identity is restricted: the predicate says so and the three identity returns are secret values.
+-- Identity is restricted: the predicate says so and the identity returns are secret values.
 function wow.restrictIdentity()
     wow.identityRestricted = true
-    for _, field in ipairs({ "name", "className", "class", "raceName", "race" }) do
+    for _, field in ipairs({ "name", "realm", "className", "class", "raceName", "race" }) do
         wow.player[field] = wow.secret()
     end
 end

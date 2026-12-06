@@ -424,6 +424,52 @@ and SSL.com's certificate pages; Microsoft's Smart App Control FAQ and coverage 
 (2026-04); Edge's download-warning documentation; Apple's help page on unidentified developers;
 Homebrew 5.0 and 6.0 on Gatekeeper. The full list of URLs is in the report.
 
+## 8. First run in the real client, 2026-12-06
+
+The first run of the whole stack on a real PC (the owner's Windows PC) and in the real game.
+Everything below is **[measured]** by the owner unless marked otherwise.
+
+- Build/interface `16001`. `UnitClass` token `WARLOCK`, `UnitRace` token `Gnome`. Identity was
+  not secret (no "identity is secret" log line).
+- `GetRealmName()` returns `""`. `UnitName("player")` returns two values, `"Fel", "Alarm"`: the
+  second is the realm. Before the fix the addon logged "nothing recorded: the character could not
+  be named" at every login and `ForeverFriendsDB.characters` stayed empty.
+- The client's own folders: realm folder `93`, character folder `Brtzl-Brtz` under
+  `WTF\Account\<acc>\`. "Realm" on Forever is not the familiar realm name: an opaque string.
+- The companion linked and synced; the member list reached the game (`/ff` answered "7 members,
+  0 characters").
+- Files while playing: no file names the current character before logout.
+  `WTF\Config.wtf` gets `lastCharacterIndex` about 15 to 25 s after entering the world (2 for one
+  character, then 1 for another); it indexes `WTF\Account\<acc>\character-list-order.txt`, which
+  lists characters by an id, not a name. `/combatlog` and `/chatlog` create their files at once
+  but both stay 0 bytes until logout, and logging out turns them off. At logout everything is
+  written at once: all SavedVariables, the character's WTF folder and both logs.
+- Companion on Windows (recorded, not the addon's): two core tests fail on that PC
+  (`core/tests/http_loopback.rs`: `a_long_body_is_refused`, `a_body_at_the_limit_is_read`);
+  `HOME` is unset so settings and `device.key` land in a relative `.config`; `device_name` is
+  empty because the hostname is read from `HOSTNAME` (Windows has `COMPUTERNAME`); `run` prints
+  "This PC is not linked" for any load failure; `setup` suggests `service install` on Windows;
+  `status` exits 255 when it works.
+
+- **Confirmed by the owner, 2026-12-06 (told, not measured by a test of ours):** Forever has no
+  realms or servers; it uses layers. A character has a first name and a surname, and the second
+  value of `UnitName("player")` is the surname (community notes on Blizzard's web API agree:
+  `/profile/wow/character/{name}-{surname}`). Per character there also exist a type (PvE, PvP,
+  RP) and a side (Alliance, Horde); the addon does not record them. The contract's `realm` field
+  keeps its name for now; renaming it and showing "name surname" on the hub crosses all three
+  parties and is its own piece.
+
+**What the addon now does** (proven by the spec against the simulated client, not by the game):
+realm from `UnitName`'s second return, else `GetRealmName()`, else `"Unknown"`
+(`docs/CONTRACT.md` §1). MarketScan still reads `GetRealmName()` and would store `""` on Forever;
+not touched here.
+
+**To try after the fix:** `/reload`, then `/ff status` (the count must be 1 or more), then
+`/dump ForeverFriendsDB.characters` (the entry's `realm` should be the second name, not
+`Unknown`) and `/dump ForeverFriendsDB.log[#ForeverFriendsDB.log]` (should end
+`login: <Name>-<Realm> level <n>`, no "could not be named"). On two characters also: `/dump UnitName("player")`,
+`/dump UnitFullName("player")`, `/dump GetRealmName()`, `/dump GetNormalizedRealmName()`.
+
 ## Open questions (max 8)
 1. Does the launch client still fail to load SavedVariables, and is Blizzard's fix scheduled?
 2. Are `ReplicateItems` results usable (non-secret) by an untainted addon on Forever?

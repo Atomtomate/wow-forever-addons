@@ -25,6 +25,11 @@ headless program on Windows.
   logout; `WTF\Config.wtf` gets `lastCharacterIndex` 15–25 s after entering the world, an index into
   `WTF\Account\<acc>\character-list-order.txt` by id, not name.
 
+**Addon realm fix (2026-12-06, `addon/forever-realm`):** the first real-client run showed
+`GetRealmName()` is `""` on Forever and the realm is `UnitName`'s second return; the addon recorded
+nothing. Fixed (`docs/CONTRACT.md` §1, `docs/RESEARCH.md` §8). Owner tries `/reload`, `/ff status`,
+`/dump ForeverFriendsDB.characters`. Left: MarketScan still reads `GetRealmName()`.
+
 The tray window session's record, still current:
 
 **This session (`companion-app/tray-window`):** the owner asked for "a small gui up and running
