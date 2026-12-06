@@ -173,7 +173,7 @@ The `_forever_` folder is usually under
 |---|---|
 | `setup` | Links the PC (prints the code and the address to approve it at, then waits) and installs the addon. Without a dialogue: `--hub URL` or `FF_HUB`, `--game DIR` or `FF_GAME`, optionally `--name NAME` or `FF_NAME` (default: the hostname). Whatever is missing is asked on the terminal; with no terminal it stops and names the flag. Exit 0 linked, 1 failed, 2 the code expired or was declined. Run again, it keeps the link and updates the addon. |
 | `run` | The loop the service runs: installs or updates the carried addon, then syncs (characters on change, "game running" every minute, the member list, outages). Log: `~/.config/forever-friends/companion.log`. |
-| `status` | What it sees, in plain lines: link, last answer from the site, the game folder and how its folders are spelled, the addon's version, the SavedVariables files and their age, whether the game runs and by which rule, the service, the loop. **The one command to run when something looks wrong.** |
+| `status` | What it sees, in plain lines: link, last answer from the site, the game folder and how its folders are spelled, the addon's version, the SavedVariables files and their age, whether the game runs and by which rule, the service. **The one command to run when something looks wrong.** |
 | `service install` / `service remove` | Writes, enables and starts (or stops and deletes) `~/.config/systemd/user/forever-friends.service`. Only once linked. No `sudo`. |
 | `remove [--yes]` | Unlinks the PC, removes the service, both addon folders and the settings; leaves the program file. |
 
@@ -185,7 +185,7 @@ Expected, **not yet observed on a Deck** (check with `status`, and the table bel
 - That the game is seen as running under Proton (S1, S1b). If not, `status` says
   "Game running: no" and everything else still works: the father just never shows as in game.
 - That a user service runs while the Deck is in Game Mode: from another PC, `ssh` in during
-  play and run `status` (the service should be `active`, the loop `yes`).
+  play and run `status` (the service should be `active`).
 - That it survives a SteamOS update: `~/.config` and `~/.local` live on `/home`, which an
   update keeps; run `status` after the next one.
 - Lingering is not switched on: the service runs while the `deck` user is logged in, which Game

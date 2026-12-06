@@ -187,7 +187,6 @@ fn status_explains_what_it_sees() {
         "SavedVariables: 0 file(s)",
         "Game running: no (0 processes seen)",
         "Service forever-friends.service: inactive, inactive (unit file: not installed)",
-        "Companion loop running now: no",
     ] {
         assert!(out.contains(want), "{want:?} not in\n{out}");
     }

@@ -249,7 +249,13 @@ fn setup(c: &mut Ctx<'_>, o: &Opts) -> u8 {
         if let Err(code) = link_pc(c, &store, &cfg, &hub, o) {
             return code;
         }
-        cfg = c.dir.load().unwrap_or_default();
+        cfg = match c.dir.load() {
+            Ok(cfg) => cfg,
+            Err(e) => {
+                say!(c, "The saved settings cannot be read: {e}");
+                return 1;
+            }
+        };
     }
     cfg.game = game;
     let game = PathBuf::from(&cfg.game);
@@ -533,8 +539,6 @@ fn status(c: &mut Ctx<'_>) -> u8 {
         "not installed".into()
     };
     say!(c, "Service {UNIT}: {active}, {enabled} (unit file: {file})");
-    let running = matches!(instance::try_acquire(&c.dir.path(LOCK_FILE)), Err(LockError::Held));
-    say!(c, "Companion loop running now: {}", if running { "yes" } else { "no" });
     say!(c, "Log: {}", c.dir.path(LOG_FILE).display());
     0
 }
@@ -601,14 +605,15 @@ fn game_status(c: &mut Ctx<'_>, game: &Path, now: i64) {
     }
 }
 
-/// systemd unescapes `\` and `"` inside quotes and expands `%`.
+/// systemd unescapes `\` and `"` inside quotes and expands `%` and `$`.
 fn quote(p: &Path) -> String {
     let s = p
         .display()
         .to_string()
         .replace('\\', r"\\")
         .replace('"', "\\\"")
-        .replace('%', "%%");
+        .replace('%', "%%")
+        .replace('$', "$$");
     format!("\"{s}\"")
 }
 

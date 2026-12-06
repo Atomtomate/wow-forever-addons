@@ -263,7 +263,7 @@ fn rejected_marks_uploaded_and_keeps_the_schedule() {
     assert_eq!(st.snapshot().uploaded["WTF/A.lua"], "1-1");
     assert_eq!(r.reqs.len(), 2);
     assert!(r.reqs[1].characters.is_empty());
-    assert_eq!(s.last_outcome(), Some(Outcome::Rejected));
+    assert_eq!(st.snapshot().heard, START + IDLE_EVERY);
 }
 
 #[test]
@@ -281,7 +281,7 @@ fn throttle_waits_300_and_is_no_outage() {
     assert_eq!(r.advance(&mut s, THROTTLE_WAIT - TICK), 1);
     r.advance(&mut s, 900);
     assert!(r.reqs.iter().all(|q| q.outage.is_none()));
-    assert_eq!(s.last_outcome(), Some(Outcome::Ok));
+    assert!(st.snapshot().heard > START + THROTTLE_WAIT);
 }
 
 #[test]
@@ -334,5 +334,5 @@ fn a_wake_from_sleep_forgives_failures() {
     r.next = Box::new(|_, _| ok("", None));
     r.advance(&mut s, 300);
     assert!(r.reqs.iter().all(|q| q.outage.is_none()));
-    assert_eq!(s.last_outcome(), Some(Outcome::Ok));
+    assert!(!r.logs.iter().any(|l| l.contains("not reachable")));
 }

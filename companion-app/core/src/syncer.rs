@@ -56,7 +56,6 @@ pub trait World {
 pub struct Syncer<'a> {
     store: &'a Store,
     revoked: bool,
-    last: Option<Outcome>,
     last_tick: Option<i64>,
     running: Option<bool>,
     next_due: i64,
@@ -77,7 +76,6 @@ impl<'a> Syncer<'a> {
         Self {
             revoked: store.snapshot().revoked,
             store,
-            last: None,
             last_tick: None,
             running: None,
             next_due: 0,
@@ -92,11 +90,6 @@ impl<'a> Syncer<'a> {
     /// Whether the hub answered 401: this PC is no longer linked.
     pub fn revoked(&self) -> bool {
         self.revoked
-    }
-
-    /// The outcome of the most recent request.
-    pub fn last_outcome(&self) -> Option<Outcome> {
-        self.last
     }
 
     fn every(&self) -> i64 {
@@ -174,7 +167,6 @@ impl<'a> Syncer<'a> {
             }
         }
         let (resp, res) = w.sync(&req);
-        self.last = Some(res.outcome);
         match res.outcome {
             Outcome::Ok => {
                 self.heard(w, now, snap, dirty);
