@@ -179,7 +179,7 @@ fn parse_host(host: &str) -> Result<String, OriginError> {
         if !valid_optional_port(&host[close + 1..]) {
             return Err(NotAnAddress);
         }
-        match host[..close].rfind("%25") {
+        match host[..close].find("%25") {
             Some(zone) => {
                 let mut v = unescape(&host[..zone], Mode::Host).ok_or(NotAnAddress)?;
                 v.extend(unescape(&host[zone..close], Mode::Zone).ok_or(NotAnAddress)?);
@@ -197,7 +197,24 @@ fn parse_host(host: &str) -> Result<String, OriginError> {
         unescape(host, Mode::Host).ok_or(NotAnAddress)?
     };
     // Go keeps the raw bytes; a host that is not UTF-8 is refused here (stricter).
-    String::from_utf8(decoded).map_err(|_| NotAnAddress)
+    let decoded = String::from_utf8(decoded).map_err(|_| NotAnAddress)?;
+    if decoded.starts_with('[') {
+        let close = decoded.rfind(']').ok_or(NotAnAddress)?;
+        if !is_ipv6_literal(&decoded[1..close]) {
+            return Err(NotAnAddress);
+        }
+    }
+    Ok(decoded)
+}
+
+/// Since Go 1.24.8 (RFC 3986): only an IPv6 address, optionally with a non-empty zone, may be
+/// enclosed in brackets (`netip.ParseAddr` and not `Is4`). IPv4-mapped addresses are fine.
+fn is_ipv6_literal(s: &str) -> bool {
+    let (addr, zone) = match s.split_once('%') {
+        Some((a, z)) => (a, Some(z)),
+        None => (s, None),
+    };
+    zone.is_none_or(|z| !z.is_empty()) && addr.parse::<std::net::Ipv6Addr>().is_ok()
 }
 
 /// Go's `URL.Hostname`: the host without its port and without brackets.

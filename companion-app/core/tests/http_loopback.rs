@@ -14,19 +14,38 @@ fn serve(answer: Vec<u8>) -> (String, std::thread::JoinHandle<String>) {
     let h = std::thread::spawn(move || {
         let (mut c, _) = l.accept().expect("accept");
         c.set_read_timeout(Some(Duration::from_secs(5))).expect("timeout");
+        // Read the whole request, body included: closing a socket that still holds unread data
+        // sends a reset, which the client would see as "Peer disconnected" instead of the answer.
         let mut seen = Vec::new();
         let mut buf = [0u8; 4096];
-        loop {
+        let head_end = loop {
+            if let Some(i) = seen.windows(4).position(|w| w == b"\r\n\r\n") {
+                break i + 4;
+            }
             let n = c.read(&mut buf).unwrap_or(0);
+            if n == 0 {
+                break seen.len();
+            }
             seen.extend_from_slice(&buf[..n]);
-            if n == 0 || seen.windows(4).any(|w| w == b"\r\n\r\n") {
+        };
+        let head = String::from_utf8_lossy(&seen[..head_end]).to_lowercase();
+        let want: usize = head
+            .lines()
+            .find_map(|l| l.strip_prefix("content-length:").and_then(|v| v.trim().parse().ok()))
+            .unwrap_or(0);
+        while seen.len() < head_end + want {
+            let n = c.read(&mut buf).unwrap_or(0);
+            if n == 0 {
                 break;
             }
+            seen.extend_from_slice(&buf[..n]);
         }
-        // the body may still be on its way; give it a moment, then answer
-        std::thread::sleep(Duration::from_millis(50));
         let _ = c.write_all(&answer);
         let _ = c.flush();
+        // Half-close, then wait for the client to finish reading and hang up, so no reset can
+        // overtake the answer.
+        let _ = c.shutdown(std::net::Shutdown::Write);
+        while c.read(&mut buf).map(|n| n > 0).unwrap_or(false) {}
         String::from_utf8_lossy(&seen).into_owned()
     });
     (addr, h)

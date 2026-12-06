@@ -338,7 +338,7 @@ func hubOrigin(s *sink) {
 		"http://127.0.0.1:3000", "http://127.0.0.2", "http://127.1", "http://localhost", "http://LOCALHOST", "http://localhost.:3000", "http://localhost:3000",
 		"http://[::1]:80", "http://[::1]", "http://[::ffff:127.0.0.1]", "http://[::2]", "http://[::1", "http://[::1]:abc", "http://[::1]x",
 		"https://[2001:db8::1]:8443", "https://[hub]", "https://[fe80::1%25eth0]", "https://%41.example", "https://hub%2eexample",
-		"https://%C3%A9.example", "https://%FF.example", "https://%25.example", "https://%2.example", "https://a%.example", "https://%7Fx", "https://[::1%25x]",
+		"https://%C3%A9.example", "https://%FF.example", "https://%25.example", "https://%2.example", "https://a%.example", "https://%7Fx", "https://[::1%25x]", "https://[::1%25a%25b]", "https://[::1%25]", "https://[1.2.3.4]", "https://[v1.x]", "https://[]",
 		"", "   ", "hub.example", "hub.example:443", "1.2.3.4:80", ":80", "//hub.example", "///hub.example", "https:hub.example", "https:///x", "https:/x", "https:",
 		"mailto:x@y", "ftp://x", "ftp://x/path", "http://hub.example", "https://u:p@hub.example", "https://@hub.example", "https://u@hub.example",
 		"https://us er@hub.example", "https://%zz@hub.example", "https://hub.example/path", "https://hub.example//", "https://hub.example/?q=1",

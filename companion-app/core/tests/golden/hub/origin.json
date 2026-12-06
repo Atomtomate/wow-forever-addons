@@ -131,7 +131,7 @@
     },
     {
       "input": "https://[hub]",
-      "origin": "https://[hub]"
+      "err": "that is not an address like https://example.org"
     },
     {
       "input": "https://[fe80::1%25eth0]",
@@ -173,6 +173,26 @@
     {
       "input": "https://[::1%25x]",
       "origin": "https://[::1%x]"
+    },
+    {
+      "input": "https://[::1%25a%25b]",
+      "origin": "https://[::1%a%b]"
+    },
+    {
+      "input": "https://[::1%25]",
+      "err": "that is not an address like https://example.org"
+    },
+    {
+      "input": "https://[1.2.3.4]",
+      "err": "that is not an address like https://example.org"
+    },
+    {
+      "input": "https://[v1.x]",
+      "err": "that is not an address like https://example.org"
+    },
+    {
+      "input": "https://[]",
+      "err": "that is not an address like https://example.org"
     },
     {
       "input": "",
