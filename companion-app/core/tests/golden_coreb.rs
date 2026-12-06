@@ -4,6 +4,8 @@
 
 #[path = "golden_coreb/canon.rs"]
 mod canon;
+#[path = "golden_coreb/dataaddon.rs"]
+mod dataaddon;
 
 use std::fs;
 use std::path::{Path, PathBuf};

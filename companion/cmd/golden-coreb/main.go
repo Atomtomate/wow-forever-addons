@@ -83,6 +83,9 @@ func generate(root string) (files, error) {
 	if err := genRead(out); err != nil {
 		return nil, err
 	}
+	if err := genDataaddon(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
