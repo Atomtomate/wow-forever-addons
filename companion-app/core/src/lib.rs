@@ -7,6 +7,7 @@
 pub mod dataaddon;
 pub mod gamefind;
 pub mod install;
+pub mod instance;
 pub mod pathx;
 mod pending_atomic;
 #[doc(hidden)]
