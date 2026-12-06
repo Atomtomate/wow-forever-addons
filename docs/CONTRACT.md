@@ -56,8 +56,9 @@ ForeverFriendsDB = {
   read in which the client gave name and class. A read of the skill lines that is empty
   (a client that is not ready yet), or in which any line could not be used, keeps the old
   list: a list with one line missing would make the hub drop that profession.
-- **The `realm` field** is an opaque string that disambiguates a name; on Forever it is probably a
-  surname, not a realm (`docs/RESEARCH.md` §8, likely and unverified), and the field keeps its name.
+- **The `realm` field** is an opaque string that disambiguates a name; on Forever it carries the
+  character's surname, not a realm (owner, 2026-12-06, `docs/RESEARCH.md` §8), and the field keeps
+  its name until a rename of all three parties is planned.
   The addon takes it from the second return of
   `UnitName("player")` (on Forever `GetRealmName()` is `""`, `docs/RESEARCH.md` §8), else from
   `GetRealmName()`, and when neither gives a usable (non-empty, non-secret) string it writes the
