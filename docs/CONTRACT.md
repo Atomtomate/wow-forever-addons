@@ -418,3 +418,14 @@ after it, since later arguments may carry launcher tokens) and the working folde
 is stored, logged or sent. Outside the game folder it keeps its own config folder
 (the key, the hub's address, its state and a small log), its own program folder, and its
 autostart entry.
+
+The headless program for Linux and the Steam Deck (`companion-app/headless`, D10) keeps that
+config folder at `$XDG_CONFIG_HOME/forever-friends`, normally `~/.config/forever-friends`, or
+where `--config-dir` points: `config.json`, `state.json` (which also holds the time of the last
+answer from the hub, shown only by its `status`), `device.key`, `companion.log` with one rotated
+copy, and `run.lock`. Its autostart entry is the `systemctl --user` unit
+`$XDG_CONFIG_HOME/systemd/user/forever-friends.service`, written by `service install` only once
+the PC is linked and deleted by `service remove` and `remove`; it asks `systemctl --user` for that
+unit's state and nothing else of the system. It has no program folder: it never copies itself and
+runs from where it was put, which `remove` leaves alone. Its member list is the
+`ForeverFriendsData` folder above.

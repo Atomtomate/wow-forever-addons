@@ -5,6 +5,13 @@ Read this after `CLAUDE.md`. Replace it when the next session closes.
 2026-12-06 (core port A session): updated the plan of pieces below for D10, the Steam Deck as
 the first release target. Pieces 2 and 3 now run in parallel, and piece 9 is new.
 
+2026-12-06 (piece 9 session): the headless program and the sync loop are in the pull request
+from `companion-app/headless-deck`. Before anyone relies on it on the Deck: the owner pushes
+`headless-v0.0.1` after the merge, runs "On a Steam Deck" and "Verify on a Steam Deck" in
+`companion-app/README.md` (S1 to S6 and the four unverified points), and a session corrects
+`gamefind`'s constants from the results. The open points for the owner listed under piece 9
+below stand, with the defaults that pull request's body states.
+
 ## The companion app: the plan of pieces (2026-11-14)
 
 The owner decided that the companion becomes a desktop app in Rust and Tauri 2, tray-first,

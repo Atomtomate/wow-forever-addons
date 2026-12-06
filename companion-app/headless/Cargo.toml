@@ -1,0 +1,14 @@
+[package]
+name = "forever-friends-headless"
+description = "Forever Friends companion without a window: the Steam Deck user service (D10)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+forever-friends-core = { path = "../core" }
+
+[dev-dependencies]
+forever-friends-core = { path = "../core", features = ["fake-hub"] }
+tempfile = "3"
