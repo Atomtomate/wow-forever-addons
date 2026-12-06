@@ -114,6 +114,12 @@ describe("ForeverFriends Snapshot (pure)", function()
             end
         end)
 
+        it("keeps the remembered realm of the same name when a read gives none", function()
+            local remembered = { name = "Thrallina", realm = "Everlook" }
+            local key = ns.buildEntry({}, read({ realm = wow.secret() }), 9, remembered)
+            assert.are.equal("Thrallina-Everlook", key)
+        end)
+
         it("creates nothing without a class, but updates an entry that has one", function()
             assert.is_nil(ns.buildEntry({}, read({ class = wow.secret() }), 9))
             local old = { name = "Thrallina", realm = "Everlook", class = "SHAMAN", seen = 5 }

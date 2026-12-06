@@ -64,7 +64,8 @@ ForeverFriendsDB = {
   fixed `"Unknown"`. The hub matches a member's characters by name, so an entry with a
   placeholder realm is worth more than none. Two characters of one name on two realms with no
   readable realm would share an entry; a character whose realm becomes readable later gets a
-  second entry under its new key.
+  second entry under its new key; the old `Unknown` entry stays, and the hub's same-name rule
+  covers the pair.
 - The key is opaque: readers use the fields, never split the key.
 - A table the client loads back whose `version` the addon does not know is replaced by an empty
   one; the characters come back as they are played.

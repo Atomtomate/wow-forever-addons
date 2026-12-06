@@ -465,7 +465,8 @@ not touched here.
 **To try after the fix:** `/reload`, then `/ff status` (the count must be 1 or more), then
 `/dump ForeverFriendsDB.characters` (the entry's `realm` should be the second name, not
 `Unknown`) and `/dump ForeverFriendsDB.log[#ForeverFriendsDB.log]` (should end
-`login: <Name>-<Realm> level <n>`, no "could not be named").
+`login: <Name>-<Realm> level <n>`, no "could not be named"). On two characters also: `/dump UnitName("player")`,
+`/dump UnitFullName("player")`, `/dump GetRealmName()`, `/dump GetNormalizedRealmName()`.
 
 ## Open questions (max 8)
 1. Does the launch client still fail to load SavedVariables, and is Blizzard's fix scheduled?

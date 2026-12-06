@@ -50,8 +50,14 @@ describe("ForeverFriends Core (simulated client)", function()
         wow.player.realm, wow.realm = nil, "Everlook"
         wow.fire("PLAYER_LOGIN")
         assert.is_table(ForeverFriendsDB.characters["Thrallina-Everlook"])
-        wow.player.realm, wow.realm = wow.secret(), ""
+        wow.player.realm = wow.secret() -- the session knows Everlook now: a secret read keeps it
         wow.fire("PLAYER_LOGOUT")
+        assert.is_nil(ForeverFriendsDB.characters["Thrallina-Unknown"])
+    end)
+
+    it("writes the placeholder realm when no read ever gave one", function()
+        wow.player.realm = ""
+        wow.fire("PLAYER_LOGIN")
         assert.is_table(ForeverFriendsDB.characters["Thrallina-Unknown"])
     end)
 

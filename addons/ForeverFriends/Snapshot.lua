@@ -39,7 +39,11 @@ end
 -- in which the client gave name and class (contract §1); a read with no realm uses ns.NO_REALM.
 function ns.buildEntry(characters, read, now, remembered)
     local name, realm = ns.usable(read.name, "string"), ns.usable(read.realm, "string")
-    realm = realm or (name and ns.NO_REALM)
+    if name and not realm then
+        -- No realm this read: keep the one the session knows for this name, else the placeholder.
+        local known = remembered and remembered.name == name and remembered.realm
+        realm = known or ns.NO_REALM
+    end
     local named = name and realm
     if not named then
         name, realm = remembered and remembered.name, remembered and remembered.realm

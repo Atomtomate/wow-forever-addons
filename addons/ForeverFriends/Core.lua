@@ -61,15 +61,13 @@ end
 -- written. Returns the key, or nil when nothing was recorded.
 local function refresh(levelOverride)
     local read = {}
-    local fallbackRealm = attempt(GetRealmName)
     if identityRestricted() then
         logOnce("restricted", "identity is secret: name, class and race not read")
-        read.realm = fallbackRealm
     else
         -- Forever: GetRealmName() is "" and UnitName's second return is the realm (RESEARCH §8).
         local name, realm = attempt(UnitName, "player")
         read.name = name
-        read.realm = ns.usable(realm, "string") or fallbackRealm
+        read.realm = ns.usable(realm, "string") or attempt(GetRealmName)
         local _, class = attempt(UnitClass, "player")
         local _, race = attempt(UnitRace, "player")
         read.class, read.race = class, race

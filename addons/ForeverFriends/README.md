@@ -39,7 +39,8 @@ Verified on 2026-12-06 (`docs/RESEARCH.md` §8): build 16001; `GetRealmName()` i
 realm is `UnitName`'s second return; class and race tokens are as documented.
 
 1. After `/reload`: `/ff status` counts 1 or more, `/dump ForeverFriendsDB.characters` shows the
-   realm, and the last log line ends `login: <Name>-<Realm> level <n>`.
+   realm, and the last log line ends `login: <Name>-<Realm> level <n>`. A realm of `Unknown` means the
+   client gave none: report it.
 2. What are the two Skyborne race tokens? (`/dump UnitRace("player")`; the hub's table lacks them.)
 3. `/dump C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret("player")` in town, in combat and in
    an instance; `/run local n=UnitName("player") print(pcall(function() return (n.."")==n end))`;
