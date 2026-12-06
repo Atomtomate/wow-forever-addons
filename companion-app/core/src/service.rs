@@ -4,12 +4,14 @@
 
 use crate::app_log::Logger;
 use crate::clock::{Clock, Sleeper};
-use crate::config::{ConfigDir, LOCK_FILE, LOG_FILE};
+use crate::config::{Config, ConfigDir, LOCK_FILE, LOG_FILE, Store};
 use crate::dataaddon;
 use crate::gamefind::{self, ProcessSource};
 use crate::hub::{Answer, Client, Outcome, parse_origin};
 use crate::install::{self, embedded::Embedded};
 use crate::instance::{self, LockError};
+use crate::link::{self, LinkError};
+use crate::pathx::{self, Style};
 use crate::platform;
 use crate::savedvars::{self, Snapshot};
 use crate::syncer::{Syncer, World};
@@ -99,6 +101,129 @@ pub fn running_by(procs: &dyn ProcessSource, names: &[String]) -> (Option<&'stat
     let seen = procs.processes();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     (gamefind::running_by(&seen, &names, &platform::host_rules()), seen.len())
+}
+
+/// Whether the saved settings describe a finished link that the site has not removed.
+pub fn is_linked(cfg: &Config, store: &Store) -> bool {
+    !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() && !store.snapshot().revoked
+}
+
+/// What a member gives to set this PC up; `hub` and `game` are as typed.
+pub struct SetUp<'a> {
+    /// The site's address.
+    pub hub: &'a str,
+    /// The game's `_forever_` folder.
+    pub game: &'a str,
+    /// What this PC is called on the site.
+    pub name: &'a str,
+}
+
+/// The code the member approves on the site while [`set_up`] waits.
+pub struct Code {
+    /// The code, cleaned for showing.
+    pub code: String,
+    /// The page of the site to open while logged in.
+    pub url: String,
+    /// Minutes the code lasts.
+    pub minutes: i64,
+}
+
+/// What [`set_up`] did.
+pub struct Done {
+    /// The member this PC is linked to.
+    pub member: String,
+    /// False when the PC was linked to this site already.
+    pub linked_now: bool,
+    /// What the addon install did, one line for the member.
+    pub addon: String,
+}
+
+/// Why [`set_up`] stopped; the text says what to do next.
+#[derive(Debug, thiserror::Error)]
+pub enum SetUpError {
+    /// The folder is not the game's `_forever_` folder.
+    #[error("That is not the game's _forever_ folder (it holds Interface and WTF).")]
+    Game,
+    /// The code ran out or was declined.
+    #[error("The code expired or was declined. Start again for a new one.")]
+    Expired,
+    /// Anything else.
+    #[error("{0}")]
+    Failed(String),
+}
+
+fn link_failed(e: LinkError) -> SetUpError {
+    match e {
+        LinkError::Expired => SetUpError::Expired,
+        LinkError::Busy => SetUpError::Failed("The site is busy. Try again in a few minutes.".into()),
+        LinkError::Rejected(why) => SetUpError::Failed(format!(
+            "The site refused this PC ({why}). Check the address and try again."
+        )),
+        LinkError::Unreachable(why) => SetUpError::Failed(format!(
+            "Could not reach the site ({why}). Check the address and the internet connection, then try again."
+        )),
+        e => SetUpError::Failed(e.to_string()),
+    }
+}
+
+/// Everything setup does without asking anything: check the address and the folder, install the
+/// addon, and link the PC (`docs/CONTRACT.md` §3.1: resume or start a link, hand the code to
+/// `on_code`, wait for the member). A PC already linked to this site is not linked again.
+pub fn set_up(
+    env: &link::Env<'_>,
+    dir: &ConfigDir,
+    req: &SetUp<'_>,
+    on_code: &mut dyn FnMut(&Code),
+) -> Result<Done, SetUpError> {
+    let failed = |e: &dyn std::fmt::Display| SetUpError::Failed(format!("The saved settings cannot be used: {e}"));
+    let (mut cfg, store) = match (dir.load(), dir.open_store()) {
+        (Ok(cfg), Ok(store)) => (cfg, store),
+        (Err(e), _) | (_, Err(e)) => return Err(failed(&e)),
+    };
+    let hub = parse_origin(req.hub).map_err(|e| SetUpError::Failed(format!("The site address is wrong: {e}.")))?;
+    let is_dir = |p: &str| pathx::is_dir_ci(Path::new(p));
+    cfg.game = gamefind::normalize(Style::host(), req.game, &is_dir).ok_or(SetUpError::Game)?;
+    let addon = install_addons(Path::new(&cfg.game)).map_err(SetUpError::Failed)?;
+    dir.save(cfg.clone()).map_err(|e| failed(&e))?;
+    if is_linked(&cfg, &store) && cfg.hub == hub {
+        return Ok(Done {
+            member: cfg.member,
+            linked_now: false,
+            addon,
+        });
+    }
+    let p = match link::resume(&cfg, &hub, env.clock.now_unix()) {
+        Some(p) => p,
+        None => link::start(env, dir, &store, &hub, req.name).map_err(link_failed)?,
+    };
+    let code: String = p
+        .code
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect();
+    on_code(&Code {
+        url: format!("{hub}/companion/link?code={code}"),
+        code,
+        minutes: (p.expires_unix - env.clock.now_unix()) / 60 + 1,
+    });
+    let (cfg, key) = match (dir.load(), dir.load_key()) {
+        (Ok(cfg), Ok(key)) => (cfg, key),
+        (Err(e), _) | (_, Err(e)) => return Err(failed(&e)),
+    };
+    let client = Client {
+        origin: &hub,
+        device: &cfg.device,
+        key: &key,
+        seq: &store,
+        transport: env.transport,
+        user_agent: env.user_agent,
+    };
+    let member = link::wait(env, &client, dir, &p).map_err(link_failed)?;
+    Ok(Done {
+        member,
+        linked_now: true,
+        addon,
+    })
 }
 
 /// The loop's view of this PC.
@@ -218,7 +343,6 @@ pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
 mod tests {
     use super::*;
     use crate::fake_hub::{FakeClock, FakeHub, FakeSleeper, FixedKeys};
-    use crate::link;
     use crate::platform::NoProcesses;
     use std::cell::RefCell;
 
@@ -245,10 +369,24 @@ mod tests {
             }
         }
 
-        /// Link this PC to the hub as Anna, with a game folder that exists.
-        fn link(&self) {
+        fn game(&self) -> String {
             let game = self.tmp.path().join("_forever_");
-            std::fs::create_dir_all(game.join("Interface")).expect("mkdir");
+            for d in ["Interface", "WTF"] {
+                std::fs::create_dir_all(game.join(d)).expect("mkdir");
+            }
+            game.display().to_string()
+        }
+
+        /// `set_up`, with Anna pressing Link at the first poll when `approve` is set.
+        fn set_up(&self, hub: &str, game: &str, approve: bool) -> (Result<Done, SetUpError>, Vec<String>) {
+            if approve {
+                let hub = self.hub.clone();
+                self.sleeper.on_poll(move |_| {
+                    if let Some(d) = hub.first_device() {
+                        hub.approve(&d.code, "Anna");
+                    }
+                });
+            }
             let env = link::Env {
                 transport: &*self.hub,
                 user_agent: "test",
@@ -256,23 +394,16 @@ mod tests {
                 sleeper: &self.sleeper,
                 keys: &FixedKeys([7; 32]),
             };
-            let store = self.dir.open_store().expect("store");
-            let p = link::start(&env, &self.dir, &store, HUB, "pc").expect("starts");
-            self.hub.approve(&p.code, "Anna");
-            let cfg = self.dir.load().expect("config");
-            let key = self.dir.load_key().expect("key");
-            let client = Client {
-                origin: HUB,
-                device: &cfg.device,
-                key: &key,
-                seq: &store,
-                transport: &*self.hub,
-                user_agent: "test",
-            };
-            link::wait(&env, &client, &self.dir, &p).expect("approved");
-            let mut cfg = self.dir.load().expect("config");
-            cfg.game = game.display().to_string();
-            self.dir.save(cfg).expect("save");
+            let mut shown = Vec::new();
+            let req = SetUp { hub, game, name: "pc" };
+            let done = set_up(&env, &self.dir, &req, &mut |c| {
+                shown.push(format!("{} {}", c.code, c.url))
+            });
+            (done, shown)
+        }
+
+        fn link(&self) {
+            self.set_up(HUB, &self.game(), true).0.expect("linked");
         }
 
         /// Run until the `n`-th sleep, collecting what the events carry.
@@ -331,9 +462,36 @@ mod tests {
     }
 
     #[test]
-    fn it_stops_for_the_reasons_a_caller_can_tell() {
+    fn set_up_checks_then_installs_then_links_once() {
         let r = Rig::new();
-        assert_eq!(r.run(1).0, Stopped::NotLinked);
+        let game = r.game();
+        assert!(matches!(r.set_up("hub", &game, true).0, Err(SetUpError::Failed(m)) if m.contains("address")));
+        assert!(matches!(r.set_up(HUB, "/nowhere", true).0, Err(SetUpError::Game)));
+        assert_eq!(r.hub.count("/api/companion/link"), 0);
+
+        let (done, shown) = r.set_up(HUB, &game, true);
+        let done = done.expect("linked");
+        assert_eq!((done.member.as_str(), done.linked_now), ("Anna", true));
+        assert!(done.addon.contains("Restart the game"), "{}", done.addon);
+        assert_eq!(shown, [format!("BCDF-HBCD {HUB}/companion/link?code=BCDF-HBCD")]);
+        assert_eq!(r.dir.load().expect("config").game, game);
+
+        let (again, shown) = r.set_up(HUB, &game, true);
+        assert!(!again.expect("still linked").linked_now && shown.is_empty());
+        assert_eq!(r.hub.count("/api/companion/link"), 1);
+    }
+
+    #[test]
+    fn a_code_nobody_approves_expires() {
+        let r = Rig::new();
+        let (done, shown) = r.set_up(HUB, &r.game(), false);
+        assert!(matches!(done, Err(SetUpError::Expired)) && shown.len() == 1);
+    }
+
+    #[test]
+    fn it_stops_for_the_reasons_a_caller_can_tell() {
+        assert_eq!(Rig::new().run(1).0, Stopped::NotLinked);
+        let r = Rig::new();
         r.link();
         let held = instance::try_acquire(&r.dir.path(LOCK_FILE)).expect("lock");
         assert_eq!(r.run(1).0, Stopped::AlreadyRunning);

@@ -22,3 +22,13 @@ pub fn autostart_label() -> &'static str {
         "Start at login"
     }
 }
+
+/// What this PC is called on the site.
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::fs::read_to_string("/proc/sys/kernel/hostname"))
+        .map(|n| n.trim().to_owned())
+        .ok()
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "PC".to_owned())
+}

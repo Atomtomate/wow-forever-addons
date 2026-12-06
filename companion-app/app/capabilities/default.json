@@ -1,9 +1,11 @@
 {
   "identifier": "default",
-  "description": "What the one window may do: ask what to show and listen for changes. Plugins are driven from Rust only.",
+  "description": "What the one window may do: ask what to show, listen for changes, set the PC up and choose a folder. Plugins are driven from Rust only.",
   "windows": ["main"],
   "permissions": [
     "allow-get-view",
+    "allow-connect",
+    "allow-pick-folder",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

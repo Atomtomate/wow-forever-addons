@@ -5,15 +5,15 @@
 use forever_friends_core::app_log;
 use forever_friends_core::clock::{CancelFlag, Clock, Sleeper, SystemClock, SystemSleeper, format_utc};
 use forever_friends_core::config::{
-    self, CONFIG_FILE, Config, ConfigDir, KEY_FILE, LOCK_FILE, LOG_FILE, STATE_FILE, STOP_FILE, Store,
+    self, CONFIG_FILE, Config, ConfigDir, KEY_FILE, LOCK_FILE, LOG_FILE, STATE_FILE, STOP_FILE,
 };
-use forever_friends_core::gamefind::{self, ProcessSource};
+use forever_friends_core::gamefind::ProcessSource;
 use forever_friends_core::hub::{Client, Outcome, parse_origin};
 use forever_friends_core::install;
 use forever_friends_core::instance::{self, LockError};
 use forever_friends_core::key::{KeySource, OsKeys};
-use forever_friends_core::link::{self, LinkError};
-use forever_friends_core::pathx::{self, Style};
+use forever_friends_core::link;
+use forever_friends_core::pathx;
 use forever_friends_core::savedvars;
 use forever_friends_core::service::{self, Stopped};
 use forever_friends_core::transport::Transport;
@@ -173,10 +173,6 @@ fn dispatch(c: &mut Ctx<'_>, cmd: &str, o: &Opts) -> u8 {
     }
 }
 
-fn is_linked(cfg: &Config, store: &Store) -> bool {
-    !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() && !store.snapshot().revoked
-}
-
 /// One line read from the input, or `default` on an empty line or at the end; `None` when both
 /// are empty.
 fn ask(c: &mut Ctx<'_>, prompt: &str, default: &str) -> Option<String> {
@@ -194,82 +190,28 @@ fn ask(c: &mut Ctx<'_>, prompt: &str, default: &str) -> Option<String> {
 }
 
 fn setup(c: &mut Ctx<'_>, o: &Opts) -> u8 {
-    let (mut cfg, store) = match (c.dir.load(), c.dir.open_store()) {
-        (Ok(cfg), Ok(store)) => (cfg, store),
-        (Err(e), _) | (_, Err(e)) => {
+    let saved = match c.dir.load() {
+        Ok(cfg) => cfg,
+        Err(e) => {
             say!(c, "The saved settings in {} cannot be read: {e}", c.dir_path.display());
             return 1;
         }
     };
-    let saved_hub = cfg.hub.clone();
     let hub = o
         .hub
         .clone()
-        .or_else(|| ask(c, "Site address (shown on the site's /companion page)", &saved_hub));
-    let hub = match hub.as_deref().map(parse_origin) {
-        Some(Ok(h)) => h,
-        Some(Err(e)) => {
-            say!(c, "{e}");
-            return 1;
-        }
-        None => {
-            say!(c, "No site address: give it with --hub or FF_HUB.");
-            return 1;
-        }
+        .or_else(|| ask(c, "Site address (shown on the site's /companion page)", &saved.hub));
+    let Some(hub) = hub else {
+        say!(c, "No site address: give it with --hub or FF_HUB.");
+        return 1;
     };
-    let saved_game = cfg.game.clone();
     let game = o.game.clone().or_else(|| {
         ask(
             c,
             "Game folder (the _forever_ folder inside World of Warcraft)",
-            &saved_game,
+            &saved.game,
         )
     });
-    let is_dir = |p: &str| pathx::is_dir_ci(Path::new(p));
-    let Some(game) = game.and_then(|g| gamefind::normalize(Style::host(), &g, &is_dir)) else {
-        say!(
-            c,
-            "That is not the game's _forever_ folder (it holds Interface and WTF). Give it with --game or FF_GAME."
-        );
-        return 1;
-    };
-    if is_linked(&cfg, &store) && cfg.hub == hub {
-        say!(c, "This PC is linked to {hub} as {}.", cfg.member);
-    } else {
-        if let Err(code) = link_pc(c, &store, &cfg, &hub, o) {
-            return code;
-        }
-        cfg = match c.dir.load() {
-            Ok(cfg) => cfg,
-            Err(e) => {
-                say!(c, "The saved settings cannot be read: {e}");
-                return 1;
-            }
-        };
-    }
-    cfg.game = game;
-    let game = PathBuf::from(&cfg.game);
-    if let Err(e) = c.dir.save(cfg) {
-        say!(c, "Cannot save the settings: {e}");
-        return 1;
-    }
-    match service::install_addons(&game) {
-        Ok(line) => say!(c, "{line}"),
-        Err(e) => {
-            say!(c, "{e}");
-            return 1;
-        }
-    }
-    say!(
-        c,
-        "Set up. Start it in the background with: {} service install",
-        c.exe.display()
-    );
-    0
-}
-
-/// `docs/CONTRACT.md` §3.1: resume or start a link, show the code, wait for the member.
-fn link_pc(c: &mut Ctx<'_>, store: &Store, cfg: &Config, hub: &str, o: &Opts) -> Result<(), u8> {
     let ua = service::user_agent();
     let env = link::Env {
         transport: c.transport,
@@ -278,58 +220,57 @@ fn link_pc(c: &mut Ctx<'_>, store: &Store, cfg: &Config, hub: &str, o: &Opts) ->
         sleeper: c.sleeper,
         keys: c.keys,
     };
-    let p = match link::resume(cfg, hub, c.clock.now_unix()) {
-        Some(p) => p,
-        None => {
-            let name = o.name.as_deref().unwrap_or(&c.hostname);
-            link::start(&env, &c.dir, store, hub, name).map_err(|e| {
-                say!(c, "{e}");
-                1
-            })?
-        }
+    let name = o.name.as_deref().unwrap_or(&c.hostname);
+    let req = service::SetUp {
+        hub: &hub,
+        game: game.as_deref().unwrap_or_default(),
+        name,
     };
-    let code: String = p
-        .code
-        .chars()
-        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-')
-        .collect();
-    say!(c, "Your code: {code}");
-    say!(
-        c,
-        "Open {hub}/companion/link?code={code} where you are logged in to the site and press Link."
-    );
-    let minutes = (p.expires_unix - c.clock.now_unix()) / 60 + 1;
-    say!(
-        c,
-        "Waiting up to {minutes} minutes (Ctrl+C stops; run setup again to go on with the same code)..."
-    );
-    let (cfg, key) = match (c.dir.load(), c.dir.load_key()) {
-        (Ok(cfg), Ok(key)) => (cfg, key),
-        (Err(e), _) | (_, Err(e)) => {
-            say!(c, "{e}");
-            return Err(1);
+    let out = &mut *c.out;
+    let done = service::set_up(&env, &c.dir, &req, &mut |code| {
+        let _ = writeln!(out, "Your code: {}", code.code);
+        let _ = writeln!(
+            out,
+            "Open {} where you are logged in to the site and press Link.",
+            code.url
+        );
+        let _ = writeln!(
+            out,
+            "Waiting up to {} minutes (Ctrl+C stops; run setup again to go on with the same code)...",
+            code.minutes
+        );
+    });
+    match done {
+        Ok(d) => {
+            if d.linked_now {
+                say!(c, "Linked as {}.", d.member);
+            } else {
+                say!(
+                    c,
+                    "This PC is linked to {} as {}.",
+                    parse_origin(&hub).unwrap_or_default(),
+                    d.member
+                );
+            }
+            say!(c, "{}", d.addon);
+            say!(
+                c,
+                "Set up. Start it in the background with: {} service install",
+                c.exe.display()
+            );
+            0
         }
-    };
-    let client = Client {
-        origin: hub,
-        device: &cfg.device,
-        key: &key,
-        seq: store,
-        transport: c.transport,
-        user_agent: &ua,
-    };
-    match link::wait(&env, &client, &c.dir, &p) {
-        Ok(member) => {
-            say!(c, "Linked as {member}.");
-            Ok(())
-        }
-        Err(LinkError::Expired) => {
-            say!(c, "The code expired or was declined. Run setup again for a new one.");
-            Err(2)
+        Err(e @ service::SetUpError::Game) => {
+            say!(c, "{e} Give it with --game or FF_GAME.");
+            1
         }
         Err(e) => {
             say!(c, "{e}");
-            Err(1)
+            if matches!(e, service::SetUpError::Expired) {
+                2
+            } else {
+                1
+            }
         }
     }
 }
@@ -518,7 +459,7 @@ fn quote(p: &Path) -> String {
 
 fn service_install(c: &mut Ctx<'_>) -> u8 {
     // docs/CONTRACT.md §3.1 step 4: the autostart is registered only once the PC is linked.
-    let linked = matches!((c.dir.load(), c.dir.open_store()), (Ok(cfg), Ok(st)) if is_linked(&cfg, &st));
+    let linked = matches!((c.dir.load(), c.dir.open_store()), (Ok(cfg), Ok(st)) if service::is_linked(&cfg, &st));
     if !linked {
         say!(c, "This PC is not linked. Run setup first.");
         return 1;

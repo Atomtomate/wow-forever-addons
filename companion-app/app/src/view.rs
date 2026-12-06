@@ -12,13 +12,25 @@ pub struct Row {
     pub character: Option<String>,
 }
 
-/// The page's whole state. `state` is one of `starting`, `list`, `not_set_up`, `elsewhere` and
-/// `unlinked`; `count` is `None` when the hub does not say who is in game.
+/// What the setup form starts with.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Form {
+    pub hub: String,
+    pub game: String,
+}
+
+/// The page's whole state. `state` is one of `starting`, `list`, `not_set_up` (with a `form`),
+/// `linking` (with the `code` and its `url` once the site has given them) and `elsewhere`;
+/// `count` is `None` when the hub does not say who is in game; `note` is what went wrong.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct View {
     pub state: &'static str,
     pub count: Option<usize>,
     pub rows: Vec<Row>,
+    pub note: Option<String>,
+    pub form: Option<Form>,
+    pub code: Option<String>,
+    pub url: Option<String>,
 }
 
 impl View {
@@ -27,6 +39,18 @@ impl View {
             state,
             count: None,
             rows: Vec::new(),
+            note: None,
+            form: None,
+            code: None,
+            url: None,
+        }
+    }
+
+    pub fn form(note: Option<String>, form: Form) -> Self {
+        Self {
+            note,
+            form: Some(form),
+            ..Self::of("not_set_up")
         }
     }
 
@@ -35,7 +59,8 @@ impl View {
         match (self.state, self.count) {
             ("list", Some(0)) => "Nobody in game".into(),
             ("list", Some(n)) => format!("{n} in game"),
-            ("not_set_up" | "unlinked", _) => "Not set up".into(),
+            ("not_set_up", _) => "Not set up".into(),
+            ("linking", _) => "Setting up".into(),
             _ => "Forever Friends".into(),
         }
     }
@@ -63,9 +88,9 @@ pub fn rows(roster: &Roster, in_game: Option<&[InGame]>) -> View {
     let count = in_game.map(|_| here.len());
     here.append(&mut away);
     View {
-        state: "list",
         count,
         rows: here,
+        ..View::of("list")
     }
 }
 

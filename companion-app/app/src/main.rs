@@ -44,7 +44,11 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(CancelFlag::new())
         .manage(sync::Current(Mutex::new(view::View::of("starting"))))
-        .invoke_handler(tauri::generate_handler![commands::get_view])
+        .invoke_handler(tauri::generate_handler![
+            commands::get_view,
+            commands::connect,
+            commands::pick_folder
+        ])
         .setup(|app| {
             platform::apply_activation_policy(app);
             let handle = app.handle();
