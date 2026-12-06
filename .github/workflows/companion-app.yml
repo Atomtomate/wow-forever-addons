@@ -3,10 +3,10 @@ name: Companion app
 # not wait for it. Only first-party actions: checkout, cache, upload-artifact.
 on:
   pull_request:
-    paths: ['companion-app/**', '.github/workflows/companion-app.yml']
+    paths: ['companion-app/**', 'addons/ForeverFriends/*.toc', 'addons/ForeverFriends/*.lua', '.github/workflows/companion-app.yml']
   push:
     branches: [main]
-    paths: ['companion-app/**', '.github/workflows/companion-app.yml']
+    paths: ['companion-app/**', 'addons/ForeverFriends/*.toc', 'addons/ForeverFriends/*.lua', '.github/workflows/companion-app.yml']
   workflow_dispatch:
 
 permissions:
@@ -42,6 +42,30 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_GUI_PACKAGES
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  # The same lint and test as `make rslint rstest`, on the other two systems: the core's path,
+  # process and lock code differs per system and its tests run where it does. The addon's .toc
+  # and .lua are embedded in the core, hence their path filters above.
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            companion-app/target
+          key: cargo-other-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
+          restore-keys: cargo-other-${{ runner.os }}-
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked

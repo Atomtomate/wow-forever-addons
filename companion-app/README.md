@@ -32,6 +32,37 @@ the `foreverfriends://` link, macOS and Linux installers. Windows first.
 `app/src/platform.rs`. Dependencies follow the rule in the root `CLAUDE.md`; the app uses `tauri`,
 four first-party plugins and `serde`.
 
+## What `core/` holds so far
+
+Ported from the Go program in `companion/` (piece 3, "core port B"), nothing wired into the app
+yet. Each Go package became one module; the Rust output is compared byte for byte with vectors
+that the Go code generated.
+
+| Go package | Rust module | What it does |
+|---|---|---|
+| `savedvars` | `savedvars` | Parses and reads the addon's SavedVariables Lua; never runs it. |
+| `dataaddon` | `dataaddon` | Writes the member-list addon (`ForeverFriendsData`). |
+| `install` | `install` | Installs, repairs or removes the ForeverFriends addon; the addon's `.toc` and `.lua` files are compiled in by `core/build.rs`. |
+| `gamefind` | `gamefind` | Finds the game folder; decides from process facts whether the game runs, natively or under Wine/Proton. |
+| `platform` | `platform` | The process list (`/proc`, toolhelp, or none), case folding, Windows install candidates. |
+| `instance` | `instance` | One companion per user (a lock), and the stop-request file. |
+| (new) | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
+
+Things to know:
+
+- **Golden vectors** are in `core/tests/golden/coreb/`. They are written by `make golden-coreb`
+  and `go test ./...` fails when they are stale. When `companion/` is removed (piece 5) they
+  become frozen fixtures and the generator goes with it.
+- **Case.** `pathx` finds `interface`/`Interface`/`INTERFACE` alike: the exact name first, else
+  the first match in sorted order; the part that exists keeps the disk's casing, the part that
+  does not is written in the game's own (`Interface`, `AddOns`). It never creates anything.
+- **Process detection** is pure rules over snapshots (`gamefind::running`), fed by a
+  `ProcessSource` (`platform`). The `/proc` reader takes a root, so tests use a fake tree and no
+  test reads the real process list or home folder. A launcher is not the game: `Battle.net.exe`,
+  `Agent.exe` and helpers must not match.
+- **Wine and Proton rules are expected, not yet observed on a device.** See the next section.
+- `pending_wire` holds the roster and character types temporarily; piece 2's `wire` replaces it.
+
 ## Build and test
 
 Rust 1.90 or newer. On Linux, first install the packages listed as `LINUX_GUI_PACKAGES` in
@@ -112,3 +143,25 @@ Evaluation.
 |---|---------|------------|
 | 15 | Make sure "Start with Windows" is **on** again. Quit nothing: leave the app running. Uninstall from Settings, Apps. | Did the uninstaller close the running app, or ask you to? |
 | 16 | Look at what is left. Task Manager, Startup apps: is a "Forever Friends" entry still listed? Then open each of these in File Explorer: `%LOCALAPPDATA%\Forever Friends` (the install folder), `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (the web view's data), `%APPDATA%\io.github.atomtomate.foreverfriends` (holds `first-start-done`). Also the Start menu. | For each: still there? (Note: the uninstaller removes the two data folders only if you tick its "delete application data" box; say whether you ticked it.) |
+
+## Verify on a Steam Deck
+
+For the owner, on the Deck, once; the first person to use the companion there starts the game
+through Steam: Steam launches Battle.net, then he clicks Play (his words, 2026-12-06). Nothing
+below is claimed to work until a result is written in. Run the commands in **Desktop Mode**,
+in Konsole, while the game is at the character screen. A phone photo of the terminal is fine.
+The rules that read these are `gamefind::running` and `platform::ProcFs`; every guess in them is
+a constant or a fixture marked "expected, not yet observed on a device".
+
+| # | Do this | Write down |
+|---|---------|------------|
+| S1 | With the game running: `for p in /proc/[0-9]*; do c=$(tr '\0' ' ' < $p/cmdline 2>/dev/null); case "$c$(cat $p/comm 2>/dev/null)" in *[Ww]ow*\|*[Ww]ine*\|*[Bb]attle*\|*[Aa]gent*) echo "$p exe=$(readlink $p/exe) comm=$(cat $p/comm) cwd=$(readlink $p/cwd) cmd=$c";; esac; done` | The lines it prints. **What is the executable name of the Forever client** (the guess is `Wow.exe`; it may be `WowForever.exe` or similar), what is `exe` (the guess is a `wine64-preloader` under Proton), and what does `cmdline` start with (a `C:\...` path, or a bare name)? |
+| S2 | Same lines with the game at the login screen, and again after the Battle.net window alone is open (game closed). | Which lines exist in each state. **Does the Battle.net launcher or its Agent ever show a line that looks like the game?** It must not match; list every `.exe` name seen. |
+| S3 | Where is the game folder? `find / -maxdepth 9 -ipath '*world of warcraft*' -iname '_forever_' 2>/dev/null` | The path or paths. Does `compatdata/<number>/pfx/drive_c/Program Files (x86)/World of Warcraft` appear, and which `<number>` (the Battle.net shortcut's)? |
+| S4 | Folder casing on disk: `ls` the game folder, then its `Interface` and `WTF` folders, and the first `AddOns` level. | The exact spelling of each name: `Interface` or `interface`, `AddOns` or `Addons`, `WTF`, `Account`, `SavedVariables`. Any two names that differ only by case? |
+| S5 | SavedVariables timing: with the ForeverFriends addon installed, note `ls -l --time-style=full-iso` of its `.lua` file under `WTF/Account/<account>/SavedVariables/`, type `/reload` in game, list it again; then log out to the character screen and list it again; then quit the game and list it again. | Whether the file's time changed after `/reload`, after logout, and after quitting. (The companion reads the file; it matters when the data is fresh.) |
+| S6 | Does the companion's own path work? Is `~/.config` the config folder, and does the Deck's Desktop Mode allow a file in `~/.config/forever-friends`? | `ls -ld ~/.config ~/.config/forever-friends` |
+
+After the results, the constants `GAME_EXE_NAMES` and `WINE_LOADERS` in `core/src/gamefind.rs`
+are corrected, and the Proton fixtures there are changed from "expected" to "observed" with the
+real values.
