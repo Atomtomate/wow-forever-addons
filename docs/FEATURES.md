@@ -70,6 +70,9 @@ The only step planned. It answers questions and shows data; it shows nothing in 
    (`profile-forever-{region}`), with characters addressed by name and surname; Blizzard has
    not documented it and the reports disagree, so nothing is built on it before this probe.
    Bags are not expected there, professions are unconfirmed.
+   **Done 2026-12-06** (`docs/RESEARCH.md` §9): the API answers for Forever with worn items
+   and their stats, professions with known recipes, and recipes with their reagents; no bags;
+   one of the owner's two characters was not found, reason open.
 
 Then stop. Step 2 is planned from what the data looks like.
 

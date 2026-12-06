@@ -278,9 +278,11 @@ impl World for Live<'_> {
 /// Take the lock, install the addon and sync until the sleeper is cancelled or the hub says this
 /// PC is no longer linked. The whole of "run" for both programs.
 pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
+    // A missing file reads as empty, so any error here is a file that exists and cannot be used.
     let (cfg, store) = match (env.dir.load(), env.dir.open_store()) {
         (Ok(cfg), Ok(store)) if cfg.linked() => (cfg, store),
-        _ => return Stopped::NotLinked,
+        (Ok(_), Ok(_)) => return Stopped::NotLinked,
+        (Err(e), _) | (_, Err(e)) => return Stopped::Unusable(format!("The saved settings cannot be read: {e}")),
     };
     let _lock = match instance::try_acquire(&env.dir.path(LOCK_FILE)) {
         Ok(l) => l,
@@ -479,6 +481,11 @@ mod tests {
     #[test]
     fn it_stops_for_the_reasons_a_caller_can_tell() {
         assert_eq!(Rig::new().run(1).0, Stopped::NotLinked);
+        // settings that exist and cannot be read are not "not linked": the member is told why
+        let bad = Rig::new();
+        std::fs::create_dir_all(bad.dir.path("")).expect("mkdir");
+        std::fs::write(bad.dir.path(crate::config::CONFIG_FILE), b"{").expect("write");
+        assert!(matches!(bad.run(1).0, Stopped::Unusable(why) if why.contains("cannot be read")));
         let r = Rig::new();
         r.link();
         let held = instance::try_acquire(&r.dir.path(LOCK_FILE)).expect("lock");
