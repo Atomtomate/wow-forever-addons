@@ -1,9 +1,11 @@
 //! The tray icon and its menu. No operating-system branches here: labels come from `platform`.
 
-use tauri::AppHandle;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
+
+use forever_friends_core::clock::CancelFlag;
 
 use crate::{platform, window};
 
@@ -11,9 +13,21 @@ const ID_OPEN: &str = "open";
 const ID_AUTOSTART: &str = "autostart";
 const ID_QUIT: &str = "quit";
 
+/// The disabled first line of the menu; managed state, so [`set_line`] can reach it.
+struct Line(MenuItem<tauri::Wry>);
+
+/// Say it in the menu's first line and in the icon's tooltip.
+pub fn set_line(app: &AppHandle, text: &str) {
+    let _ = app.state::<Line>().0.set_text(text);
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(text));
+    }
+}
+
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, ID_OPEN, "Open Forever Friends", true, None::<&str>)?;
-    let status = MenuItem::with_id(app, "status", "Not connected yet", false, None::<&str>)?;
+    let status = MenuItem::with_id(app, "status", "Forever Friends", false, None::<&str>)?;
+    app.manage(Line(status.clone()));
     let separator = PredefinedMenuItem::separator(app)?;
     let enabled = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(
@@ -36,7 +50,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| match event.id().as_ref() {
             ID_OPEN => window::open_main(app),
             ID_AUTOSTART => toggle_autostart(app, &autostart),
-            ID_QUIT => app.exit(0),
+            ID_QUIT => {
+                app.state::<CancelFlag>().cancel();
+                app.exit(0);
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

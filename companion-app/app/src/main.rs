@@ -1,4 +1,4 @@
-//! Forever Friends companion app: a tray-first Tauri 2 shell. Skeleton only, see `README.md`.
+//! Forever Friends companion app: a tray-first Tauri 2 shell, see `README.md`.
 //!
 //! This crate is thin glue. Logic that needs no GUI lives in `forever-friends-core`; every
 //! operating-system difference is one function in `platform.rs`.
@@ -8,10 +8,14 @@
 mod commands;
 mod first_start;
 mod platform;
-mod state;
+mod sync;
 mod tray;
+mod view;
 mod window;
 
+use std::sync::Mutex;
+
+use forever_friends_core::clock::CancelFlag;
 use tauri::RunEvent;
 
 /// Debug builds print to stderr; release builds are silent (no log file, nothing leaves the app).
@@ -38,16 +42,15 @@ fn main() {
         )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
-        .manage(state::UiState::default())
-        .invoke_handler(tauri::generate_handler![
-            commands::pick_game_folder,
-            commands::get_ui_state
-        ])
+        .manage(CancelFlag::new())
+        .manage(sync::Current(Mutex::new(view::View::of("starting"))))
+        .invoke_handler(tauri::generate_handler![commands::get_view])
         .setup(|app| {
             platform::apply_activation_policy(app);
             let handle = app.handle();
             tray::build(handle)?;
             first_start::run(handle);
+            sync::start(handle);
             Ok(())
         })
         .build(tauri::generate_context!())

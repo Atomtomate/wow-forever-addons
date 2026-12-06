@@ -1,0 +1,138 @@
+//! What the window shows, made from what the hub said. No Tauri here, so it is tested alone.
+
+use forever_friends_core::wire::{InGame, Roster};
+use serde::Serialize;
+
+/// One friend. In game, `character` is the hub's most recently recorded one; otherwise it is
+/// their main.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Row {
+    pub name: String,
+    pub in_game: bool,
+    pub character: Option<String>,
+}
+
+/// The page's whole state. `state` is one of `starting`, `list`, `not_set_up`, `elsewhere` and
+/// `unlinked`; `count` is `None` when the hub does not say who is in game.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct View {
+    pub state: &'static str,
+    pub count: Option<usize>,
+    pub rows: Vec<Row>,
+}
+
+impl View {
+    pub fn of(state: &'static str) -> Self {
+        Self {
+            state,
+            count: None,
+            rows: Vec::new(),
+        }
+    }
+
+    /// The one line for the tray: who is in game, or "Forever Friends" when that is not known.
+    pub fn line(&self) -> String {
+        match (self.state, self.count) {
+            ("list", Some(0)) => "Nobody in game".into(),
+            ("list", Some(n)) => format!("{n} in game"),
+            ("not_set_up" | "unlinked", _) => "Not set up".into(),
+            _ => "Forever Friends".into(),
+        }
+    }
+}
+
+/// Everyone in the hub's order, those in game first; an `in_game` entry for someone not in the
+/// roster is dropped.
+pub fn rows(roster: &Roster, in_game: Option<&[InGame]>) -> View {
+    let (mut here, mut away) = (Vec::new(), Vec::new());
+    for m in &roster.members {
+        let live = in_game.and_then(|g| g.iter().find(|i| i.member == m.name));
+        match live {
+            Some(i) => here.push(Row {
+                name: m.name.clone(),
+                in_game: true,
+                character: i.character.clone(),
+            }),
+            None => away.push(Row {
+                name: m.name.clone(),
+                in_game: false,
+                character: m.characters.iter().find(|c| c.main).map(|c| c.name.clone()),
+            }),
+        }
+    }
+    let count = in_game.map(|_| here.len());
+    here.append(&mut away);
+    View {
+        state: "list",
+        count,
+        rows: here,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use forever_friends_core::wire::{RosterChar, RosterMember};
+
+    fn member(name: &str, main: Option<&str>) -> RosterMember {
+        RosterMember {
+            name: name.into(),
+            characters: main
+                .map(|c| RosterChar {
+                    name: c.into(),
+                    main: true,
+                    ..RosterChar::default()
+                })
+                .into_iter()
+                .collect(),
+        }
+    }
+
+    fn live(member: &str, character: Option<&str>) -> InGame {
+        InGame {
+            member: member.into(),
+            character: character.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn those_in_game_come_first_then_everyone_else_with_their_main() {
+        let roster = Roster {
+            members: vec![
+                member("Anna", Some("Thrallina")),
+                member("Bo", Some("Bolt")),
+                member("Cy", None),
+            ],
+        };
+        let v = rows(
+            &roster,
+            Some(&[live("Cy", None), live("Anna", Some("Alt")), live("Nobody", Some("X"))]),
+        );
+        let got: Vec<_> = v
+            .rows
+            .iter()
+            .map(|r| (r.name.as_str(), r.in_game, r.character.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("Anna", true, Some("Alt")),
+                ("Cy", true, None),
+                ("Bo", false, Some("Bolt"))
+            ]
+        );
+        assert_eq!((v.state, v.count), ("list", Some(2)));
+        assert_eq!(v.line(), "2 in game");
+    }
+
+    #[test]
+    fn an_older_hub_gives_one_list_and_no_count() {
+        let roster = Roster {
+            members: vec![member("Anna", Some("Thrallina"))],
+        };
+        let v = rows(&roster, None);
+        assert_eq!((v.count, v.rows[0].in_game), (None, false));
+        assert_eq!(v.line(), "Forever Friends");
+        assert_eq!(rows(&roster, Some(&[])).line(), "Nobody in game");
+    }
+}
