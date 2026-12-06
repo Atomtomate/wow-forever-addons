@@ -11,7 +11,7 @@ Status words: **planned** (recorded, decisions open), **decided** (ready to buil
 
 ## F1 — Who of us could use this item, in the tooltip
 
-**Status: planned** (2026-12-06). Not started; the decisions below are the owner's.
+**Status: planned** (2026-12-06). Nothing is built. Only step 1 below is planned.
 
 The owner, 2026-12-06: "The addon should show in tooltips over items who could use this with
 which character. This means: we need to build a database over what characters currently have
@@ -19,77 +19,50 @@ and what would be an immediate upgrade. We cannot show items that character coul
 the far future or that do not give them any meaningful upgrade. For that reason it is not
 trivial to build this out."
 
-### What it is
+### What is settled
 
-Hovering an item anywhere in the game (bags, loot, a roll, a vendor, the auction house, a chat
-link) adds at most a few lines: the members' characters for whom this item is an upgrade they
-can equip **now**, best first. No line when there is nobody. It is a prompt to give something
-to a friend, never a list of what someone lacks.
+- **The line in the tooltip**: hovering an item names the members' characters who could use it.
+- **"Use" is more than wearing it.** Reagents count: an item a character needs for a
+  profession. The first draft of this plan covered equipment only and the owner corrected it
+  the same day ("you completely forgot about reagents"). What else counts as use (recipes,
+  consumables, quest items) has not been asked; it is asked, not assumed.
+- **Everyone**: every member, every character.
+- **Not the far future, and not a marginal gain.** Both are the owner's words above. Where the
+  lines are is not settled, on purpose: see the next section.
+- **What a character has may cross the wire**: D8, revised 2026-12-06.
 
-### The rule it stands on: silence over a wrong line
+### How this is built: not in one shot
 
-A tooltip that is wrong once is ignored for good. So a character is named only when all of
-these hold, and when any of them cannot be told the character is left out:
+The first draft fixed the upgrade rule, the meaning of "now", stat weights and a display limit
+before a single item had been looked at. The owner, 2026-12-06: "this is not something we can
+hardcode a priori" and "there is NO WAY we can get close to a reasonable product with this
+approach." So:
 
-1. **Usable now.** The character's class can equip this kind of item at their current level,
-   and the item's required level is not above it. Nothing "in three levels".
-2. **A real upgrade.** The item scores higher than what the character wears in that slot by a
-   clear margin, on a small table of stat weights per class and role. For rings, trinkets and
-   one-hand weapons the comparison is with the weaker of the two; an empty slot counts as
-   nothing worn.
-3. **Givable.** An item already bound to the player who hovers it is not shown.
-4. **Known gear.** A character whose worn items the group's data does not hold is left out,
-   not guessed.
+- **Data first, rules from the data.** No rule about what is an upgrade, or how near "now" is,
+  is written until real characters' data can be looked at.
+- **One step is planned at a time.** A step ends with something the owner looks at; the next
+  step is planned from what that showed, with the owner, and written here then.
+- **Rules must be cheap to change.** Whatever decides a line is expected to be wrong at first
+  and changed often; where it lives is chosen for that, when that step comes.
 
-### What has to exist first
+### Step 1: what can we know
 
-- **The addon records what a character wears**: per slot the item and the stats the client
-  reports for it, so nobody else's client has to look the item up. `docs/CONTRACT.md` §1.
-- **Gear crosses the wire.** D8 says "no gold, play time, location, gear or chat". This feature
-  needs gear, so it needs a decision that revises D8 for worn items, and nothing more of that
-  list.
-- **The hub stores worn items per character** and gives them to the companions; the companion
-  writes them into the data addon (`docs/CONTRACT.md` §2 and §3), with a size limit, because the
-  list is now many times larger than names and levels.
-- **The role of a character** (tank, healer, damage) is what the member chose on the hub; it
-  picks the weight table. Without one, the class's default.
+The only step planned. It answers questions and shows data; it shows nothing in a tooltip.
 
-### What is not known yet
+1. In the real client, find out what an addon is told about: the items a character wears and
+   their stats; the items in bags and bank, if anything; professions, their rank and the
+   recipes a character knows; for a hovered item, what kind it is, who can equip it, and
+   whether and for what it is a reagent. And which of these can be a secret value
+   (`docs/RESEARCH.md` §6 has what was read so far; none of it is tried).
+2. Record what turned out to be readable for the owner's own characters, in the addon's file
+   only. Nothing is sent anywhere yet.
+3. Put that data in front of the owner in a form a person can read.
 
-All of it is to be read from the client's own files and then tried in the game, in the first
-piece, before anything is built on it (`docs/RESEARCH.md` §6 has what was read so far):
+Then stop. Step 2 is planned from what the data looks like.
 
-- the tooltip hook for items in Forever, and whether an item's link or stats can be a secret
-  value there, as unit names can;
-- which call returns an item's stats, and whether it does for an item the client has not
-  cached;
-- what the client says about bound items and about which item kinds a class may equip at
-  which level;
-- how stale it may be: worn items reach the others only after the wearer logs out and the
-  reader logs in or reloads. That is accepted; the tooltip shows no time.
+### Open, for later steps
 
-### The pieces, in order
-
-Contract first, then hub, then companion, then addon, as for everything that crosses the wire.
-
-1. **Look and record**: answer the list above in the real client; the addon records worn items
-   (contract §1). Nothing is shown yet.
-2. **The judgement, alone**: the pure Lua that decides "upgrade now" from two items and a
-   character, with its weight tables and tests. Tried first on the player's own characters,
-   which needs no hub.
-3. **Across the wire**: the D8 revision, the contract change, hub storage, the companion's
-   upload and data addon.
-4. **The tooltip line** for members' characters, and its "Verify in client" list.
-5. **Tuning** with the group: the margin and the weights, from lines that were wrong.
-
-### Decisions the owner has to take
-
-Each with the coordinator's recommendation; none is taken.
-
-| | Question | Recommendation |
-|---|---|---|
-| 1 | May worn items cross the wire (revises D8)? | Yes; the feature cannot exist otherwise. Worn items only. |
-| 2 | How strict is "upgrade"? | Strict: weights per class and role, a clear margin, nothing shown when unsure. |
-| 3 | How near is "now"? | Equippable at the character's current level, not one level later. |
-| 4 | Items the hovering player cannot give away? | Not shown. |
-| 5 | Whose characters? | Every member's, every character with known gear; at most three lines, then "and 2 more". |
+Not decided, and not to be decided ahead of the data: what makes an item an upgrade; how near
+"now" is; whether an item the player cannot give away is shown; how a reagent is matched to a
+character (by profession, by rank, by known recipe); how many lines a tooltip may carry; how
+stale the data may be.

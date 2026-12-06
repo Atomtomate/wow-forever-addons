@@ -145,6 +145,12 @@ it. The rules that shape them:
   only to refuse an older upload, the owner chose "Store it, never show it" (2026-11-13). So
   "nothing else" in the first rule above reads with `docs/CONTRACT.md` §5, which lists every
   field that crosses, `seen` and the outage stretch included.
+- **Revised 2026-12-06: "no gear" no longer holds.** Asked whether worn items may cross the
+  wire for the tooltip feature (`docs/FEATURES.md` F1), the owner answered: "I cannot remember
+  that and it is not a decision I would make now." What a character has may be sent to the hub
+  and to the members' games once the contract says which fields; until `docs/CONTRACT.md` names
+  them, nothing new is sent. Gold, play time, location and chat stay out, and so does everything
+  about players who are not members.
 
 ## D9 — The companion becomes a desktop app in Rust and Tauri 2, tray-first (2026-11-14)
 
