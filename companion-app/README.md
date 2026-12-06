@@ -22,7 +22,8 @@ only after it reaches parity.
 - macOS: tray only, no dock icon.
 
 Not here yet: linking to the hub, finding the game, installing addons, updates, code signing,
-the `foreverfriends://` link, macOS and Linux installers. Windows first.
+the `foreverfriends://` link, macOS and Linux installers. The Steam Deck comes first (D10), then
+Windows.
 
 ## Layout
 

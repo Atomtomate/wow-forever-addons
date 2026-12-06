@@ -45,6 +45,9 @@ breaking for the other two parties: say so.
   - Typed errors, no `unwrap` outside tests; public items are documented.
   - Golden vectors generated from the Go program under `companion/` prove byte-for-byte parity
     until the Go program is removed.
+  - Crates need no C toolchain beyond what the Tauri build already needs (rustls with `ring`,
+    not `aws-lc-rs`). Each new crate is named in the pull request body with its reason and
+    licence (D9).
   - Code for one operating system sits behind one small function.
 - Go (the companion, `companion/`): the reference implementation and test oracle until the
   companion app reaches parity, then removed (D9). Standard library only, as written.
