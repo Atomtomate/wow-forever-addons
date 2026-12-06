@@ -33,7 +33,7 @@ ForeverFriendsDB = {
     characters = {
         ["Thrallina-Everlook"] = {          -- key: name, "-", realm
             name = "Thrallina",
-            realm = "Everlook",             -- UnitName's 2nd return, else GetRealmName(), else "Unknown"
+            realm = "Everlook",             -- "realm" slot: UnitName's 2nd return, else GetRealmName(), else "Unknown"
             class = "SHAMAN",               -- classFilename from UnitClass: the same in every locale
             race = "Orc",                   -- englishRaceName from UnitRace: the same in every locale
             level = 23,
@@ -56,7 +56,9 @@ ForeverFriendsDB = {
   read in which the client gave name and class. A read of the skill lines that is empty
   (a client that is not ready yet), or in which any line could not be used, keeps the old
   list: a list with one line missing would make the hub drop that profession.
-- **The realm** is an opaque string. The addon takes it from the second return of
+- **The `realm` field** is an opaque string that disambiguates a name; on Forever it is probably a
+  surname, not a realm (`docs/RESEARCH.md` §8, likely and unverified), and the field keeps its name.
+  The addon takes it from the second return of
   `UnitName("player")` (on Forever `GetRealmName()` is `""`, `docs/RESEARCH.md` §8), else from
   `GetRealmName()`, and when neither gives a usable (non-empty, non-secret) string it writes the
   fixed `"Unknown"`. The hub matches a member's characters by name, so an entry with a

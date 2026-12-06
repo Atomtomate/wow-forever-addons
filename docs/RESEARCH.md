@@ -451,13 +451,19 @@ Everything below is **[measured]** by the owner unless marked otherwise.
   "This PC is not linked" for any load failure; `setup` suggests `service install` on Windows;
   `status` exits 255 when it works.
 
+- **Likely, unverified (not measured; from community notes on Blizzard's web API, via search):**
+  Forever has no realms in the usual sense; a character is addressed by first name and surname
+  (`/profile/wow/character/{name}-{surname}`). That fits `GetRealmName()` being empty,
+  `UnitName("player")` giving `"Fel", "Alarm"` and the folder `Brtzl-Brtz`: the second value is
+  most likely a surname. The contract's `realm` field is not renamed.
+
 **What the addon now does** (proven by the spec against the simulated client, not by the game):
 realm from `UnitName`'s second return, else `GetRealmName()`, else `"Unknown"`
 (`docs/CONTRACT.md` §1). MarketScan still reads `GetRealmName()` and would store `""` on Forever;
 not touched here.
 
 **To try after the fix:** `/reload`, then `/ff status` (the count must be 1 or more), then
-`/dump ForeverFriendsDB.characters` (the entry's `realm` should be `Alarm`-style, not
+`/dump ForeverFriendsDB.characters` (the entry's `realm` should be the second name, not
 `Unknown`) and `/dump ForeverFriendsDB.log[#ForeverFriendsDB.log]` (should end
 `login: <Name>-<Realm> level <n>`, no "could not be named").
 
