@@ -12,13 +12,15 @@ hub address is in this repository: the member types it.
   game" or "Forever Friends" when that is not known. Left click on the icon opens the window
   (not on Linux, which sends no click events: use the menu).
 - **First start:** the window asks for the site's address and the game folder (found in the usual
-  place on Windows, with a **Choose...** button to pick it), then **Connect**: it shows a code and the
-  site's page where a logged-in member presses Link, and goes on to the list by itself. Setup
-  installs the addon (restart the game once afterwards).
+  place on Windows, with a **Browse...** button to pick it), then **Connect**: it shows a code and the
+  site's page (with **Copy**) where a logged-in member presses Link, and goes on to the list by
+  itself. Setup installs the addon (restart the game once afterwards).
 - **Afterwards:** the background loop of the core (`service::run`, the same function the
-  headless program runs) syncs, and the window lists who is in game first ("in game, last on
+  headless program runs) syncs, and the window lists who is in game first ("In game · last on
   <character>", the D8 revision's wording), then everyone with their main. An older
-  hub that does not say who is in game gets one plain list. No times are shown.
+  hub that does not say who is in game gets one plain list. No times are shown. Once linked,
+  the window has two tabs, **Friends** and **Settings** (this PC's link, and the same start
+  with the computer switch as the tray menu).
 - **One loop per PC:** whichever program holds `run.lock` in the config folder syncs. If the
   headless program already runs, the window says so and takes over a minute after it stops.
   The config folder is the headless program's (`docs/CONTRACT.md` §5); `FF_CONFIG_DIR` overrides it.
@@ -30,6 +32,35 @@ hub address is in this repository: the member types it.
 
 Not here yet: updates, code signing, the `foreverfriends://` link, an installer for macOS and
 Linux (the Steam Deck uses the headless program, D10).
+
+## The look
+
+**Direction: "the tavern".** A calm, friendly small program with a fantasy-inn feel, not a gamer
+overlay or a raid tool: paper and ink neutrals (warm off-white in light, warm near-black in dark,
+following the system), aged gold as the
+one identity colour (buttons, the selected tab), green only for someone in game. The system's
+font (Segoe UI Variable on Windows), 14 px body on a 4 px spacing grid, 10 px rounded cards with
+hairline borders. The mark is a tavern sign with a tankard engraved with an infinity sign (chosen by the owner
+2026-12-06); pictures are that sign and a moon over an empty bench, nothing
+from the game. Carry it on; do not add a second style.
+
+- **Structure.** Before the PC is linked the window is the setup flow alone. Afterwards a bar of
+  tabs (`.bar`, `.tab`) switches views; a new view is one more tab button, one `<section
+  class="view">` and a branch in `select` in `ui/main.js`.
+- **Vocabulary** (`ui/style.css`, all of it): `.label` section heading (with `.count`), `.card`
+  holding `.row`s (`.title`, `.sub`, `.clip`), `.avatar` / `.badge` round marks, `.state` a
+  centred picture with a few words (empty, not set up, elsewhere), `.alert`, `.field`, `.button`
+  (and `.quiet`), `.switch`, `.wait` with `.spinner`, `.skeleton` rows while loading. Colours are
+  the custom properties at the top; dark mode redefines the same names. Icons are `<symbol>`s in
+  `ui/index.html` (20 px grid, the text colour), made with `symbol()` in `ui/main.js`.
+- **Native habits** kept: no text selection except values, no right-click menu, no reload, find
+  or print keys, a visible focus ring for the keyboard only, arrow keys move between tabs, motion
+  off when Windows asks for less, Windows high-contrast colours let through.
+- **Pictures of every state**, light and dark, are in `docs/screenshots/companion-app/`;
+  `node app/tools/screens.js` redraws them from `ui/` with a fake bridge and made-up friends (Inter
+  stands in for Segoe UI there). `node app/tools/icons.js` redraws every icon file from the two
+  SVGs. Both need Playwright's Chromium and run by hand, never in a build. Where each asset comes
+  from: `ASSETS.md`.
 
 ## Layout
 
@@ -105,12 +136,12 @@ in. Install first (see "Getting the Windows installer"); have the site's address
 
 | # | Do this | You should see |
 |---|---------|----------------|
-| 1 | Start Forever Friends from the Start menu, find the tray icon (under the ^ if hidden), left-click it. | A small window "Forever Friends" with "To see your friends, link this PC to the site once.", two fields and **Connect**. |
-| 2 | Look at the game folder field. | The `...\World of Warcraft\_forever_` folder filled in if the game is in the usual place; otherwise the field is empty; **Choose...** is always there, and picking the `_forever_` folder fills it. |
-| 3 | Type or paste the site's address, press **Connect**. | "Connecting to the site...", then a large code like `ABCD-EFGH`, one sentence, and an address under it. |
-| 4 | In a browser where you are logged in to the site, open that address and press Link. | Within a few seconds the window turns into the list. |
-| 5 | Read the list. | Every member with "main: <name>". Until the hub sends `in_game` this is one plain list with no headings. |
-| 6 | **After the hub's `in_game` change:** start the game, wait about a minute. | An "In game" heading appears, with "Everyone else" below it, and your name moves to "In game" as "in game, last on <character>" (the character you last logged out or `/reload`ed on). The tray tooltip and the first line of the tray menu say "1 in game". |
+| 1 | Start Forever Friends from the Start menu, find the tray icon (under the ^ if hidden), left-click it. | A small window "Forever Friends" with "Welcome to Forever Friends", two fields and **Connect**. |
+| 2 | Look at the game folder field. | The `...\World of Warcraft\_forever_` folder filled in if the game is in the usual place; otherwise the field is empty; **Browse...** is always there, and picking the `_forever_` folder fills it. |
+| 3 | Type or paste the site's address, press **Connect**. | "Connecting to the site...", then "Approve this PC on the site" with the address (and **Copy**) and a large code like `ABCD-EFGH`. |
+| 4 | In a browser where you are logged in to the site, open that address and press Link. | Within a few seconds the window turns into the list, with the tabs **Friends** and **Settings** on top. |
+| 5 | Read the list. | Every member with "Main: <name>". Until the hub sends `in_game` this is one plain list with no headings. |
+| 6 | **After the hub's `in_game` change:** start the game, wait about a minute. | An "In game" heading appears, with "Everyone else" below it, and your name moves to "In game" as "In game · last on <character>" with a green dot (the character you last logged out or `/reload`ed on). The tray tooltip and the first line of the tray menu say "1 in game". |
 | 7 | Look in `<game folder>\Interface\AddOns`. Restart the game once. | The folders `ForeverFriends` and `ForeverFriendsData`; the game lists the addon. |
 | 8 | Quit from the tray menu, start the app again. | The list comes back with no setup. |
 | 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then try again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
@@ -120,6 +151,23 @@ Write down anything that differs, with the exact words on screen. Not checked by
 window on a real display (the build starts under a virtual display only), the dialog, the tray
 tooltip on Windows, and what the hub's `in_game` really carries: the hub's side is its own
 change (`docs/CONTRACT.md` §3.3 is the agreed shape).
+
+## Verify the look on the PC
+
+Five minutes, on Windows, the owner, on the installer from this pull request's CI run. Nothing
+here has been seen on a real display: the pictures are Chromium on Linux.
+
+| # | Do this | You should see |
+|---|---------|----------------|
+| L1 | Find the tray icon at 100 % scale with the taskbar dark (Settings, Personalization, Colors, "Choose your mode": Dark), then Light. | A round wooden sign with a gold rim and a foaming tankard (the infinity on it shows from 125 %), sharp and readable on both taskbars; not a blurry scaled-down picture. |
+| L2 | Open the window in light mode, then switch Windows to dark mode with it open. | Warm off-white with aged-gold **Connect** / tabs in light; warm near-black with lighter gold in dark; it follows the switch at once (close and reopen if not, and write that down). Text in Segoe UI. |
+| L3 | Display scale 125 %, 150 %, 200 % (Settings, System, Display); look at the window, the tray icon and the taskbar or Alt+Tab icon each time. | Everything sharp, nothing cut off or overlapping; the window grows with the scale. Resize the window by its edge: the list scrolls, nothing breaks. (Set the scale back.) |
+| L4 | Keyboard only: press Tab through the setup form (or, once linked, the tabs), then the arrow keys on a tab. | A clear ring on the focused thing only; the arrow keys move between **Friends** and **Settings**; Enter in a field presses **Connect**. No ring after a mouse click. |
+| L5 | Once linked: **Settings**, flip "Start with Windows"; then open the tray menu. | The menu's check mark matches the switch. Flip it in the menu, open **Settings** again: the switch matches. |
+| L6 | Linking: press **Copy** next to the address, paste into the browser. | "Copied" for a moment; the address pastes whole. |
+| L7 | Optional: Settings, Accessibility, Contrast themes, pick one; look at the window. | System colours, every control still visible. (Set it back.) |
+
+Write down anything that looks off, with a phone photo if it is easier than words.
 
 ## Verify the installer and the native feel on the PC (the skeleton's longer sheet)
 
@@ -163,7 +211,7 @@ Evaluation.
 | 5 | First start: do you get one notification, "Forever Friends is in your tray"? Then Quit (tray menu) and start again. | Shown the first time? Sender name and icon on it? Not shown the second time? Did Defender say anything at first start? |
 | 6 | Find the tray icon (it may be under the ^ arrow); try dragging it next to the clock. Right-click it. | Shown or hidden under ^? Does the menu look like other tray menus (font, dark mode)? |
 | 7 | Left-click the icon to open the window. Put it beside Windows Settings. Do this in light mode, then dark mode (Settings, Personalization, Colors). | Do font, size and colours look like they belong next to Settings? Light: / Dark: |
-| 8 | In the setup window, click "Choose...". | Is it the normal Windows folder window? Is the choice shown afterwards? |
+| 8 | In the setup window, click "Browse...". | Is it the normal Windows folder window? Is the choice shown afterwards? |
 | 9 | Try web-page habits in the window: drag to select text; press F5 or Ctrl+R; Ctrl and +; press Tab and look at the focus outline; right-click. | Which of these behave like a web page (selection of labels, reload, zoom, outline, right-click menu): |
 | 10 | Set the display scale to 125 %, then 150 % (Settings, System, Display) and look at the window and tray icon. | Sharp or blurry at each? (Set it back afterwards.) |
 | 11 | Task Manager, **Processes** tab, expand the "Forever Friends" group (it lists only its own processes). Memory with no window open; with the window open; 30 seconds after closing the window. | Three numbers. After 30 seconds, are the "WebView2" processes gone? Yes / no: |

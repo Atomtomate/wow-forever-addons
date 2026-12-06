@@ -2,6 +2,14 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+**Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "the tavern"
+(`companion-app/README.md`, "The look"), a new mark the owner chose (a tavern sign with an
+infinity on the tankard), icons from two SVGs (`companion-app/ASSETS.md`),
+tabs once linked (Friends, Settings) and the autostart switch in Settings, shared with the tray
+menu. Pictures of every state: `docs/screenshots/companion-app/`. **Verify:** the owner runs
+"Verify the look on the PC" (L1 to L7) in `companion-app/README.md`; nothing has been seen on a
+real Windows display. The next view (own characters, addons, updates) is one more tab.
+
 **This session (`claude/wizardly-rubin-duvk3b`):** the findings of the owner's first run of the
 headless program on Windows.
 
