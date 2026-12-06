@@ -2,6 +2,9 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+2026-12-06 (core port A session): updated the plan of pieces below for D10, the Steam Deck as
+the first release target. Pieces 2 and 3 now run in parallel, and piece 9 is new.
+
 ## The companion app: the plan of pieces (2026-11-14)
 
 The owner decided that the companion becomes a desktop app in Rust and Tauri 2, tray-first,
@@ -18,15 +21,18 @@ decided scope**: the owner can reorder or cut it.
    notification, an original placeholder icon, a per-user Windows installer, CI on Windows,
    macOS and Linux, and a "Verify on the PC" sheet the owner runs to see the unsigned install
    and the native feel. It adds the `make` targets a Rust change must pass and names them in its
-   pull request; writing them into `CLAUDE.md` and `.claude/agents.local.md` falls to piece 2.
+   pull request; writing them into `CLAUDE.md` and `.claude/agents.local.md` was done by
+   piece 2 (core port A).
    It is a skeleton for the owner's PC, not a release to members, so it may install and
    register autostart ahead of the §5 change that piece 4 or 5 makes. No URL scheme: it
    arrives with piece 8 (D9, decision 6).
-2. **Core port A**: a Rust library crate with no Tauri dependency: the wire formats, request
-   signing, the hub client, config, atomic file writes and the log, proven byte-for-byte against
-   the Go program with golden files generated from it.
-3. **Core port B**: reading SavedVariables, finding the game folder, the embedded addon and its
-   installation, the member list file, the sync loop, telling that the game runs.
+2. **Core port A**, in parallel with piece 3: a Rust library crate with no Tauri dependency:
+   the wire formats, request signing, the hub client, config, atomic file writes, the log, the
+   link flow and a fake hub for tests, proven byte-for-byte against the Go program with golden
+   files generated from it.
+3. **Core port B**, in parallel with piece 2: reading SavedVariables, finding the game folder,
+   the embedded addon and its installation, the member list file, the instance and the
+   platform. The sync loop and telling that the game runs moved to piece 9.
 4. **First-run setup and linking** in the app's window; status in the tray. It or piece 5
    changes `docs/CONTRACT.md` §5 to name the installer folder, the autostart entry, the app's data
    folder and the web view's cache (proposed in the body of the piece 0 pull request), before
@@ -45,6 +51,22 @@ decided scope**: the owner can reorder or cut it.
    stays as a fallback. **Order:** after piece 4 and before the first release to friends; it
    is numbered 8 only so that references to the other pieces stay valid. It also adds the scheme
    registration to `docs/CONTRACT.md` §5.
+9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before
+   piece 4 and piece 5; it is numbered 9 only so that references to the other pieces stay
+   valid. A small headless program on the core: the sync loop, a command line with `setup`,
+   `run`, `status` and `remove`, the `systemctl --user` unit, and a diagnostic that prints what
+   the program sees of the game process and folders on a Deck. It also takes "telling that the
+   game runs" from piece 3. What is unverified on the Deck (game detection under Proton,
+   a user service in Game Mode and across a SteamOS update, the Proton prefix path) is written
+   into a "Verify on the Deck" sheet. How the companion and the addon reach the Deck is the
+   installer app's job (another session); the seam is open.
+
+**D10 (2026-12-06): the first release target is the father's Steam Deck**, ahead of the Windows
+release. Piece 9 comes before piece 4 and piece 5, and piece 5 follows it.
+
+Still to be done as its own small piece: splitting `docs/DECISIONS.md` into one file per decision
+under `docs/decisions/`, as `docs/TOOLING.md` describes ("one file per decision, front matter",
+layout and schema in its Job 2 section, to be built after pull request #5 has merged).
 
 Discord is backlog, not part of the first release.
 

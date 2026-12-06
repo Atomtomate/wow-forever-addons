@@ -336,3 +336,24 @@ answer follows its item; only 5 stays open.
 - The application identifier piece 1 chose, `io.github.atomtomate.foreverfriends`, names the
   app's data folder and its registration with the system and is expensive to change after a
   release: the owner confirms it before the first one.
+
+## D10 — The first release target is the father's Steam Deck (2026-12-06)
+
+The owner, in the companion-app coordinator session (2026-12-06): "I would like to ship a first
+iteration to the steamdeck of my dad". And on how it gets there: "We have an installer app that
+is developed in another session which will take care of how to get stuff onto the deck,
+including companion app and addon. The companion app should eventually handle addon management
+on the deck".
+
+**Decided.** The first release target is the father's Steam Deck (Linux, the game under
+Proton). It comes ahead of the Windows release that the plan in `docs/HANDOFF.md` put first.
+Getting the companion and the addon onto the Deck is the job of the separate installer app,
+developed in another session; its repository is not yet known here. The seam between the two
+programs is being agreed by the coordinator and is **open**. Addon management on the Deck by the
+companion is a later goal, not part of the first iteration.
+
+**The coordinator's plan, not the owner's word.** On the Deck the core runs in a small headless
+program as a `systemctl --user` service, because Game Mode has no tray and no desktop
+autostart. The Tauri window is optional there. Unverified, and to be checked on the real Deck:
+game detection under Proton, whether a user service runs in Game Mode and survives a SteamOS
+update, and the Proton prefix path.

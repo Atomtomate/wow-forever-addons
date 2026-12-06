@@ -16,7 +16,7 @@ repository stays lightweight (`CLAUDE.md`).
 | Agent | Owns | Never touches |
 |-------|------|---------------|
 | `impl-frontend` | `addons/` (each addon, its README and its `spec/`), `spec/support/wow.lua`, `.luacheckrc`, `.busted` | `companion/`, `go.mod`, `embed.go` |
-| `impl-backend` | `companion/`, `go.mod`, `embed.go`, `companion-app/` (D9), `tools/`, `Makefile`, `.github/`, `.githooks/` | Lua under `addons/` and `spec/` |
+| `impl-backend` | `companion/`, `go.mod`, `embed.go`, `companion-app/` including `companion-app/core` (D9), `tools/`, `Makefile`, `.github/`, `.githooks/` | Lua under `addons/` and `spec/` |
 | `impl-database` | nothing: this repository has no schema | |
 
 "Frontend" here is what runs inside the game; "backend" is what runs beside it. The one file
@@ -36,10 +36,16 @@ breaking for the other two parties: say so.
 
 - Lua: `CLAUDE.md`, "Working agreement" and "Conventions". Pure logic sits in files without
   client globals; client-facing code is thin; one addon never loads another's Lua.
-- Rust (the companion app, `companion-app/`, D9): Tauri 2, tray-first. The rules the reviewer
-  holds it to are written by piece 1 and piece 2 of the plan in `docs/HANDOFF.md`; until then the
-  Go rules below apply by analogy (logic in a library crate with no Tauri dependency, tested
-  without a PC; code for one operating system behind one small function).
+- Rust (the companion app, `companion-app/`, D9): Tauri 2, tray-first. Piece 1 and piece 2 of
+  the plan in `docs/HANDOFF.md` set the rules; the Go rules below apply by analogy where these
+  are silent.
+  - The core crate (`companion-app/core`) has no Tauri or GUI dependency and assumes no Windows,
+    window or tray: it also runs headless as a Linux user service on the Steam Deck (D10).
+  - Clock, HTTP transport and file-system root reach it only through what the caller passes in.
+  - Typed errors, no `unwrap` outside tests; public items are documented.
+  - Golden vectors generated from the Go program under `companion/` prove byte-for-byte parity
+    until the Go program is removed.
+  - Code for one operating system sits behind one small function.
 - Go (the companion, `companion/`): the reference implementation and test oracle until the
   companion app reaches parity, then removed (D9). Standard library only, as written.
   `companion/` holds `package main` and stays thin; logic lives in packages under
@@ -97,7 +103,8 @@ The authority is `CLAUDE.md` ("Facts that do not move") and `docs/DECISIONS.md` 
 ## Toolchain
 
 - Lua: `make lint test` (luacheck and busted, the same as CI and the pre-commit hook).
-- Rust (`companion-app/`): the `make` targets are to be added by piece 1 (D9).
+- Rust (`companion-app/`): `make rslint rstest` (cargo fmt check, clippy with warnings denied,
+  cargo test, all `--locked`; see the `Makefile`).
 - Go: `go vet ./... && go test ./...` from the repository root, and
   `GOOS=windows GOARCH=amd64 go build ./companion` to prove the Windows build compiles.
 - CI is `.github/workflows/ci.yml`. There is no running stack for `ops` and no rig for `qa`:
