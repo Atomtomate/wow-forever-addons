@@ -2,3 +2,8 @@
 companion/**/testdata/** -text
 # Golden vectors written by companion/internal/golden are compared byte for byte by Go and Rust.
 companion-app/core/tests/golden/** -text
+# The embedded addon files are compiled into the companion; every builder must get the same bytes.
+addons/ForeverFriends/*.toc -text
+addons/ForeverFriends/*.lua -text
+# The vectors for the companion core are compared byte for byte; their folder also says so itself.
+companion-app/core/tests/golden-coreb/** -text

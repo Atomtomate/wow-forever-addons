@@ -1,0 +1,39 @@
+{
+  "written": 1763064000,
+  "members": [
+    {
+      "name": "Anna",
+      "characters": [
+        {
+          "name": "T",
+          "class": "Shaman",
+          "level": 23,
+          "main": true
+        },
+        {
+          "name": "B",
+          "class": "Mage",
+          "level": 0,
+          "main": false
+        }
+      ]
+    },
+    {
+      "name": "Berta",
+      "characters": [
+        {
+          "name": "C",
+          "class": "Druid",
+          "level": 0,
+          "main": true
+        },
+        {
+          "name": "D",
+          "class": "Priest",
+          "level": 0,
+          "main": false
+        }
+      ]
+    }
+  ]
+}

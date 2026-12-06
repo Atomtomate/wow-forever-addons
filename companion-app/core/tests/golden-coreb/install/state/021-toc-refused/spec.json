@@ -1,0 +1,8 @@
+{
+  "toc": "## Interface: 16001\n## Version: 0.1.0\n## OptionalDeps: ForeverFriendsData\n# comment\n../x.lua\n",
+  "files": {
+    "Core.lua": "new-Core.lua"
+  },
+  "before": null,
+  "confirm": null
+}

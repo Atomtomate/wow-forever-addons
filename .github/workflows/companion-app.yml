@@ -3,10 +3,10 @@ name: Companion app
 # not wait for it. Only first-party actions: checkout, cache, upload-artifact.
 on:
   pull_request:
-    paths: ['companion-app/**', '.github/workflows/companion-app.yml']
+    paths: ['companion-app/**', 'addons/ForeverFriends/*.toc', 'addons/ForeverFriends/*.lua', '.github/workflows/companion-app.yml']
   push:
     branches: [main]
-    paths: ['companion-app/**', '.github/workflows/companion-app.yml']
+    paths: ['companion-app/**', 'addons/ForeverFriends/*.toc', 'addons/ForeverFriends/*.lua', '.github/workflows/companion-app.yml']
   workflow_dispatch:
 
 permissions:
@@ -21,8 +21,15 @@ env:
   LINUX_GUI_PACKAGES: libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential file
 
 jobs:
+  # The same lint and test as `make rslint rstest`, on every system: the core's path, process and
+  # lock code differs per system and its tests run where it does. The addon's .toc and .lua are
+  # embedded in the core, hence their path filters above.
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       # The runner image's own Rust (rustup, stable); this only makes sure the two tools are there.
@@ -35,37 +42,19 @@ jobs:
             companion-app/target
           key: cargo-check-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
           restore-keys: cargo-check-${{ runner.os }}-
+      # Before the GUI libraries are installed: the core crate must need nothing but Rust.
+      - name: Core crate alone
+        if: runner.os == 'Linux'
+        run: cargo test -p forever-friends-core --locked
       - name: GUI libraries
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_GUI_PACKAGES
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-
-  # The core library on its own, on every system it will run on: no GUI libraries, no Tauri (the
-  # Linux leg is the proof that it needs nothing but Rust).
-  # Its golden vectors (core/tests/golden) are kept current by the "Golden vectors are current"
-  # step in ci.yml, which also runs when companion/ changes.
-  core:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup component add clippy
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            companion-app/target
-          key: cargo-core-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
-          restore-keys: cargo-core-${{ runner.os }}-
-      - run: cargo clippy -p forever-friends-core --all-targets --locked -- -D warnings
-      - run: cargo test -p forever-friends-core --locked
+      # The core without its default `http` feature (no TLS stack) must still build.
       - run: cargo build -p forever-friends-core --no-default-features --locked
 
   build:

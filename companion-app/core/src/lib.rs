@@ -29,6 +29,14 @@ pub mod link;
 pub mod transport;
 pub mod wire;
 
+pub mod dataaddon;
+pub mod gamefind;
+pub mod install;
+pub mod instance;
+pub mod pathx;
+pub mod platform;
+pub mod savedvars;
+
 /// The app's version, from the workspace's `Cargo.toml`.
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

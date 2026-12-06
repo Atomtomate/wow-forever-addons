@@ -1,0 +1,13 @@
+{
+  "toc": "## Interface: 16001\n## Version: 0.1.0\n## OptionalDeps: ForeverFriendsData\n# comment\nsub/Pack.lua\n",
+  "files": {
+    "sub/Pack.lua": "new-sub/Pack.lua"
+  },
+  "before": [
+    {
+      "path": "ForeverFriends/Pack.lua",
+      "content": "stray"
+    }
+  ],
+  "confirm": null
+}

@@ -29,9 +29,37 @@ Windows.
 
 `core/` is `forever-friends-core`: logic with no Tauri or GUI dependency, tested alone. `app/` is
 `forever-friends`, the thin Tauri shell (`src/`, the plain HTML page in `ui/`, `capabilities/`,
-`tauri.conf.json`, `icons/`: see `ASSETS.md`). Every operating-system difference is a function in
-`app/src/platform.rs`. Dependencies follow the rule in the root `CLAUDE.md`; the app uses `tauri`,
+`tauri.conf.json`, `icons/`: see `ASSETS.md`). The app's own operating-system differences are
+functions in `app/src/platform.rs`; the core's (process list, case rules, install candidates) are
+in `core/src/platform/`. Dependencies follow the rule in the root `CLAUDE.md`; the app uses `tauri`,
 four first-party plugins and `serde`.
+
+## What `core/` holds so far
+
+Ported from the Go program in `companion/` (piece 3, "core port B"), nothing wired into the app
+yet. Each Go package became one module; the Rust output is compared byte for byte with vectors
+that the Go code generated.
+
+| Go package | Rust module | What it does |
+|---|---|---|
+| `savedvars` | `savedvars` | Parses and reads the addon's SavedVariables Lua; never runs it. |
+| `dataaddon` | `dataaddon` | Writes the member-list addon (`ForeverFriendsData`). |
+| `install` | `install` | Installs, repairs or removes the ForeverFriends addon; the addon's `.toc` and `.lua` files are compiled in by `core/build.rs`. |
+| `gamefind` | `gamefind` | Finds the game folder; decides from process facts whether the game runs, natively or under Wine/Proton. |
+| `platform` | `platform` | The process list (`/proc`, toolhelp, or none), case folding, Windows install candidates. |
+| `instance` | `instance` | One companion per user (a lock), and the stop-request file. |
+| (new) | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
+
+Things to know:
+
+- **Golden vectors** are in `core/tests/golden-coreb/`. They are written by `make golden-coreb`
+  and `go test ./...` fails when they are stale. When `companion/` is removed (piece 5) they
+  become frozen fixtures and the generator goes with it.
+- **Case and process rules** are explained in the module docs of `pathx` and `gamefind`. The
+  Wine and Proton rules are expected, not yet observed on a device: see the Steam Deck section.
+  No test reads the real process list or home folder; the `/proc` reader takes a root and the
+  tests give it a fake tree.
+- The savedvars, dataaddon and install modules use the core's own `wire` and `atomic_file`.
 
 ## Build and test
 
@@ -42,7 +70,8 @@ From the repository root: `make rslint rstest` (format, clippy, tests; not part 
 The core crate alone needs no libraries: `cargo test -p forever-friends-core` in `companion-app/`.
 The core's real HTTPS transport is the default `http` feature; `--no-default-features` builds
 without it. The vectors the Go program produced are in `core/tests/golden/` (never edit them by
-hand); `make golden` regenerates them from Go, and CI fails when they drift.
+hand); `make golden` regenerates them and `core/tests/golden-coreb/` (`make golden-coreb` alone does
+the latter) from Go, and CI fails when either drifts.
 Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no Tauri CLI.
 
 ### Getting the Windows installer
@@ -116,3 +145,48 @@ Evaluation.
 |---|---------|------------|
 | 15 | Make sure "Start with Windows" is **on** again. Quit nothing: leave the app running. Uninstall from Settings, Apps. | Did the uninstaller close the running app, or ask you to? |
 | 16 | Look at what is left. Task Manager, Startup apps: is a "Forever Friends" entry still listed? Then open each of these in File Explorer: `%LOCALAPPDATA%\Forever Friends` (the install folder), `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (the web view's data), `%APPDATA%\io.github.atomtomate.foreverfriends` (holds `first-start-done`). Also the Start menu. | For each: still there? (Note: the uninstaller removes the two data folders only if you tick its "delete application data" box; say whether you ticked it.) |
+
+## Verify on a Steam Deck
+
+For the owner, on the Deck, once. The Deck is the first user: the owner wants "a first iteration
+on their father's Steam Deck" (2026-12-06), and plays like this, in his words: "he launches wow
+through steam -> launch battle.net then he clicks on play". Nothing below is claimed to work until
+a result is written in. Run the commands in **Desktop Mode**, in Konsole. A phone photo of the
+terminal is fine.
+
+What reads the answers: `gamefind::running` and `platform::ProcFs`. Everything they assume about
+Wine and Proton is "expected, not yet observed on a device" (the module doc of `gamefind` says
+so once); the constants `GAME_EXE_NAMES` and `WINE_LOADERS` and the Proton fixtures there are
+corrected from these results.
+
+| # | Do this | Write down |
+|---|---------|------------|
+| S1 | With the game running (at the character screen), run the loop below. It prints only the first argument of each command line. | The lines. **What is the executable name of the Forever client** (the guess is `Wow.exe`)? What is `exe` (the guess: a `wine64-preloader` under Proton)? Does `argv0` look like a `C:\...` path or a bare name? Do any printed paths start with `/run/host`? |
+| S1b | Run the loop once more while the game was started from **Game Mode** (Steam, then Battle.net, then Play). `ssh` from another PC is fine. | Same lines. Is `exe` the same as in Desktop Mode? |
+| S2 | The loop again with only the Battle.net window open (game closed), and at the login screen. | Which lines exist in each state. **Does the Battle.net launcher or its Agent ever print a line that looks like the game?** It must not match; list every `.exe` name seen. |
+| S3 | `find ~ /run/media -maxdepth 16 -type d -iname _forever_ -ipath '*world of warcraft*' 2>/dev/null` | The path or paths. Is it under `compatdata/<number>/pfx/drive_c/Program Files (x86)/World of Warcraft`, which `<number>`, and is `~/.steam/steam` a link (`ls -ld ~/.steam/steam`)? |
+| S4 | `find "<the _forever_ path>" -maxdepth 5 -type d \( -iname interface -o -iname addons -o -iname wtf -o -iname account -o -iname savedvariables \)` | The exact spelling of each name found: `Interface` or `interface`, `AddOns` or `Addons`, `WTF`, `Account`, `SavedVariables`. Two names that differ only by case? |
+| S5 | SavedVariables timing: with the ForeverFriends addon installed, run `ls -l --time-style=full-iso "<the _forever_ path>"/WTF/Account/*/SavedVariables/ForeverFriends.lua`, type `/reload` in game, list it again; log out to the character screen and list it again; quit the game and list it again. | Whether the file's time changed after `/reload`, after logout, and after quitting. (The companion reads the file; this says when its data is fresh.) |
+| S6 | Is the game folder on the SD card or the internal drive? `findmnt -T "<the _forever_ path>" -o TARGET,FSTYPE,OPTIONS` | The line. An `ext4` card tells case apart, `exfat` or `ntfs` does not; that decides whether the casing in S4 matters. |
+
+```sh
+for p in /proc/[0-9]*; do
+  exe=$(readlink "$p/exe" 2>/dev/null) || continue
+  comm=$(cat "$p/comm" 2>/dev/null)
+  case "$exe $comm" in
+    *[Ww]ow*|*[Ww]ine*|*[Bb]attle*|*[Aa]gent*)
+      echo "$p exe=$exe comm=$comm cwd=$(readlink "$p/cwd") argv0=$(tr '\0' '\n' < "$p/cmdline" | head -n1)";;
+  esac
+done
+```
+
+The core compares a process's working folder (which the kernel shows with links resolved) with
+the game folder under both its stored and its canonical name (`platform::game_dir_names`), so a
+folder stored through `~/.steam/steam` is still found; S3 shows whether that link exists.
+
+## Not yet run on every system
+
+The pull request that added the core modules above ran on Linux first; the golden suite and the
+Windows and macOS paths (`instance`, the junction and link handling, `dataaddon::write`) run in
+CI on all three systems only from the commit that fixed the first Windows and macOS run. Read a
+green Linux check as covering Linux.

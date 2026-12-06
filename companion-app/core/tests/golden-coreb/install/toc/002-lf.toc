@@ -1,0 +1,6 @@
+## Interface: 16001
+## Version: 0.1.0
+## OptionalDeps: ForeverFriendsData
+# comment
+Core.lua
+Lines.lua

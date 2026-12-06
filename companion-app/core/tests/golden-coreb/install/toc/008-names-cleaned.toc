@@ -1,0 +1,6 @@
+## Version: 1
+## Interface: 2
+./Core.lua
+a//b.lua
+a/./b/../c.lua
+.\d\e.lua

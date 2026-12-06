@@ -1,0 +1,137 @@
+{
+  "written": 5,
+  "members": [
+    {
+      "name": "\"]]..os.execute(\"x\")..[[",
+      "characters": [
+        {
+          "name": "\"]]..os.execute(\"x\")..[[",
+          "class": "\"]]..os.execute(\"x\")..[[",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "\\",
+      "characters": [
+        {
+          "name": "\\",
+          "class": "\\",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "\\12",
+      "characters": [
+        {
+          "name": "\\12",
+          "class": "\\12",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "line\nbreak",
+      "characters": [
+        {
+          "name": "line\nbreak",
+          "class": "line\nbreak",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "nul\u0000byte",
+      "characters": [
+        {
+          "name": "nul\u0000byte",
+          "class": "nul\u0000byte",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "del",
+      "characters": [
+        {
+          "name": "del",
+          "class": "del",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "\"}, os.exit(1), {\"",
+      "characters": [
+        {
+          "name": "\"}, os.exit(1), {\"",
+          "class": "\"}, os.exit(1), {\"",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "a]]b",
+      "characters": [
+        {
+          "name": "a]]b",
+          "class": "a]]b",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "--[[",
+      "characters": [
+        {
+          "name": "--[[",
+          "class": "--[[",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "Zoë ü 名前",
+      "characters": [
+        {
+          "name": "Zoë ü 名前",
+          "class": "Zoë ü 名前",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "tab\there",
+      "characters": [
+        {
+          "name": "tab\there",
+          "class": "tab\there",
+          "level": 3,
+          "main": true
+        }
+      ]
+    },
+    {
+      "name": "\u0001\u001f",
+      "characters": [
+        {
+          "name": "\u0001\u001f",
+          "class": "\u0001\u001f",
+          "level": 3,
+          "main": true
+        }
+      ]
+    }
+  ]
+}

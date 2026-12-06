@@ -1,0 +1,1 @@
+ForeverFriendsDB = { version = 1, characters = { ["Str-R"] = { name = "Str", realm = "R", class = "SHAMAN", level = 20, seen = 5, skills = "none" }, } }

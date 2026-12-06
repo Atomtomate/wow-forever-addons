@@ -38,14 +38,14 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
-      # The vectors in companion-app/core/tests/golden are generated from Go. Regenerate them: a
-      # changed or new file means Go and the committed vectors disagree (`git status --porcelain`
-      # lists modified and untracked files alike).
+      # The vectors in companion-app/core/tests/golden and golden-coreb are generated from Go.
+      # Regenerate both (`make golden`): a changed or new file means Go and the committed vectors
+      # disagree (`git status --porcelain` lists modified and untracked files alike).
       - name: Golden vectors are current
         if: runner.os == 'Linux'
         run: |
           make golden
-          test -z "$(git status --porcelain -- companion-app/core/tests/golden)"
+          test -z "$(git status --porcelain -- companion-app/core/tests/golden companion-app/core/tests/golden-coreb)"
       - name: Race detector
         if: runner.os == 'Linux'
         run: go test -race ./...
