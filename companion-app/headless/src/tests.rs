@@ -179,10 +179,15 @@ fn status_explains_what_it_sees() {
     t.setup();
     let (code, out) = t.cmd("status", &Opts::default(), "");
     assert_eq!(code, 0);
+    let spelled = format!(
+        "spelled on disk: {}, {}",
+        Path::new("Interface").join("AddOns").display(),
+        Path::new("WTF").join("Account").display()
+    );
     for want in [
+        spelled.as_str(),
         "linked to https://hub.test as Anna",
         "Last answer from the site: never",
-        "spelled on disk: Interface/AddOns, WTF/Account",
         "Addon ForeverFriends: installed, version",
         "SavedVariables: 0 file(s)",
         "Game running: no (0 processes seen)",
@@ -207,8 +212,11 @@ fn service_install_waits_for_the_link_then_writes_and_starts_the_unit() {
     let (code, out) = t.cmd("service install", &Opts::default(), "");
     assert_eq!(code, 0, "{out}");
     let unit = std::fs::read_to_string(t.tmp.path().join("units").join(UNIT)).expect("unit");
-    let cfg = t.tmp.path().join("cfg").display().to_string();
-    let want = format!("ExecStart=\"/home/deck/bin/forever-friends-headless\" run --config-dir \"{cfg}\"\n");
+    let exe = quote(Path::new("/home/deck/bin/forever-friends-headless"));
+    let want = format!(
+        "ExecStart={exe} run --config-dir {}\n",
+        quote(&t.tmp.path().join("cfg"))
+    );
     assert!(
         unit.contains(&want) && unit.contains("WantedBy=default.target"),
         "{unit}"
