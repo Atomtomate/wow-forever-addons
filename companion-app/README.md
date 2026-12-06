@@ -39,6 +39,9 @@ Rust 1.90 or newer. On Linux, first install the packages listed as `LINUX_GUI_PA
 
 From the repository root: `make rslint rstest` (format, clippy, tests; not part of `make check`).
 The core crate alone needs no libraries: `cargo test -p forever-friends-core` in `companion-app/`.
+The core's real HTTPS transport is the default `http` feature; `--no-default-features` builds
+without it. The vectors the Go program produced are in `core/tests/golden/` (never edit them by
+hand); `make golden` regenerates them from Go, and CI fails when they drift.
 Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no Tauri CLI.
 
 ### Getting the Windows installer

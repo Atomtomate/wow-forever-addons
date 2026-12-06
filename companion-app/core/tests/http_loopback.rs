@@ -1,0 +1,121 @@
+//! The real transport over a loopback socket: the rules of `transport` hold for `ureq`.
+#![cfg(feature = "http")]
+
+use forever_friends_core::transport::ureq::UreqTransport;
+use forever_friends_core::transport::{MAX_ANSWER_BYTES, Request, Transport, TransportError};
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::time::Duration;
+
+/// Serve one raw answer to one connection; returns the address and the request head it saw.
+fn serve(answer: Vec<u8>) -> (String, std::thread::JoinHandle<String>) {
+    let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = format!("127.0.0.1:{}", l.local_addr().expect("addr").port());
+    let h = std::thread::spawn(move || {
+        let (mut c, _) = l.accept().expect("accept");
+        c.set_read_timeout(Some(Duration::from_secs(5))).expect("timeout");
+        let mut seen = Vec::new();
+        let mut buf = [0u8; 4096];
+        loop {
+            let n = c.read(&mut buf).unwrap_or(0);
+            seen.extend_from_slice(&buf[..n]);
+            if n == 0 || seen.windows(4).any(|w| w == b"\r\n\r\n") {
+                break;
+            }
+        }
+        // the body may still be on its way; give it a moment, then answer
+        std::thread::sleep(Duration::from_millis(50));
+        let _ = c.write_all(&answer);
+        let _ = c.flush();
+        String::from_utf8_lossy(&seen).into_owned()
+    });
+    (addr, h)
+}
+
+fn http(status: &str, extra: &str, body: &[u8]) -> Vec<u8> {
+    let mut v = format!(
+        "HTTP/1.1 {status}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    v.extend_from_slice(body);
+    v
+}
+
+fn post(url: &str) -> Result<forever_friends_core::transport::Response, TransportError> {
+    let t = UreqTransport::direct(Duration::from_secs(5));
+    t.post(&Request {
+        url,
+        headers: &[("Content-Type", "application/json"), ("X-Ff-Seq", "1")],
+        body: b"{}",
+    })
+}
+
+#[test]
+fn a_redirect_is_an_answer_not_followed() {
+    for code in ["302 Found", "307 Temporary Redirect"] {
+        let (addr, h) = serve(http(code, "Location: http://127.0.0.1:1/elsewhere\r\n", b""));
+        let r = post(&format!("http://{addr}/api")).expect("answer");
+        assert_eq!(r.status, code[..3].parse::<u16>().expect("code"));
+        h.join().expect("server");
+    }
+}
+
+#[test]
+fn error_statuses_are_answers_with_their_body() {
+    let (addr, h) = serve(http("409 Conflict", "", br#"{"ok":false,"seq":3}"#));
+    let r = post(&format!("http://{addr}/api")).expect("answer");
+    assert_eq!(
+        (r.status, r.body.as_slice()),
+        (409, br#"{"ok":false,"seq":3}"#.as_slice())
+    );
+    let seen = h.join().expect("server").to_lowercase();
+    assert!(seen.contains("x-ff-seq: 1"));
+    assert!(
+        !seen.contains("user-agent"),
+        "no User-Agent unless the caller sets one: {seen}"
+    );
+    assert!(!seen.contains("accept-encoding"));
+}
+
+#[test]
+fn a_long_body_is_refused() {
+    let (addr, h) = serve(http("200 OK", "", &vec![b' '; MAX_ANSWER_BYTES + 1]));
+    assert!(matches!(
+        post(&format!("http://{addr}/api")),
+        Err(TransportError::TooLarge)
+    ));
+    let _ = h.join();
+}
+
+#[test]
+fn a_body_at_the_limit_is_read() {
+    let (addr, h) = serve(http("200 OK", "", &vec![b' '; MAX_ANSWER_BYTES]));
+    assert_eq!(
+        post(&format!("http://{addr}/api")).expect("answer").body.len(),
+        MAX_ANSWER_BYTES
+    );
+    let _ = h.join();
+}
+
+#[test]
+fn a_tls_handshake_fails_cleanly_without_a_provider_panic() {
+    // a plain-text server cannot complete a handshake: an error, not a panic
+    let (addr, h) = serve(b"not tls".to_vec());
+    assert!(matches!(
+        post(&format!("https://{addr}/api")),
+        Err(TransportError::Failed(_))
+    ));
+    let _ = h.join();
+}
+
+#[test]
+fn nothing_listening_is_a_failure() {
+    let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = l.local_addr().expect("addr").port();
+    drop(l);
+    assert!(matches!(
+        post(&format!("http://127.0.0.1:{port}/api")),
+        Err(TransportError::Failed(_))
+    ));
+}

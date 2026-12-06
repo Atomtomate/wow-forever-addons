@@ -163,7 +163,7 @@ func wireBodies(s *sink) {
 			`{"name":"B","realm":"R","class":"C","skills":null,"seen":-1}],"outage":null,"roster_etag":""}`)},
 		{Name: "sync_empty_characters", Kind: "sync", Input: raw(`{"v":1,"game_running":true,"characters":[]}`)},
 		{Name: "sync_html_and_controls", Kind: "sync", Input: raw(`{"v":1,"characters":[` +
-			`{"name":"<b>&amp;\"q\"\\ \u2028\u2029 \u0001\t\n\r\u007f \u00e9 \ud83d\ude00 </script>","realm":"a>b","class":"x&y","seen":1}]}`)},
+			`{"name":"<b>&amp;\"q\"\\ \u2028\u2029 \u0001\u0008\u000c\t\n\r\u007f \u00e9 \ud83d\ude00 </script>","realm":"a>b","class":"x&y","seen":1}]}`)},
 		{Name: "version_only", Kind: "version_only", Input: raw(`{"v":1}`)},
 		{Name: "link_request", Kind: "link_request", Input: raw(`{"v":1,"device_name":"JULIAN-PC <x>","public_key":"A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="}`)},
 	}
@@ -617,6 +617,7 @@ func configFiles(s *sink) {
 		Name    string          `json:"name"`
 		Kind    string          `json:"kind"`
 		File    *string         `json:"file"`
+		FileB64 *string         `json:"file_b64,omitempty"`
 		Ok      bool            `json:"ok"`
 		Value   json.RawMessage `json:"value,omitempty"`
 		Comment string          `json:"comment,omitempty"`
@@ -660,6 +661,8 @@ func configFiles(s *sink) {
 				name = config.StateFile
 			}
 			if x.File != nil {
+				b64 := base64.StdEncoding.EncodeToString([]byte(*x.File))
+				x.FileB64 = &b64
 				must(s.t, os.WriteFile(d.Path(name), []byte(*x.File), 0o600))
 			}
 			var v any
@@ -698,6 +701,15 @@ func keyFiles(s *sink) {
 	good, err := os.ReadFile(d.Path(config.KeyFile))
 	must(s.t, err)
 	s.file("config/device.key", good)
+	// The Rust core writes this file byte for byte (its test compares the bytes), so what Go
+	// reads here is what Rust writes: the committed file must load, with the fixed seed.
+	committed, err := os.ReadFile(filepath.Join(root, "config", "device.key"))
+	must(s.t, err)
+	cd := config.Dir(s.t.TempDir())
+	must(s.t, os.WriteFile(cd.Path(config.KeyFile), committed, 0o600))
+	if ck, err := cd.LoadKey(); err != nil || !bytes.Equal(ck.Seed(), seed()) {
+		s.t.Fatalf("committed device.key does not load with the fixed seed: %v", err)
+	}
 
 	b64 := func(b []byte) string {
 		e := base64.StdEncoding.EncodeToString(b)

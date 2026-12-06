@@ -97,14 +97,14 @@
         "v": 1,
         "characters": [
           {
-            "name": "<b>&amp;\"q\"\\ \u2028\u2029 \u0001\t\n\r\u007f \u00e9 \ud83d\ude00 </script>",
+            "name": "<b>&amp;\"q\"\\ \u2028\u2029 \u0001\u0008\u000c\t\n\r\u007f \u00e9 \ud83d\ude00 </script>",
             "realm": "a>b",
             "class": "x&y",
             "seen": 1
           }
         ]
       },
-      "body": "{\"v\":1,\"game_running\":false,\"characters\":[{\"name\":\"\\u003cb\\u003e\\u0026amp;\\\"q\\\"\\\\ \\u2028\\u2029 \\u0001\\t\\n\\r é 😀 \\u003c/script\\u003e\",\"realm\":\"a\\u003eb\",\"class\":\"x\\u0026y\",\"seen\":1}]}"
+      "body": "{\"v\":1,\"game_running\":false,\"characters\":[{\"name\":\"\\u003cb\\u003e\\u0026amp;\\\"q\\\"\\\\ \\u2028\\u2029 \\u0001\\b\\f\\t\\n\\r é 😀 \\u003c/script\\u003e\",\"realm\":\"a\\u003eb\",\"class\":\"x\\u0026y\",\"seen\":1}]}"
     },
     {
       "name": "version_only",

@@ -46,6 +46,30 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
+  # The core library on its own, on every system it will run on: no GUI libraries, no Tauri.
+  # Its golden vectors (core/tests/golden) are kept current by the "Golden vectors are current"
+  # step in ci.yml, which also runs when companion/ changes.
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            companion-app/target
+          key: cargo-core-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
+          restore-keys: cargo-core-${{ runner.os }}-
+      - run: cargo clippy -p forever-friends-core --all-targets --locked -- -D warnings
+      - run: cargo test -p forever-friends-core --locked
+      - run: cargo build -p forever-friends-core --no-default-features --locked
+
   build:
     strategy:
       fail-fast: false
