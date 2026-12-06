@@ -1,0 +1,345 @@
+//! What a running companion does, shared by the headless program and the tray app: install the
+//! carried addon, sync until stopped, and tell the caller what the hub said.
+#![deny(missing_docs, clippy::unwrap_used, clippy::expect_used)]
+
+use crate::app_log::Logger;
+use crate::clock::{Clock, Sleeper};
+use crate::config::{ConfigDir, LOCK_FILE, LOG_FILE};
+use crate::dataaddon;
+use crate::gamefind::{self, ProcessSource};
+use crate::hub::{Answer, Client, Outcome, parse_origin};
+use crate::install::{self, embedded::Embedded};
+use crate::instance::{self, LockError};
+use crate::platform;
+use crate::savedvars::{self, Snapshot};
+use crate::syncer::{Syncer, World};
+use crate::transport::Transport;
+use crate::wire::{InGame, Roster, SyncRequest, SyncResponse};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+const LOG_MAX: u64 = 256 << 10;
+
+/// Everything [`run`] takes from outside.
+pub struct Env<'a> {
+    /// The config folder.
+    pub dir: &'a ConfigDir,
+    /// The way to the hub.
+    pub transport: &'a dyn Transport,
+    /// The time.
+    pub clock: Arc<dyn Clock>,
+    /// The wait between ticks; cancelling it stops [`run`].
+    pub sleeper: &'a dyn Sleeper,
+    /// The running programs.
+    pub procs: &'a dyn ProcessSource,
+}
+
+/// What [`run`] tells its caller while it goes.
+pub enum Event<'a> {
+    /// The loop is about to start.
+    Running,
+    /// The hub answered a sync: the member list now known (the last one sent) and who is in game,
+    /// `None` when the hub does not say.
+    Synced {
+        /// The member list.
+        roster: &'a Roster,
+        /// Who is in game.
+        in_game: Option<&'a [InGame]>,
+    },
+}
+
+/// Why [`run`] returned.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stopped {
+    /// This PC is not linked, or its link is not finished.
+    NotLinked,
+    /// Another program on this PC holds the lock.
+    AlreadyRunning,
+    /// The site no longer knows this PC.
+    Unlinked,
+    /// The sleeper was cancelled.
+    Cancelled,
+    /// Something in the saved settings or the lock cannot be used; the text says what.
+    Unusable(String),
+}
+
+/// The contract's `User-Agent`.
+pub fn user_agent() -> String {
+    format!("ForeverFriendsCompanion/{}", crate::version())
+}
+
+/// The addon this build carries.
+pub fn carried() -> install::Toc {
+    install::read_toc(&Embedded).unwrap_or_default()
+}
+
+/// D7 job 1: put the carried addon and an empty member list in place, or update them. The line
+/// is for the member.
+pub fn install_addons(game: &Path) -> Result<String, String> {
+    let addons = install::ensure_addons_dir(game).map_err(|e| format!("Cannot create the AddOns folder: {e}"))?;
+    let rep = install::install(&Embedded, &addons, platform::host_rules().fold_case, None)
+        .map_err(|e| format!("The addon could not be installed: {e}"))?;
+    let created = dataaddon::ensure_empty(&dataaddon::data_dir(&addons), &carried().interface)
+        .map_err(|e| format!("The member list folder could not be written: {e}"))?;
+    let mut line = format!("Addon ForeverFriends {}: {}.", rep.version, rep.action);
+    if created
+        || matches!(
+            rep.action,
+            install::Action::Installed | install::Action::Updated | install::Action::Repaired
+        )
+    {
+        line.push_str(" Restart the game once so that it loads it.");
+    }
+    Ok(line)
+}
+
+/// Whether the game runs, by which rule, and how many processes were seen.
+pub fn running_by(procs: &dyn ProcessSource, names: &[String]) -> (Option<&'static str>, usize) {
+    let seen = procs.processes();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    (gamefind::running_by(&seen, &names, &platform::host_rules()), seen.len())
+}
+
+/// The loop's view of this PC.
+struct Live<'a> {
+    client: Client<'a>,
+    clock: &'a dyn Clock,
+    procs: &'a dyn ProcessSource,
+    game: PathBuf,
+    names: Vec<String>,
+    data: PathBuf,
+    iface: String,
+    log: &'a Logger,
+    on: &'a mut dyn FnMut(Event<'_>),
+    roster: Option<Roster>,
+}
+
+impl World for Live<'_> {
+    fn now(&self) -> i64 {
+        self.clock.now_unix()
+    }
+    fn running(&mut self) -> bool {
+        running_by(self.procs, &self.names).0.is_some()
+    }
+    fn read(&mut self) -> Snapshot {
+        savedvars::read(&self.game)
+    }
+    fn sync(&mut self, req: &SyncRequest) -> (SyncResponse, Answer) {
+        // Until the hub has sent a list in this run, ask for it, whatever the file holds.
+        let mut asked = req.clone();
+        if self.roster.is_none() {
+            asked.roster_etag.clear();
+        }
+        let (resp, answer) = self.client.sync(&asked);
+        if answer.outcome == Outcome::Ok {
+            if let Some(r) = &resp.roster {
+                self.roster = Some(r.clone());
+            }
+            if let Some(roster) = &self.roster {
+                (self.on)(Event::Synced {
+                    roster,
+                    in_game: resp.in_game.as_deref(),
+                });
+            }
+        }
+        (resp, answer)
+    }
+    fn roster_hash(&mut self) -> String {
+        dataaddon::hash(&self.data)
+    }
+    fn write_roster(&mut self, r: &Roster, now: i64) -> io::Result<()> {
+        dataaddon::write(&self.data, r, &self.iface, now)
+    }
+    fn log(&mut self, line: &str) {
+        self.log.log(format_args!("{line}"));
+    }
+}
+
+/// Take the lock, install the addon and sync until the sleeper is cancelled or the hub says this
+/// PC is no longer linked. The whole of "run" for both programs.
+pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
+    let (cfg, store) = match (env.dir.load(), env.dir.open_store()) {
+        (Ok(cfg), Ok(store)) if !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() => {
+            (cfg, store)
+        }
+        _ => return Stopped::NotLinked,
+    };
+    let _lock = match instance::try_acquire(&env.dir.path(LOCK_FILE)) {
+        Ok(l) => l,
+        Err(LockError::Held) => return Stopped::AlreadyRunning,
+        Err(e) => return Stopped::Unusable(e.to_string()),
+    };
+    if store.snapshot().revoked {
+        return Stopped::Unlinked;
+    }
+    let (key, origin) = match (env.dir.load_key(), parse_origin(&cfg.hub)) {
+        (Ok(k), Ok(o)) => (k, o),
+        _ => return Stopped::Unusable("The saved key or site address is unusable. Run setup again.".into()),
+    };
+    let log = Logger::new(env.dir.path(LOG_FILE), LOG_MAX, env.clock.clone());
+    let game = PathBuf::from(&cfg.game);
+    match install_addons(&game) {
+        Ok(line) | Err(line) => log.log(format_args!("{line}")),
+    }
+    let ua = user_agent();
+    let mut w = Live {
+        client: Client {
+            origin: &origin,
+            device: &cfg.device,
+            key: &key,
+            seq: &store,
+            transport: env.transport,
+            user_agent: &ua,
+        },
+        clock: &*env.clock,
+        procs: env.procs,
+        names: platform::game_dir_names(&game),
+        data: dataaddon::data_dir(&install::addons_dir(&game)),
+        game,
+        iface: carried().interface,
+        log: &log,
+        on,
+        roster: None,
+    };
+    log.log(format_args!("companion {} started", crate::version()));
+    (w.on)(Event::Running);
+    let mut s = Syncer::new(&store);
+    let _ = s.run(&mut w, env.sleeper);
+    log.log(format_args!("companion stopped (unlinked: {})", s.revoked()));
+    if s.revoked() {
+        Stopped::Unlinked
+    } else {
+        Stopped::Cancelled
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake_hub::{FakeClock, FakeHub, FakeSleeper, FixedKeys};
+    use crate::link;
+    use crate::platform::NoProcesses;
+    use std::cell::RefCell;
+
+    const HUB: &str = "https://hub.test";
+
+    struct Rig {
+        tmp: tempfile::TempDir,
+        dir: ConfigDir,
+        hub: Arc<FakeHub>,
+        clock: Arc<FakeClock>,
+        sleeper: FakeSleeper,
+    }
+
+    impl Rig {
+        fn new() -> Self {
+            let tmp = tempfile::tempdir().expect("temp");
+            let clock = Arc::new(FakeClock::new(1_800_000_000));
+            Self {
+                dir: ConfigDir::new(tmp.path().join("cfg")),
+                hub: Arc::new(FakeHub::new()),
+                sleeper: FakeSleeper::new(clock.clone()),
+                clock,
+                tmp,
+            }
+        }
+
+        /// Link this PC to the hub as Anna, with a game folder that exists.
+        fn link(&self) {
+            let game = self.tmp.path().join("_forever_");
+            std::fs::create_dir_all(game.join("Interface")).expect("mkdir");
+            let env = link::Env {
+                transport: &*self.hub,
+                user_agent: "test",
+                clock: &*self.clock,
+                sleeper: &self.sleeper,
+                keys: &FixedKeys([7; 32]),
+            };
+            let store = self.dir.open_store().expect("store");
+            let p = link::start(&env, &self.dir, &store, HUB, "pc").expect("starts");
+            self.hub.approve(&p.code, "Anna");
+            let cfg = self.dir.load().expect("config");
+            let key = self.dir.load_key().expect("key");
+            let client = Client {
+                origin: HUB,
+                device: &cfg.device,
+                key: &key,
+                seq: &store,
+                transport: &*self.hub,
+                user_agent: "test",
+            };
+            link::wait(&env, &client, &self.dir, &p).expect("approved");
+            let mut cfg = self.dir.load().expect("config");
+            cfg.game = game.display().to_string();
+            self.dir.save(cfg).expect("save");
+        }
+
+        /// Run until the `n`-th sleep, collecting what the events carry.
+        fn run(&self, n: usize) -> (Stopped, Vec<String>) {
+            self.sleeper.cancel_at(self.sleeper.count() + n);
+            let seen = RefCell::new(Vec::new());
+            let env = Env {
+                dir: &self.dir,
+                transport: &*self.hub,
+                clock: self.clock.clone(),
+                sleeper: &self.sleeper,
+                procs: &NoProcesses,
+            };
+            let stopped = run(&env, &mut |e| match e {
+                Event::Running => seen.borrow_mut().push("running".to_owned()),
+                Event::Synced { roster, in_game } => {
+                    let who = in_game.map(|g| {
+                        g.iter()
+                            .map(|i| format!("{}/{}", i.member, i.character.as_deref().unwrap_or("-")))
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    });
+                    seen.borrow_mut()
+                        .push(format!("{} members, in game {who:?}", roster.members.len()));
+                    self.hub.set_in_game(r#"[{"member":"Anna","character":"Thrallina"}]"#);
+                }
+            });
+            (stopped, seen.into_inner())
+        }
+    }
+
+    #[test]
+    fn a_first_sync_asks_for_the_list_again_and_a_later_answer_without_it_keeps_it() {
+        let r = Rig::new();
+        r.link();
+        r.hub.set_roster(r#"{"members":[{"name":"Anna","characters":[]}]}"#);
+        // One run, two syncs: idle pace is 300 s, a tick is 10 s.
+        let (stopped, seen) = r.run(31);
+        assert_eq!(stopped, Stopped::Cancelled);
+        assert_eq!(
+            seen,
+            [
+                "running",
+                "1 members, in game Some(\"\")",
+                "1 members, in game Some(\"Anna/Thrallina\")"
+            ]
+        );
+        let bodies = r.hub.sync_bodies();
+        assert_eq!(bodies.len(), 2);
+        assert!(bodies[0].get("roster_etag").is_none());
+        assert_eq!(bodies[1]["roster_etag"], r.hub.etag());
+        // A new run holds the list on disk and the state's etag, and still asks again.
+        let (_, seen) = r.run(1);
+        assert_eq!(seen.len(), 2, "{seen:?}");
+        assert!(r.hub.sync_bodies()[2].get("roster_etag").is_none());
+    }
+
+    #[test]
+    fn it_stops_for_the_reasons_a_caller_can_tell() {
+        let r = Rig::new();
+        assert_eq!(r.run(1).0, Stopped::NotLinked);
+        r.link();
+        let held = instance::try_acquire(&r.dir.path(LOCK_FILE)).expect("lock");
+        assert_eq!(r.run(1).0, Stopped::AlreadyRunning);
+        drop(held);
+        r.hub.remove(&r.dir.load().expect("config").device);
+        assert_eq!(r.run(1).0, Stopped::Unlinked);
+        assert_eq!(r.run(1).0, Stopped::Unlinked);
+    }
+}

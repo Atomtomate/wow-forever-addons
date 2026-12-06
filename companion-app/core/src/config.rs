@@ -220,6 +220,22 @@ fn write_json<T: Serialize>(path: &std::path::Path, v: &T) -> Result<(), ConfigE
     Ok(atomic_file::write(path, &b, 0o700, 0o600)?)
 }
 
+/// Where a program keeps its config folder unless told otherwise (`docs/CONTRACT.md` §5), from the
+/// environment through `env` so a test passes its own.
+pub fn default_dir(env: impl Fn(&str) -> Option<String>) -> PathBuf {
+    let var = |k: &str| env(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let home = var("HOME").unwrap_or_default();
+    if cfg!(windows) {
+        var("LOCALAPPDATA").unwrap_or_default().join("ForeverFriends")
+    } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/forever-friends")
+    } else {
+        var("XDG_CONFIG_HOME")
+            .unwrap_or_else(|| home.join(".config"))
+            .join("forever-friends")
+    }
+}
+
 impl ConfigDir {
     /// The folder at `path`; nothing is created until a file is written.
     pub fn new(path: impl Into<PathBuf>) -> Self {
@@ -329,6 +345,25 @@ impl SeqStore for Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_dir_follows_the_systems_habit() {
+        let env = |k: &str| match k {
+            "HOME" => Some("/h".to_owned()),
+            "XDG_CONFIG_HOME" => Some(String::new()),
+            "LOCALAPPDATA" => Some("L".to_owned()),
+            _ => None,
+        };
+        let got = default_dir(env);
+        let want = if cfg!(windows) {
+            "L/ForeverFriends"
+        } else if cfg!(target_os = "macos") {
+            "/h/Library/Application Support/forever-friends"
+        } else {
+            "/h/.config/forever-friends"
+        };
+        assert_eq!(got, PathBuf::from(want));
+    }
 
     fn dir() -> (tempfile::TempDir, ConfigDir) {
         let t = tempfile::tempdir().expect("temp dir");
