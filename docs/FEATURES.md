@@ -30,6 +30,13 @@ trivial to build this out."
 - **Not the far future, and not a marginal gain.** Both are the owner's words above. Where the
   lines are is not settled, on purpose: see the next section.
 - **What a character has may cross the wire**: D8, revised 2026-12-06.
+- **Two sources for what a character has** (the owner, 2026-12-06): Blizzard's web API gives
+  the rough picture for a member who logs in with Battle.net on the hub; the addon fills in the
+  rest, and gives everything for a member who does not want to log in there. Neither is
+  required of anyone.
+- **Forever has no realms or servers; it uses layers** (the owner, 2026-12-06). A character
+  has a first name and a surname. What does exist per character is the type (PvE, PvP, RP) and
+  the side (Alliance, Horde).
 
 ### How this is built: not in one shot
 
@@ -57,6 +64,12 @@ The only step planned. It answers questions and shows data; it shows nothing in 
 2. Record what turned out to be readable for the owner's own characters, in the addon's file
    only. Nothing is sent anywhere yet.
 3. Put that data in front of the owner in a form a person can read.
+
+4. Ask Blizzard's web API for the owner's own characters and what they wear, and write down
+   what comes back and what does not. Community notes say a Forever section exists
+   (`profile-forever-{region}`), with characters addressed by name and surname; Blizzard has
+   not documented it and the reports disagree, so nothing is built on it before this probe.
+   Bags are not expected there, professions are unconfirmed.
 
 Then stop. Step 2 is planned from what the data looks like.
 

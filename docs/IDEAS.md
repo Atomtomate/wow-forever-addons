@@ -25,6 +25,20 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   last on <character>": the most recently recorded one, because the client writes SavedVariables
   only at logout and `/reload`. The live name stays unknowable while someone plays; it unparks
   only if the client flushes the file earlier, or addons relay it.
+  Measured on the owner's PC, 2026-12-06: no file names the current character before logout,
+  and the combat and chat logs stay empty until then. One route is left: `WTF/Config.wtf` gets
+  `lastCharacterIndex` 15 to 25 s after entering the world, an index into
+  `WTF/Account/<account>/character-list-order.txt`, which lists ids, not names. If those ids are
+  what `UnitGUID("player")` returns, the addon can record the id and the companion can name the
+  character while it is played. Next: that one comparison in the game.
+- **Reading the game's screen for live data** — parked by the owner, 2026-12-06 ("for the
+  moment we can also defer the live capture"). The addon would paint coded pixels and the
+  companion read them from the window. Blizzard's terms prohibit third-party software that
+  "intercepts, 'mines', or otherwise collects information from or through any Games"; capture
+  itself is tolerated (streaming) and a read-only tool is unlikely to be noticed, but it is not
+  authorised, pixel bots use the same technique, and the addon's purpose is plain in a public
+  repository. If unparked: read only, nothing from combat, nothing secret, the member switches
+  it on, and the owner's account first. Data after the game has stopped is enough for now.
 - **Companion on macOS and Linux: find the game, a macOS download, autostart** — next, right
   after version one. The owner, 2026-11-13: "we have mac and linux users". In version one a Mac
   or Linux player links, uploads and gets the member list, started by hand, but never shows as
@@ -79,3 +93,6 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   Forever set yet, retail's is the closest.
 - **Publishing on CurseForge or Wago** — later, only if an addon is useful beyond the group.
   The BigWigs packager handles it; whether it knows Forever as a flavour is unverified.
+
+- MarketScan realm: `addons/MarketScan/Core.lua` stores `GetRealmName()`, which is `""` on Forever; take it
+  the way ForeverFriends does (`docs/RESEARCH.md` §8).

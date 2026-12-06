@@ -33,7 +33,7 @@ ForeverFriendsDB = {
     characters = {
         ["Thrallina-Everlook"] = {          -- key: name, "-", realm
             name = "Thrallina",
-            realm = "Everlook",             -- GetRealmName()
+            realm = "Everlook",             -- "realm" slot: UnitName's 2nd return, else GetRealmName(), else "Unknown"
             class = "SHAMAN",               -- classFilename from UnitClass: the same in every locale
             race = "Orc",                   -- englishRaceName from UnitRace: the same in every locale
             level = 23,
@@ -52,10 +52,21 @@ ForeverFriendsDB = {
   three parties cannot disagree about it. The localized `name` of a skill stays in this file
   for a person reading it; it is not sent (§3).
 - A value the client returns as `nil` or as a secret value is not written; the field keeps what
-  it had. An entry without `name`, `realm` and `class` is not created. `seen` moves only on a
-  read in which the client gave name, realm and class. A read of the skill lines that is empty
+  it had. An entry without `name` and `class` is not created. `seen` moves only on a
+  read in which the client gave name and class. A read of the skill lines that is empty
   (a client that is not ready yet), or in which any line could not be used, keeps the old
   list: a list with one line missing would make the hub drop that profession.
+- **The `realm` field** is an opaque string that disambiguates a name; on Forever it carries the
+  character's surname, not a realm (owner, 2026-12-06, `docs/RESEARCH.md` §8), and the field keeps
+  its name until a rename of all three parties is planned.
+  The addon takes it from the second return of
+  `UnitName("player")` (on Forever `GetRealmName()` is `""`, `docs/RESEARCH.md` §8), else from
+  `GetRealmName()`, and when neither gives a usable (non-empty, non-secret) string it writes the
+  fixed `"Unknown"`. The hub matches a member's characters by name, so an entry with a
+  placeholder realm is worth more than none. Two characters of one name on two realms with no
+  readable realm would share an entry; a character whose realm becomes readable later gets a
+  second entry under its new key; the old `Unknown` entry stays, and the hub's same-name rule
+  covers the pair.
 - The key is opaque: readers use the fields, never split the key.
 - A table the client loads back whose `version` the addon does not know is replaced by an empty
   one; the characters come back as they are played.

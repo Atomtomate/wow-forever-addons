@@ -44,6 +44,7 @@ describe("MarketScan Core (simulated client)", function()
 
     before_each(function()
         wow.reset()
+        wow.realm = "TestRealm" -- MarketScan still reads GetRealmName; Forever gives "" (a MarketScan question)
         ns = wow.loadAddon("MarketScan")
         wow.fire("ADDON_LOADED", "MarketScan")
     end)

@@ -9,6 +9,11 @@ menu. Pictures of every state: `docs/screenshots/companion-app/`. **Verify:** th
 "Verify the look on the PC" (L1 to L7) in `companion-app/README.md`; nothing has been seen on a
 real Windows display. The next view (own characters, addons, updates) is one more tab.
 
+**Addon realm fix (2026-12-06, `addon/forever-realm`):** the first real-client run showed
+`GetRealmName()` is `""` on Forever and the realm is `UnitName`'s second return; the addon recorded
+nothing. Fixed (`docs/CONTRACT.md` §1, `docs/RESEARCH.md` §8). Owner tries `/reload`, `/ff status`,
+`/dump ForeverFriendsDB.characters`. Left: MarketScan still reads `GetRealmName()`.
+
 **This session (`companion-app/tray-window`):** the owner asked for "a small gui up and running
 soon that shows who is online with which character". The window now lists who is in game, with
 setup and linking inside it, on the core's one `service::run` that the headless program also

@@ -5,6 +5,7 @@ local _, ns = ...
 
 ns.MAX_SKILLS = 40
 ns.MAX_LOG = 50
+ns.NO_REALM = "Unknown" -- the realm of an entry when no client source gave one (contract §1)
 
 -- Returns v when it is a usable value of the kind ("string", "level" >= 1, "count" >= 0), else nil.
 -- A client value is never compared outside a pcall: comparing a secret raises, nil included, and
@@ -35,9 +36,14 @@ end
 -- and `skills`, a list from collectSkills or nil. `remembered` ({ name, realm } or nil) names the
 -- character the session already knew, for a read in which the client would not give the name now.
 -- This is the only place the key is spelled and the old entry is found. `seen` moves only on a read
--- in which the client gave name, realm and class (contract §1).
+-- in which the client gave name and class (contract §1); a read with no realm uses ns.NO_REALM.
 function ns.buildEntry(characters, read, now, remembered)
     local name, realm = ns.usable(read.name, "string"), ns.usable(read.realm, "string")
+    if name and not realm then
+        -- No realm this read: keep the one the session knows for this name, else the placeholder.
+        local known = remembered and remembered.name == name and remembered.realm
+        realm = known or ns.NO_REALM
+    end
     local named = name and realm
     if not named then
         name, realm = remembered and remembered.name, remembered and remembered.realm
