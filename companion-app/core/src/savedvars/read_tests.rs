@@ -145,6 +145,10 @@ fn a_tree_in_other_casing_is_found() {
 #[test]
 fn exact_casing_wins_over_another_casing() {
     let t = tempfile::tempdir().unwrap();
+    if !crate::pathx::is_case_sensitive(t.path()) {
+        eprintln!("note: case-insensitive volume, two spellings cannot sit side by side; skipped");
+        return;
+    }
     put(
         t.path(),
         "wtf/account/X/SavedVariables/ForeverFriends.lua",

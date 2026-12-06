@@ -21,8 +21,15 @@ env:
   LINUX_GUI_PACKAGES: libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential file
 
 jobs:
+  # The same lint and test as `make rslint rstest`, on every system: the core's path, process and
+  # lock code differs per system and its tests run where it does. The addon's .toc and .lua are
+  # embedded in the core, hence their path filters above.
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       # The runner image's own Rust (rustup, stable); this only makes sure the two tools are there.
@@ -37,35 +44,13 @@ jobs:
           restore-keys: cargo-check-${{ runner.os }}-
       # Before the GUI libraries are installed: the core crate must need nothing but Rust.
       - name: Core crate alone
+        if: runner.os == 'Linux'
         run: cargo test -p forever-friends-core --locked
       - name: GUI libraries
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y $LINUX_GUI_PACKAGES
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-
-  # The same lint and test as `make rslint rstest`, on the other two systems: the core's path,
-  # process and lock code differs per system and its tests run where it does. The addon's .toc
-  # and .lua are embedded in the core, hence their path filters above.
-  other-systems:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup component add clippy rustfmt
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            companion-app/target
-          key: cargo-other-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
-          restore-keys: cargo-other-${{ runner.os }}-
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked

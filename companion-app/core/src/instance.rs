@@ -29,15 +29,10 @@ impl fmt::Display for LockError {
 
 impl std::error::Error for LockError {}
 
-/// The held lock. Dropping it, or [`Lock::release`], gives the lock up.
+/// The held lock. Dropping it gives the lock up.
 #[derive(Debug)]
 pub struct Lock {
     _file: File,
-}
-
-impl Lock {
-    /// Gives the lock up.
-    pub fn release(self) {}
 }
 
 /// Takes the lock on `path` without waiting, creating the file when needed.
@@ -106,8 +101,8 @@ mod tests {
         let p = dir.path().join("run.lock");
         let l = try_acquire(&p).unwrap();
         assert!(matches!(try_acquire(&p), Err(LockError::Held)));
-        l.release();
-        try_acquire(&p).unwrap().release();
+        drop(l);
+        drop(try_acquire(&p).unwrap());
     }
 
     #[test]

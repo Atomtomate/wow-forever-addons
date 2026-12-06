@@ -1,29 +1,30 @@
 //! Which folder is the game, and is the game running. Nothing here looks at the disk or the
 //! process list: the caller passes in what exists (`is_dir`) and what runs ([`ProcessFacts`]).
 //!
-//! The first three functions are ports of the Go program's `gamefind`, proven by vectors. The
-//! rules of [`running`] go beyond Go's: they also recognise the game under Wine and Proton
-//! (the Steam Deck). Those rules are written from how Wine is documented to behave and have
-//! **not yet been observed on a device**; every constant and fixture marked so is the place to
-//! correct after the owner has looked at a Deck (`companion-app/README.md`, "Verify on a Steam
-//! Deck").
+//! [`valid`], [`normalize`], [`first`] and the native rule of [`running`] are ports of the Go
+//! program's `gamefind`, proven by vectors. The other rules of [`running`] recognise the game
+//! under Wine and Proton (the Steam Deck). **Expected, not yet observed on a device**: they are
+//! written from how Wine is documented to behave, so [`GAME_EXE_NAMES`], [`WINE_LOADERS`], the
+//! rules and the Proton fixtures below are all the places to correct after the owner has run
+//! "Verify on a Steam Deck" in `companion-app/README.md`.
 
 use crate::pathx::{self, Style};
 
 /// The folder the game keeps inside "World of Warcraft".
 pub const FLAVOUR_DIR: &str = "_forever_";
 
-/// The executable names the game may have under Wine. Expected, not yet observed on a device:
-/// the Forever client's name under Proton is unknown. Matched ignoring case, against the base
-/// name of the process's own first argument or its `comm`.
+/// The executable names the game may have under Wine: the one place the name is held. The
+/// Forever client's name under Proton is unknown. Matched ignoring case, against the base name
+/// of the process's own first argument or its `comm`.
 pub const GAME_EXE_NAMES: &[&str] = &["Wow.exe"];
 
-/// The programs that run a Windows executable under Wine, by `/proc/<pid>/exe` base name.
-/// Expected, not yet observed on a device. A process is only looked at more closely (its
-/// command line and working folder are read) when it is one of these or its name matches.
+/// The programs that run a Windows executable under Wine, by `/proc/<pid>/exe` base name. A
+/// process is only looked at more closely (its command line and working folder are read) when it
+/// is one of these or its name matches [`GAME_EXE_NAMES`].
 pub const WINE_LOADERS: &[&str] = &["wine64-preloader", "wine-preloader", "wine64", "wine"];
 
-/// What is known about one process. Every field is lossy text; an empty one is unknown.
+/// What is known about one process. Every field is lossy text; an empty one is unknown. It is
+/// read to decide whether the game runs and is never logged, stored or sent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProcessFacts {
     /// The executable image: `/proc/<pid>/exe` on Linux, the full image path on Windows.
@@ -33,37 +34,24 @@ pub struct ProcessFacts {
     pub argv0: String,
     /// The kernel's short name for the process (`/proc/<pid>/comm`, at most 15 bytes).
     pub comm: String,
-    /// The working folder.
+    /// The working folder, as the kernel resolves it (no symlinks).
     pub cwd: String,
 }
 
 /// Something that can list the processes of the user. Implemented by `platform`; tests use
-/// fakes.
-pub trait ProcessSource {
+/// fakes. `Send + Sync` like every seam of the core, so the app can use it from a worker thread.
+pub trait ProcessSource: Send + Sync {
     /// The processes that can be seen. A process that cannot be read is left out.
     fn processes(&self) -> Vec<ProcessFacts>;
 }
 
-/// The settings of [`running`].
+/// The settings of [`running`]; `platform::host_rules` builds them for this system.
 #[derive(Debug, Clone, Copy)]
-pub struct Rules<'a> {
+pub struct Rules {
     /// The path rules of the system the game folder is named in.
     pub style: Style,
     /// Whether the native rule folds case (Windows).
     pub fold_case: bool,
-    /// Executable names for the Wine fallback, see [`GAME_EXE_NAMES`].
-    pub exe_names: &'a [&'a str],
-}
-
-impl Rules<'static> {
-    /// The rules for the system this build runs on, with the default names.
-    pub fn host() -> Self {
-        Rules {
-            style: Style::host(),
-            fold_case: cfg!(windows),
-            exe_names: GAME_EXE_NAMES,
-        }
-    }
 }
 
 fn join(style: Style, dir: &str, name: &str) -> String {
@@ -106,10 +94,7 @@ fn norm(style: Style, fold: bool, p: &str) -> String {
 
 /// `path` is `dir` itself or lies inside it, by whole segments, ignoring case.
 fn within_ci(path: &str, dir: &str) -> bool {
-    path.is_empty() || {
-        let (p, d) = (norm(Style::Unix, true, path), norm(Style::Unix, true, dir));
-        p == d || pathx::is_inside(Style::Unix, true, path, dir)
-    }
+    norm(Style::Unix, true, path) == norm(Style::Unix, true, dir) || pathx::is_inside(Style::Unix, true, path, dir)
 }
 
 /// `X:\rest` or `X:/rest` as (drive letter, rest); `None` for anything else.
@@ -123,8 +108,7 @@ fn windows_path(arg: &str) -> Option<(char, &str)> {
 }
 
 /// Rule 2: the program's own path, mapped the way Wine maps it. `C:` is the prefix's `drive_c`,
-/// which is found in the game folder's own path; `Z:` is the root. Expected, not yet observed
-/// on a device.
+/// which is found in the game folder's own path; `Z:` is the root.
 fn wine_path_inside(argv0: &str, game_dir: &str) -> bool {
     let Some((drive, rest)) = windows_path(argv0) else {
         return false;
@@ -138,8 +122,7 @@ fn wine_path_inside(argv0: &str, game_dir: &str) -> bool {
             let Some(at) = segs.iter().position(|s| s.eq_ignore_ascii_case("drive_c")) else {
                 return false;
             };
-            let prefix = segs[..=at].join("/");
-            format!("{prefix}/{rest}")
+            format!("{}/{rest}", segs[..=at].join("/"))
         }
         _ => return false,
     };
@@ -150,51 +133,56 @@ fn base_name(arg: &str) -> &str {
     arg.rsplit(['\\', '/']).next().unwrap_or(arg)
 }
 
-fn name_matches(f: &ProcessFacts, names: &[&str]) -> bool {
-    let base = base_name(&f.argv0);
+/// The process's own name is one of `names`: its first argument's base name, or its `comm`
+/// compared with the first 15 bytes of a name (the kernel cuts it there).
+fn name_matches(argv0: &str, comm: &str, names: &[&str]) -> bool {
+    let base = base_name(argv0);
     names.iter().any(|n| {
         let short = &n.as_bytes()[..n.len().min(15)];
         (!base.is_empty() && base.eq_ignore_ascii_case(n))
-            || (!f.comm.is_empty() && f.comm.as_bytes().eq_ignore_ascii_case(short))
+            || (!comm.is_empty() && comm.as_bytes().eq_ignore_ascii_case(short))
     })
 }
 
 /// Whether the process might be the game under Wine, judged from what is cheap to read: its
-/// name or its loader. Used by `platform` to decide which processes to look at more closely.
-pub fn worth_reading(exe: &str, comm: &str, names: &[&str]) -> bool {
+/// name or its loader. `platform` reads the command line and working folder of those only.
+pub fn worth_reading(exe: &str, comm: &str) -> bool {
     let base = base_name(exe);
-    WINE_LOADERS.iter().any(|l| base.eq_ignore_ascii_case(l))
-        || name_matches(
-            &ProcessFacts {
-                comm: comm.to_string(),
-                ..Default::default()
-            },
-            names,
-        )
+    WINE_LOADERS.iter().any(|l| base.eq_ignore_ascii_case(l)) || name_matches("", comm, GAME_EXE_NAMES)
 }
 
-/// Whether any process is the game running from `game_dir`.
+fn is_game(p: &ProcessFacts, game_dir: &str, rules: &Rules) -> bool {
+    let prefix = format!(
+        "{}{}",
+        norm(rules.style, rules.fold_case, game_dir),
+        rules.style.separator()
+    );
+    if !p.exe.is_empty() && norm(rules.style, rules.fold_case, &p.exe).starts_with(&prefix) {
+        return true;
+    }
+    rules.style == Style::Unix
+        && (wine_path_inside(&p.argv0, game_dir)
+            || (!p.cwd.is_empty() && within_ci(&p.cwd, game_dir) && name_matches(&p.argv0, &p.comm, GAME_EXE_NAMES)))
+}
+
+/// Whether any process is the game running from one of `game_dirs`.
+///
+/// `game_dirs` are the names the game folder has: the stored one **and its canonical form**
+/// (`platform::game_dir_names` makes both). The kernel reports a process's working folder
+/// resolved, so on a Steam Deck, where `~/.steam/steam` is a link to `~/.local/share/Steam`, a
+/// folder stored through the link is only found by its canonical name; a Wine `Z:\...` path may
+/// keep the link. The rules stay pure and never touch the disk.
 ///
 /// 1. **Native** (Go's rule): the executable lies inside the game folder, by whole path
 ///    segments, so `.../_forever_x/Wow.exe` is not inside `.../_forever_`.
-/// 2. **Wine, by path** (Unix style only; expected, not yet observed on a device): the first
-///    argument is an absolute Windows path that, mapped as Wine maps it, lies inside the game
+/// 2. **Wine, by path** (Unix style only): the first argument is an absolute Windows path that,
+///    mapped as Wine maps it (`C:` to the prefix's `drive_c`, `Z:` to `/`), lies inside the game
 ///    folder, ignoring case.
-/// 3. **Wine, fallback** (Unix style only; expected, not yet observed on a device): the working
-///    folder is the game folder or inside it **and** the first argument's base name, or the
-///    kernel name, is one of `rules.exe_names`. The name check keeps launcher helpers that sit
-///    in the game folder while patching from counting.
-pub fn running(procs: &[ProcessFacts], game_dir: &str, rules: &Rules) -> bool {
-    let native_dir = norm(rules.style, rules.fold_case, game_dir);
-    let prefix = format!("{native_dir}{}", rules.style.separator());
-    procs.iter().any(|p| {
-        if !p.exe.is_empty() && norm(rules.style, rules.fold_case, &p.exe).starts_with(&prefix) {
-            return true;
-        }
-        rules.style == Style::Unix
-            && (wine_path_inside(&p.argv0, game_dir)
-                || (!p.cwd.is_empty() && within_ci(&p.cwd, game_dir) && name_matches(p, rules.exe_names)))
-    })
+/// 3. **Wine, fallback** (Unix style only): the working folder is the game folder or inside it
+///    **and** the first argument's base name, or the kernel name, is [`GAME_EXE_NAMES`]. The
+///    name check keeps launcher helpers that sit in the game folder while patching from counting.
+pub fn running(procs: &[ProcessFacts], game_dirs: &[&str], rules: &Rules) -> bool {
+    procs.iter().any(|p| game_dirs.iter().any(|g| is_game(p, g, rules)))
 }
 
 #[cfg(test)]
@@ -256,19 +244,17 @@ mod tests {
         }
     }
 
-    fn unix_rules() -> Rules<'static> {
+    fn unix_rules() -> Rules {
         Rules {
             style: Style::Unix,
             fold_case: false,
-            exe_names: GAME_EXE_NAMES,
         }
     }
 
-    fn win_rules() -> Rules<'static> {
+    fn win_rules() -> Rules {
         Rules {
             style: Style::Windows,
             fold_case: true,
-            exe_names: GAME_EXE_NAMES,
         }
     }
 
@@ -276,38 +262,38 @@ mod tests {
     fn linux_native_matches_whole_segments_like_go() {
         let game = "games/_forever_";
         let r = unix_rules();
-        assert!(running(&[exe("other/x"), exe("games/_forever_/Wow.exe")], game, &r));
-        assert!(!running(&[exe("games/_forever_x/Wow.exe"), exe(game)], game, &r));
-        assert!(!running(&[exe("games/_FOREVER_/Wow.exe")], game, &r));
-        assert!(!running(&[], game, &r));
+        assert!(running(&[exe("other/x"), exe("games/_forever_/Wow.exe")], &[game], &r));
+        assert!(!running(&[exe("games/_forever_x/Wow.exe"), exe(game)], &[game], &r));
+        assert!(!running(&[exe("games/_FOREVER_/Wow.exe")], &[game], &r));
+        assert!(!running(&[], &[game], &r));
     }
 
     #[test]
     fn windows_native() {
         let game = r"C:\Program Files (x86)\World of Warcraft\_forever_";
         let r = win_rules();
-        assert!(running(&[exe(&format!(r"{game}\Wow.exe"))], game, &r));
-        assert!(running(&[exe(&format!(r"{game}\Wow.exe").to_uppercase())], game, &r));
+        assert!(running(&[exe(&format!(r"{game}\Wow.exe"))], &[game], &r));
+        assert!(running(&[exe(&format!(r"{game}\Wow.exe").to_uppercase())], &[game], &r));
         assert!(!running(
             &[exe(r"C:\Program Files (x86)\World of Warcraft\_forever_x\Wow.exe")],
-            game,
+            &[game],
             &r
         ));
         assert!(!running(
             &[exe(r"C:\Program Files (x86)\Battle.net\Battle.net.exe")],
-            game,
+            &[game],
             &r
         ));
         assert!(!running(
             &[exe(r"C:\ProgramData\Battle.net\Agent\Agent.9000\Agent.exe")],
-            game,
+            &[game],
             &r
         ));
-        assert!(!running(&[], game, &r));
+        assert!(!running(&[], &[game], &r));
     }
 
-    // The fixtures below are EXPECTED, NOT YET OBSERVED ON A DEVICE: they are how Wine and Proton
-    // are documented to behave. A Deck run may change them; the README lists what to look at.
+    // Expected, not yet observed on a device (module doc): the fixtures below are how Wine and Proton
+    // are documented to behave. A Deck run may change them.
 
     const DECK_GAME: &str = "/home/deck/.local/share/Steam/steamapps/compatdata/2/pfx/drive_c/Program Files \
                              (x86)/World of Warcraft/_forever_";
@@ -323,27 +309,27 @@ mod tests {
     }
 
     #[test]
-    fn proton_game_by_path_expected_not_yet_observed() {
+    fn proton_game_by_path() {
         let p = wine(
             r"C:\Program Files (x86)\World of Warcraft\_forever_\Wow.exe",
             "Wow.exe",
             DECK_GAME,
         );
-        assert!(running(&[p], DECK_GAME, &unix_rules()));
+        assert!(running(&[p], &[DECK_GAME], &unix_rules()));
         let z = wine(&format!("Z:{}/Wow.exe", DECK_GAME.replace('/', "\\")), "Wow.exe", "/");
-        assert!(running(&[z], DECK_GAME, &unix_rules()));
+        assert!(running(&[z], &[DECK_GAME], &unix_rules()));
     }
 
     #[test]
-    fn proton_game_by_name_expected_not_yet_observed() {
+    fn proton_game_by_name() {
         let p = wine("Wow.exe", "Wow.exe", DECK_GAME);
-        assert!(running(&[p], DECK_GAME, &unix_rules()));
+        assert!(running(&[p], &[DECK_GAME], &unix_rules()));
         let by_comm = wine("", "wow.exe", &format!("{DECK_GAME}/Cache"));
-        assert!(running(&[by_comm], DECK_GAME, &unix_rules()));
+        assert!(running(&[by_comm], &[DECK_GAME], &unix_rules()));
     }
 
     #[test]
-    fn proton_look_alikes_do_not_match_expected_not_yet_observed() {
+    fn proton_look_alikes_do_not_match() {
         let battle_dir =
             "/home/deck/.local/share/Steam/steamapps/compatdata/2/pfx/drive_c/Program Files (x86)/Battle.net";
         let agent_dir =
@@ -391,7 +377,7 @@ mod tests {
         ];
         for (i, p) in cases.iter().enumerate() {
             assert!(
-                !running(std::slice::from_ref(p), DECK_GAME, &unix_rules()),
+                !running(std::slice::from_ref(p), &[DECK_GAME], &unix_rules()),
                 "case {i}: {p:?}"
             );
         }
@@ -406,22 +392,43 @@ mod tests {
             cwd: game.into(),
             ..Default::default()
         };
-        assert!(!running(&[p], game, &win_rules()));
+        assert!(!running(&[p], &[game], &win_rules()));
+    }
+
+    #[test]
+    fn a_stored_folder_behind_a_link_is_found_by_its_canonical_name() {
+        // `~/.steam/steam` is a link to `~/.local/share/Steam`; the kernel shows the resolved cwd.
+        let linked = DECK_GAME.replace(".local/share/Steam", ".steam/steam");
+        let p = wine("Wow.exe", "Wow.exe", DECK_GAME);
+        assert!(!running(std::slice::from_ref(&p), &[&linked], &unix_rules()));
+        assert!(running(std::slice::from_ref(&p), &[&linked, DECK_GAME], &unix_rules()));
+    }
+
+    #[test]
+    fn a_z_drive_path_through_the_link_is_found_by_the_stored_name() {
+        let linked = DECK_GAME.replace(".local/share/Steam", ".steam/steam");
+        let z = wine(
+            &format!("Z:{}\\Wow.exe", linked.replace('/', "\\")),
+            "Wow.exe",
+            DECK_GAME,
+        );
+        assert!(running(&[z], &[&linked, DECK_GAME], &unix_rules()));
+        // `Z:` maps to `/`, whatever the case of the drive letter.
+        let lower = wine(&format!("z:{}\\Wow.exe", DECK_GAME.replace('/', "\\")), "", "/");
+        assert!(running(&[lower], &[DECK_GAME], &unix_rules()));
     }
 
     #[test]
     fn worth_reading_looks_at_loaders_and_names_only() {
-        let names = GAME_EXE_NAMES;
-        assert!(worth_reading(PRELOADER, "wine64-preloa", names));
-        assert!(worth_reading("/usr/bin/firefox", "Wow.exe", names));
-        assert!(!worth_reading("/usr/bin/firefox", "firefox", names));
-        assert!(!worth_reading("/usr/bin/bash", "bash", names));
+        assert!(worth_reading(PRELOADER, "wine64-preloa"));
+        assert!(worth_reading("/usr/bin/firefox", "Wow.exe"));
+        assert!(!worth_reading("/usr/bin/firefox", "firefox"));
+        assert!(!worth_reading("/usr/bin/bash", "bash"));
     }
 
     #[test]
     fn a_comm_is_compared_by_its_first_fifteen_bytes() {
-        let p = wine("", "A_very_long_nam", DECK_GAME);
-        assert!(name_matches(&p, &["A_very_long_name.exe"]));
-        assert!(!name_matches(&p, &["Other.exe"]));
+        assert!(name_matches("", "A_very_long_nam", &["A_very_long_name.exe"]));
+        assert!(!name_matches("", "A_very_long_nam", &["Other.exe"]));
     }
 }

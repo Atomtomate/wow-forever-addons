@@ -7,9 +7,11 @@ mod proc_linux;
 #[cfg(windows)]
 mod windows;
 
-use crate::gamefind::{ProcessFacts, ProcessSource};
+use crate::gamefind::{ProcessFacts, ProcessSource, Rules};
 use crate::pathx::{self, Style};
 use std::ffi::OsString;
+use std::fs;
+use std::path::Path;
 
 pub use proc_linux::ProcFs;
 #[cfg(windows)]
@@ -26,11 +28,32 @@ impl ProcessSource for NoProcesses {
     }
 }
 
-/// Whether file paths ignore case: true on Windows only, as in the Go program. (macOS volumes
-/// usually fold case too; the value only matters for the program's own link and running checks,
-/// and `pathx`'s case-insensitive lookups cover game folders there.)
-pub fn case_fold_paths() -> bool {
-    cfg!(windows)
+/// The rules of [`gamefind::running`] for the system this build runs on. The one place that says
+/// whether this system's paths ignore case: Windows does (macOS volumes usually do too; the
+/// value only matters for process images, and `pathx`'s case-insensitive lookups cover game
+/// folders there), as in the Go program. `install` takes the same fact as its `fold_case`.
+pub fn host_rules() -> Rules {
+    Rules {
+        style: Style::host(),
+        fold_case: cfg!(windows),
+    }
+}
+
+/// The names the game folder `game` has, for [`gamefind::running`]: as stored, and canonical
+/// (links resolved, as the kernel shows a process's working folder). Just the stored one when
+/// the folder cannot be resolved.
+pub fn game_dir_names(game: &Path) -> Vec<String> {
+    let stored = game.to_string_lossy().into_owned();
+    let mut names = vec![stored.clone()];
+    if let Ok(real) = fs::canonicalize(game) {
+        let real = real.to_string_lossy().into_owned();
+        // Windows answers `\\?\C:\...`; process images come without the prefix.
+        let real = real.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(real);
+        if real != stored {
+            names.push(real);
+        }
+    }
+    names
 }
 
 /// The usual install folders of the game, built from the environment through `env` so that a
@@ -110,15 +133,20 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
-    fn no_processes_sees_nothing_and_case_folds_only_on_windows() {
-        assert!(NoProcesses.processes().is_empty());
-        assert_eq!(case_fold_paths(), cfg!(windows));
-    }
-
-    #[test]
-    fn the_host_source_can_be_asked() {
-        // Only that it answers; the list itself is the real machine's and no test depends on it.
-        let _ = host_process_source().processes();
+    fn game_dir_names_has_the_stored_and_the_canonical_name() {
+        let t = tempfile::tempdir().unwrap();
+        let real = t.path().join("real");
+        fs::create_dir_all(real.join("game")).unwrap();
+        std::os::unix::fs::symlink(&real, t.path().join("link")).unwrap();
+        let stored = t.path().join("link/game");
+        let names = game_dir_names(&stored);
+        assert_eq!(names.len(), 2);
+        assert_eq!(names[0], stored.to_string_lossy());
+        assert_eq!(names[1], fs::canonicalize(real.join("game")).unwrap().to_string_lossy());
+        // A plain folder has one name; a missing one too.
+        assert_eq!(game_dir_names(&real.join("game")).len(), 1);
+        assert_eq!(game_dir_names(&t.path().join("none")).len(), 1);
     }
 }

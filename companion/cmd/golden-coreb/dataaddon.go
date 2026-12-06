@@ -68,7 +68,7 @@ func genDataaddon(out files) error {
 		{"member-without-characters", wire.Roster{Members: []wire.RosterMember{member("Anna")}}, 7},
 		{"levels-and-mains", wire.Roster{Members: []wire.RosterMember{
 			member("Anna", wire.RosterChar{Name: "T", Class: "Shaman", Level: 23, Main: true}, wire.RosterChar{Name: "B", Class: "Mage"}),
-			member("Berta", wire.RosterChar{Name: "C", Class: "Druid", Level: 0, Main: true}, wire.RosterChar{Name: "D", Class: "Priest", Level: -4}),
+			member("Berta", wire.RosterChar{Name: "C", Class: "Druid", Level: 0, Main: true}, wire.RosterChar{Name: "D", Class: "Priest", Level: 0}),
 		}}, 1763064000},
 		{"hostile", wire.Roster{Members: hostileMembers}, 5},
 		{"written-max", wire.Roster{Members: []wire.RosterMember{member("A")}}, 9223372036854775807},

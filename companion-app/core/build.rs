@@ -5,11 +5,12 @@
 //! `addons/ForeverFriends`: those are the files an addon folder holds that the game loads; the
 //! addon's README and `spec/` are not shipped. It writes `$OUT_DIR/addon.rs`, which
 //! `src/install/embedded.rs` includes. The build fails, with a sentence saying why, when the
-//! folder or its `.toc` is missing or holds no files.
+//! folder or its `.toc` is missing. Cargo watches the folder (a change to any file in it, an
+//! added or removed one too, runs this again) and rustc watches each `include_bytes!` file.
 
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::exit;
 
 fn fail(message: &str) -> ! {
@@ -18,13 +19,7 @@ fn fail(message: &str) -> ! {
 }
 
 fn main() {
-    let Some(manifest) = env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from) else {
-        fail("CARGO_MANIFEST_DIR is not set");
-    };
-    let Some(out_dir) = env::var_os("OUT_DIR").map(PathBuf::from) else {
-        fail("OUT_DIR is not set");
-    };
-    let addon = manifest.join("../../addons/ForeverFriends");
+    let addon = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../addons/ForeverFriends");
     println!("cargo:rerun-if-changed={}", addon.display());
     println!("cargo:rerun-if-changed=build.rs");
 
@@ -45,15 +40,15 @@ fn main() {
 
     let mut code = String::from("static FILES: &[(&str, &[u8])] = &[\n");
     for name in &names {
-        let path: &Path = &addon.join(name);
-        println!("cargo:rerun-if-changed={}", path.display());
+        let path = addon.join(name);
         code.push_str(&format!(
             "    ({name:?}, include_bytes!({:?})),\n",
             path.to_string_lossy()
         ));
     }
     code.push_str("];\n");
-    if let Err(e) = fs::write(out_dir.join("addon.rs"), code) {
-        fail(&format!("the generated file cannot be written: {e}"));
+    let out = Path::new(&env::var_os("OUT_DIR").unwrap_or_default()).join("addon.rs");
+    if let Err(e) = fs::write(&out, code) {
+        fail(&format!("{} cannot be written: {e}", out.display()));
     }
 }

@@ -1,7 +1,7 @@
 //! The process list from a `/proc` tree. The root is a parameter so tests use a fake tree; it
 //! compiles on every system and is only pointed at the real `/proc` on Linux.
 
-use crate::gamefind::{self, GAME_EXE_NAMES, ProcessFacts, ProcessSource};
+use crate::gamefind::{self, ProcessFacts, ProcessSource};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -18,27 +18,17 @@ const CMDLINE_READ: u64 = 4096;
 #[derive(Debug, Clone)]
 pub struct ProcFs {
     root: PathBuf,
-    exe_names: Vec<String>,
 }
 
 impl ProcFs {
-    /// Reads below `root`, looking for the default game names.
+    /// Reads below `root`.
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        ProcFs {
-            root: root.into(),
-            exe_names: GAME_EXE_NAMES.iter().map(|s| s.to_string()).collect(),
-        }
+        ProcFs { root: root.into() }
     }
 
     /// Reads the real `/proc`.
     pub fn system() -> Self {
         ProcFs::new("/proc")
-    }
-
-    /// Replaces the names that make a process worth reading.
-    pub fn with_exe_names(mut self, names: &[&str]) -> Self {
-        self.exe_names = names.iter().map(|s| s.to_string()).collect();
-        self
     }
 
     fn read_one(&self, dir: &Path) -> Option<ProcessFacts> {
@@ -48,13 +38,12 @@ impl ProcFs {
         let comm = fs::read(dir.join("comm")).unwrap_or_default();
         let comm = String::from_utf8_lossy(&comm);
         let comm = comm.strip_suffix('\n').unwrap_or(&comm).to_string();
-        let names: Vec<&str> = self.exe_names.iter().map(String::as_str).collect();
         let mut facts = ProcessFacts {
             exe,
             comm,
             ..Default::default()
         };
-        if gamefind::worth_reading(&facts.exe, &facts.comm, &names) {
+        if gamefind::worth_reading(&facts.exe, &facts.comm) {
             facts.argv0 = first_argument(&dir.join("cmdline"));
             facts.cwd = fs::read_link(dir.join("cwd"))
                 .map(|p| p.to_string_lossy().into_owned())

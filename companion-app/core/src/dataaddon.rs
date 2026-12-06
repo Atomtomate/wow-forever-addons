@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::pathx::resolve_ci;
-use crate::pending_atomic::atomic_write;
+use crate::pending_atomic as atomic_file;
 use crate::pending_wire::Roster;
 
 /// The addon folder this module owns inside `AddOns`.
@@ -17,11 +17,12 @@ pub const FOLDER_NAME: &str = "ForeverFriendsData";
 
 const DATA_FILE: &str = "Data.lua";
 
-/// The `ForeverFriendsData` folder of the game at `game`, found case-insensitively below
-/// `Interface/AddOns` (see [`crate::pathx::resolve_ci`]); folders that do not exist yet come
-/// back in the game's own spelling. Nothing is created.
-pub fn data_dir(game: &Path) -> PathBuf {
-    resolve_ci(game, &["Interface", "AddOns", FOLDER_NAME])
+/// The `ForeverFriendsData` folder inside the AddOns folder `addons` (the caller gets it from
+/// `install::addons_dir`, which owns the game-to-AddOns step), found case-insensitively (see
+/// [`crate::pathx::resolve_ci`]); a folder that does not exist yet comes back in its own
+/// spelling. Nothing is created.
+pub fn data_dir(addons: &Path) -> PathBuf {
+    resolve_ci(addons, &[FOLDER_NAME])
 }
 
 /// Returns `s` as a double-quoted Lua literal. A backslash and a double quote are escaped and
@@ -99,7 +100,7 @@ fn put_if_different(path: &Path, data: &[u8]) -> io::Result<bool> {
     if fs::read(path).is_ok_and(|old| old == data) {
         return Ok(false);
     }
-    atomic_write(path, data)?;
+    atomic_file::write(path, data, 0o755, 0o644)?;
     Ok(true)
 }
 
@@ -138,7 +139,7 @@ pub fn write(dir: &Path, r: &Roster, iface: &str, now_unix: i64) -> io::Result<(
         None => true,
     };
     if changed {
-        atomic_write(&path, &render(r, now_unix))?;
+        atomic_file::write(&path, &render(r, now_unix), 0o755, 0o644)?;
     }
     put_if_different(&dir.join(format!("{FOLDER_NAME}.toc")), &toc(iface))?;
     Ok(())
@@ -153,7 +154,7 @@ pub fn ensure_empty(dir: &Path, iface: &str) -> io::Result<bool> {
     if data.exists() {
         return Ok(false);
     }
-    atomic_write(&data, &render(&Roster::default(), 0))?;
+    atomic_file::write(&data, &render(&Roster::default(), 0), 0o755, 0o644)?;
     Ok(true)
 }
 

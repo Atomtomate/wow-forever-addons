@@ -3,7 +3,7 @@
 
 use super::parse::{Value, parse};
 
-const SAMPLE: &[u8] = include_bytes!("../../tests/golden/coreb/savedvars/parse/001-sample.lua");
+const SAMPLE: &[u8] = include_bytes!("../../tests/golden-coreb/savedvars/parse/001-sample.lua");
 
 fn top_value(src: &str, name: &str) -> Value {
     parse(src.as_bytes()).unwrap().remove(name).unwrap()

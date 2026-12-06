@@ -40,9 +40,8 @@ fn native_running_matches_go() {
         let rules = Rules {
             style: Style::Unix,
             fold_case: r[1] == "1",
-            exe_names: gamefind::GAME_EXE_NAMES,
         };
-        let got = gamefind::running(&procs, &r[0], &rules);
+        let got = gamefind::running(&procs, &[&r[0]], &rules);
         assert_eq!(if got { "1" } else { "0" }, r[3], "{r:?}");
     }
 }

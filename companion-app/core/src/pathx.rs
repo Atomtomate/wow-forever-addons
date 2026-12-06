@@ -39,46 +39,43 @@ impl Style {
     }
 }
 
-/// Lexical cleaning with `/` only: a port of Go's `path.Clean`. Collapses repeated slashes,
-/// drops `.` elements, resolves `..` against earlier elements, and returns `.` for nothing.
-pub fn clean_slash(path: &str) -> String {
-    if path.is_empty() {
-        return ".".to_string();
-    }
-    let b = path.as_bytes();
+/// The lexical-clean loop of Go's `path.Clean` / `filepath.Clean`, for any set of separators:
+/// collapses repeated separators, drops `.` elements, resolves `..` against earlier elements,
+/// writes `sep` between elements and returns `.` for nothing.
+fn lex_clean(b: &[u8], is_sep: fn(u8) -> bool, sep: u8) -> Vec<u8> {
     let n = b.len();
-    let rooted = b[0] == b'/';
+    let rooted = b.first().is_some_and(|&c| is_sep(c));
     let mut out: Vec<u8> = Vec::with_capacity(n);
     let mut r = 0;
     let mut dotdot = 0;
     if rooted {
-        out.push(b'/');
+        out.push(sep);
         r = 1;
         dotdot = 1;
     }
     while r < n {
-        if b[r] == b'/' || (b[r] == b'.' && (r + 1 == n || b[r + 1] == b'/')) {
+        if is_sep(b[r]) || (b[r] == b'.' && (r + 1 == n || is_sep(b[r + 1]))) {
             r += 1;
-        } else if b[r] == b'.' && r + 1 < n && b[r + 1] == b'.' && (r + 2 == n || b[r + 2] == b'/') {
+        } else if b[r] == b'.' && r + 1 < n && b[r + 1] == b'.' && (r + 2 == n || is_sep(b[r + 2])) {
             r += 2;
             if out.len() > dotdot {
                 let mut w = out.len() - 1;
-                while w > dotdot && out[w] != b'/' {
+                while w > dotdot && out[w] != sep {
                     w -= 1;
                 }
                 out.truncate(w);
             } else if !rooted {
                 if !out.is_empty() {
-                    out.push(b'/');
+                    out.push(sep);
                 }
                 out.extend_from_slice(b"..");
                 dotdot = out.len();
             }
         } else {
             if (rooted && out.len() != 1) || (!rooted && !out.is_empty()) {
-                out.push(b'/');
+                out.push(sep);
             }
-            while r < n && b[r] != b'/' {
+            while r < n && !is_sep(b[r]) {
                 out.push(b[r]);
                 r += 1;
             }
@@ -87,7 +84,12 @@ pub fn clean_slash(path: &str) -> String {
     if out.is_empty() {
         out.push(b'.');
     }
-    String::from_utf8_lossy(&out).into_owned()
+    out
+}
+
+/// Lexical cleaning with `/` only: a port of Go's `path.Clean`.
+pub fn clean_slash(path: &str) -> String {
+    String::from_utf8_lossy(&lex_clean(path.as_bytes(), |c| c == b'/', b'/')).into_owned()
 }
 
 /// Length of the drive letter or UNC share at the start of a Windows path (Go's
@@ -130,48 +132,7 @@ fn clean_windows(path: &str) -> String {
         }
         return format!("{path}.");
     }
-    let sep = |c: u8| c == b'\\' || c == b'/';
-    let n = b.len();
-    let rooted = sep(b[0]);
-    let mut out: Vec<u8> = Vec::with_capacity(n);
-    let mut r = 0;
-    let mut dotdot = 0;
-    if rooted {
-        out.push(b'\\');
-        r = 1;
-        dotdot = 1;
-    }
-    while r < n {
-        if sep(b[r]) || (b[r] == b'.' && (r + 1 == n || sep(b[r + 1]))) {
-            r += 1;
-        } else if b[r] == b'.' && r + 1 < n && b[r + 1] == b'.' && (r + 2 == n || sep(b[r + 2])) {
-            r += 2;
-            if out.len() > dotdot {
-                let mut w = out.len() - 1;
-                while w > dotdot && out[w] != b'\\' {
-                    w -= 1;
-                }
-                out.truncate(w);
-            } else if !rooted {
-                if !out.is_empty() {
-                    out.push(b'\\');
-                }
-                out.extend_from_slice(b"..");
-                dotdot = out.len();
-            }
-        } else {
-            if (rooted && out.len() != 1) || (!rooted && !out.is_empty()) {
-                out.push(b'\\');
-            }
-            while r < n && !sep(b[r]) {
-                out.push(b[r]);
-                r += 1;
-            }
-        }
-    }
-    if out.is_empty() {
-        out.push(b'.');
-    }
+    let out = lex_clean(b, |c| c == b'\\' || c == b'/', b'\\');
     let mut full: Vec<u8> = all[..vol].iter().map(|&c| if c == b'/' { b'\\' } else { c }).collect();
     full.extend_from_slice(&out);
     String::from_utf8_lossy(&full).into_owned()
@@ -212,28 +173,39 @@ pub fn is_inside(style: Style, fold_case: bool, path: &str, dir: &str) -> bool {
     norm(path).starts_with(&prefix)
 }
 
-/// Finds the entry of `dir` named `name` in any ASCII case: the exact name first, else the first
-/// match in sorted order. Names that are not UTF-8 never match. `None` when there is none, or
-/// `dir` is not a folder that can be read.
-pub fn lookup_ci(dir: &Path, name: &OsStr) -> Option<OsString> {
-    if dir.join(name).symlink_metadata().is_ok() {
-        return Some(name.to_os_string());
+/// Which of the listed `names` is the one wanted: the exact spelling when it is listed, else the
+/// first ASCII-case-insensitive match in byte-wise sorted order. Names that are not UTF-8 never
+/// match another casing. Pure, so it is tested without a case-insensitive disk.
+fn choose(names: &[OsString], want: &OsStr) -> Option<OsString> {
+    if names.iter().any(|n| n == want) {
+        return Some(want.to_os_string());
     }
-    let want = name.to_str()?;
-    let dir = if dir.as_os_str().is_empty() {
+    let w = want.to_str()?;
+    names
+        .iter()
+        .filter(|n| n.to_str().is_some_and(|s| s.eq_ignore_ascii_case(w)))
+        .min()
+        .cloned()
+}
+
+/// Finds the entry of `dir` named `name` in any ASCII case and returns the entry's **own** name
+/// as the directory lists it, on every system: on a case-insensitive volume (Windows, macOS) a
+/// plain probe would answer with the spelling asked for. The exact name wins, else the first
+/// match in sorted order ([`choose`]). `None` when there is none. A folder that cannot be listed
+/// falls back to a probe, which returns the name as given.
+pub fn lookup_ci(dir: &Path, name: &OsStr) -> Option<OsString> {
+    let listed = if dir.as_os_str().is_empty() {
         Path::new(".")
     } else {
         dir
     };
-    let mut names: Vec<OsString> = fs::read_dir(dir)
-        .ok()?
-        .filter_map(|e| e.ok())
-        .map(|e| e.file_name())
-        .collect();
-    names.sort();
-    names
-        .into_iter()
-        .find(|n| n.to_str().is_some_and(|s| s.eq_ignore_ascii_case(want)))
+    match fs::read_dir(listed) {
+        Ok(rd) => {
+            let names: Vec<OsString> = rd.filter_map(|e| e.ok()).map(|e| e.file_name()).collect();
+            choose(&names, name)
+        }
+        Err(_) => dir.join(name).symlink_metadata().ok().map(|_| name.to_os_string()),
+    }
 }
 
 /// One step of resolution: appends `name` as it is on disk when `dir/name` exists in some
@@ -288,9 +260,55 @@ pub fn is_dir_ci(path: &Path) -> bool {
     resolve_path_ci(path).is_dir()
 }
 
+/// Whether `dir` is on a case-sensitive volume, found by trying: tests that need two spellings
+/// side by side run only there (Windows and macOS volumes usually fold case).
+#[cfg(test)]
+pub(crate) fn is_case_sensitive(dir: &Path) -> bool {
+    fs::create_dir_all(dir.join("Case-Probe")).is_ok() && fs::metadata(dir.join("case-probe")).is_err()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn names(list: &[&str]) -> Vec<OsString> {
+        list.iter().map(OsString::from).collect()
+    }
+
+    /// The choice logic over a listed set of names: what a case-insensitive disk would list is
+    /// one spelling, a case-sensitive one may list several.
+    #[test]
+    fn choose_takes_the_exact_name_then_the_first_in_sorted_order() {
+        let w = OsStr::new("Interface");
+        assert_eq!(choose(&names(&["interface", "Interface"]), w), Some("Interface".into()));
+        assert_eq!(choose(&names(&["interface", "INTERFACE"]), w), Some("INTERFACE".into()));
+        assert_eq!(choose(&names(&["interface"]), w), Some("interface".into()));
+        assert_eq!(choose(&names(&["WTF", "Interfaces"]), w), None);
+        assert_eq!(choose(&[], w), None);
+        // Only ASCII is folded.
+        assert_eq!(choose(&names(&["STRASSE"]), OsStr::new("straße")), None);
+    }
+
+    #[test]
+    fn lookup_returns_the_entrys_own_name() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("interface")).unwrap();
+        // Also true on a case-insensitive disk, where the probe `Interface` would succeed.
+        assert_eq!(lookup_ci(t.path(), OsStr::new("Interface")), Some("interface".into()));
+        assert_eq!(lookup_ci(t.path(), OsStr::new("nothere")), None);
+    }
+
+    #[test]
+    fn exact_name_wins_where_two_spellings_can_exist() {
+        let t = tempfile::tempdir().unwrap();
+        if !is_case_sensitive(t.path()) {
+            eprintln!("note: case-insensitive volume, two spellings cannot sit side by side; skipped");
+            return;
+        }
+        fs::create_dir_all(t.path().join("interface")).unwrap();
+        fs::create_dir_all(t.path().join("Interface")).unwrap();
+        assert_eq!(resolve_ci(t.path(), &["Interface"]), t.path().join("Interface"));
+    }
 
     #[test]
     fn slash_clean_matches_go() {
@@ -362,10 +380,6 @@ mod tests {
         fs::create_dir_all(t.path().join("interface/AddOns")).unwrap();
         let got = resolve_ci(t.path(), &["Interface", "AddOns", "ForeverFriends", "Sub"]);
         assert_eq!(got, t.path().join("interface/AddOns/ForeverFriends/Sub"));
-        // Exact name first, even when another casing sorts earlier.
-        fs::create_dir_all(t.path().join("Interface")).unwrap();
-        let got = resolve_ci(t.path(), &["Interface"]);
-        assert_eq!(got, t.path().join("Interface"));
         // After the first missing name nothing is looked up again.
         let got = resolve_ci(t.path(), &["nothere", "interface"]);
         assert_eq!(got, t.path().join("nothere/interface"));

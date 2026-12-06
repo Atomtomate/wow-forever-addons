@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The vectors under companion-app/core/tests/golden/coreb are what the Rust core is tested
+// The vectors under companion-app/core/tests/golden-coreb are what the Rust core is tested
 // against. When a Go package changes, regenerate them with `make golden-coreb` and commit the
 // result. Only on Linux: the path-style and symlink cases are Unix ones.
 func TestCommittedVectorsAreCurrent(t *testing.T) {
@@ -18,7 +18,7 @@ func TestCommittedVectorsAreCurrent(t *testing.T) {
 		t.Skip("the vectors are generated on Linux")
 	}
 	root := filepath.Join("..", "..", "..")
-	dir := filepath.Join(root, "companion-app", "core", "tests", "golden", "coreb")
+	dir := filepath.Join(root, "companion-app", "core", "tests", "golden-coreb")
 	want, err := generate(root)
 	if err != nil {
 		t.Fatal(err)

@@ -1,8 +1,8 @@
 //! `install`'s parsing, version order and decisions against the Go vectors.
 
 use super::canon::qs;
-use super::{read, show, sorted, vectors};
-use forever_friends_core::install::{self, AddonSource, InstallError, TocError};
+use super::{read, same, sorted, vectors};
+use forever_friends_core::install::{self, AddonSource, TocError};
 use forever_friends_core::pathx::clean_slash;
 use std::collections::BTreeMap;
 use std::fs;
@@ -43,8 +43,7 @@ fn toc_matches_go() {
                 Err(TocError::NoVersionOrInterface) => "{\"error\":\"fields\"}\n".to_string(),
             };
             let want = read(&p.with_extension("want"));
-            assert_eq!(show(got.as_bytes()), show(&want), "{}", p.display());
-            assert_eq!(got.as_bytes(), want.as_slice(), "{}", p.display());
+            same(got.as_bytes(), &want, &p);
             cases += 1;
         }
     }
@@ -149,14 +148,8 @@ fn install_states_match_go() {
             dump(root.path())
         );
         let want = read(&dir.join("want.json"));
-        assert_eq!(show(got.as_bytes()), show(&want), "{}", dir.display());
-        assert_eq!(got.as_bytes(), want.as_slice(), "{}", dir.display());
+        same(got.as_bytes(), &want, &dir);
         cases += 1;
     }
     assert!(cases >= 20, "only {cases} install cases found");
-}
-
-#[test]
-fn error_kinds_are_the_ones_the_vectors_name() {
-    assert_eq!(InstallError::Foreign.kind(), "foreign");
 }

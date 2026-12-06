@@ -267,11 +267,8 @@ fn a_folder_that_cannot_be_written_is_an_error() {
 #[test]
 fn data_dir_resolves_in_the_games_casing() {
     let t = tempfile::tempdir().unwrap();
-    fs::create_dir_all(t.path().join("interface/addons")).unwrap();
-    assert_eq!(data_dir(t.path()), t.path().join("interface/addons/ForeverFriendsData"));
+    fs::create_dir_all(t.path().join("foreverfriendsdata")).unwrap();
+    assert_eq!(data_dir(t.path()), t.path().join("foreverfriendsdata"));
     let empty = tempfile::tempdir().unwrap();
-    assert_eq!(
-        data_dir(empty.path()),
-        empty.path().join("Interface/AddOns/ForeverFriendsData")
-    );
+    assert_eq!(data_dir(empty.path()), empty.path().join("ForeverFriendsData"));
 }

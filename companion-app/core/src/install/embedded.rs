@@ -5,11 +5,6 @@ use super::AddonSource;
 
 include!(concat!(env!("OUT_DIR"), "/addon.rs"));
 
-/// The embedded files as (name, bytes), sorted by name.
-pub fn files() -> &'static [(&'static str, &'static [u8])] {
-    FILES
-}
-
 /// The embedded addon as an [`AddonSource`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Embedded;
@@ -44,14 +39,5 @@ mod tests {
         for f in &toc.files {
             assert!(Embedded.read(f).is_some(), "{f} is listed in the .toc and not embedded");
         }
-    }
-
-    #[test]
-    fn files_are_sorted_and_include_the_toc() {
-        let names: Vec<&str> = files().iter().map(|(n, _)| *n).collect();
-        let mut sorted = names.clone();
-        sorted.sort();
-        assert_eq!(names, sorted);
-        assert!(names.contains(&"ForeverFriends.toc"));
     }
 }

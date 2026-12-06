@@ -4,7 +4,7 @@
 //!
 //! The addon's files come through [`AddonSource`]: [`embedded::Embedded`] in the app, a map in
 //! tests. The caller works out the `AddOns` folder with [`addons_dir`] and says whether paths on
-//! this system ignore case (`platform::case_fold_paths`).
+//! this system ignore case (`platform::host_rules`).
 
 pub mod embedded;
 mod toc;
@@ -16,7 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::pathx::{fold, resolve_ci};
-use crate::pending_atomic::atomic_write;
+use crate::pending_atomic as atomic_file;
 
 pub use toc::{Toc, TocError, compare_versions, parse_toc};
 
@@ -24,7 +24,7 @@ pub use toc::{Toc, TocError, compare_versions, parse_toc};
 pub const ADDON_NAME: &str = "ForeverFriends";
 
 /// Where the addon's files come from: a name relative to the addon folder, to bytes.
-pub trait AddonSource {
+pub trait AddonSource: Send + Sync {
     /// The bytes of file `name` (forward slashes), or `None` when this build does not carry it.
     fn read(&self, name: &str) -> Option<Vec<u8>>;
 }
@@ -313,7 +313,7 @@ fn copy_files(src: &dyn AddonSource, dest: &Path, toc: &Toc) -> Result<bool, Ins
         if fs::read(&target).is_ok_and(|have| have == want) {
             continue;
         }
-        atomic_write(&target, &want)?;
+        atomic_file::write(&target, &want, 0o755, 0o644)?;
         changed = true;
     }
     if let Ok(rd) = fs::read_dir(dest) {
@@ -338,7 +338,7 @@ fn copy_files(src: &dyn AddonSource, dest: &Path, toc: &Toc) -> Result<bool, Ins
 pub fn remove(addons_dir: &Path, fold_case: bool, names: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
     for &n in names {
-        if n.is_empty() || n == "." || n == ".." || Path::new(n).file_name() != Some(OsStr::new(n)) {
+        if Path::new(n).file_name() != Some(OsStr::new(n)) {
             continue;
         }
         let p = resolve_ci(addons_dir, &[n]);

@@ -1,6 +1,6 @@
 //! `dataaddon` against the Go vectors.
 
-use super::{read, show, sorted, vectors};
+use super::{read, same, sorted, vectors};
 use forever_friends_core::dataaddon;
 use forever_friends_core::pending_wire::{Roster, RosterChar, RosterMember};
 use std::fs;
@@ -22,7 +22,7 @@ fn roster_from(json: &[u8]) -> (Roster, i64) {
                 .map(|c| RosterChar {
                     name: c["name"].as_str().unwrap().to_string(),
                     class: c["class"].as_str().unwrap().to_string(),
-                    level: c["level"].as_i64().unwrap(),
+                    level: u16::try_from(c["level"].as_u64().unwrap()).unwrap(),
                     main: c["main"].as_bool().unwrap(),
                 })
                 .collect(),
@@ -57,8 +57,7 @@ fn render_matches_go() {
             let (roster, written) = roster_from(&read(&p));
             let want = read(&PathBuf::from(p.to_string_lossy().replace(".roster.json", ".Data.lua")));
             let got = dataaddon::render(&roster, written);
-            assert_eq!(show(&got), show(&want), "{}", p.display());
-            assert_eq!(got, want, "{}", p.display());
+            same(&got, &want, &p);
             cases += 1;
         }
     }
@@ -83,18 +82,11 @@ fn write_matches_go() {
             .unwrap();
         dataaddon::write(t.path(), &roster, "16001", now).unwrap();
         let data = read(&t.path().join("Data.lua"));
-        assert_eq!(
-            show(&data),
-            show(&read(&dir.join("want.Data.lua"))),
-            "{}",
-            dir.display()
-        );
-        assert_eq!(data, read(&dir.join("want.Data.lua")), "{}", dir.display());
-        assert_eq!(
-            read(&t.path().join("ForeverFriendsData.toc")),
-            read(&dir.join("want.toc")),
-            "{}",
-            dir.display()
+        same(&data, &read(&dir.join("want.Data.lua")), &dir);
+        same(
+            &read(&t.path().join("ForeverFriendsData.toc")),
+            &read(&dir.join("want.toc")),
+            &dir,
         );
         let changed = before.as_deref() != Some(data.as_slice());
         assert_eq!(

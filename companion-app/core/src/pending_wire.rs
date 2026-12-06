@@ -7,14 +7,14 @@
 //! public only because [`crate::savedvars::Snapshot`] and [`crate::dataaddon::write`] carry these
 //! types in their signatures.
 
-/// Temporary: replaced by piece 2's `wire`. Most characters one upload carries.
+/// Most characters one upload carries.
 pub const MAX_CHARACTERS: usize = 50;
-/// Temporary: replaced by piece 2's `wire`. Most skill lines one character carries.
+/// Most skill lines one character carries.
 pub const MAX_SKILLS: usize = 40;
-/// Temporary: replaced by piece 2's `wire`. Longest name, realm, class or race, in bytes.
+/// Longest name, realm, class or race, in bytes.
 pub const MAX_FIELD_BYTES: usize = 64;
 
-/// Temporary: replaced by piece 2's `wire`. One skill line as sent: the localized name stays on
+/// One skill line as sent: the localized name stays on
 /// the PC.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Skill {
@@ -26,7 +26,7 @@ pub struct Skill {
     pub max: i64,
 }
 
-/// Temporary: replaced by piece 2's `wire`. One entry of the upload.
+/// One entry of the upload.
 ///
 /// Text holds what the JSON encoder of the Go program would have sent: bytes that are not UTF-8
 /// became U+FFFD one by one (see `savedvars::go_lossy`).
@@ -48,7 +48,7 @@ pub struct Character {
     pub seen: i64,
 }
 
-/// Temporary: replaced by piece 2's `wire`. A character in the member list the hub sends back.
+/// A character in the member list the hub sends back.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RosterChar {
     /// Character name.
@@ -56,12 +56,12 @@ pub struct RosterChar {
     /// Class name as the hub displays it.
     pub class: String,
     /// Level, 0 when unknown (not written then).
-    pub level: i64,
+    pub level: u16,
     /// Whether this is the member's main.
     pub main: bool,
 }
 
-/// Temporary: replaced by piece 2's `wire`. One member of the hub's list.
+/// One member of the hub's list.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RosterMember {
     /// Display name.
@@ -70,7 +70,7 @@ pub struct RosterMember {
     pub characters: Vec<RosterChar>,
 }
 
-/// Temporary: replaced by piece 2's `wire`. The hub's member list.
+/// The hub's member list.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Roster {
     /// Members in the hub's order.
