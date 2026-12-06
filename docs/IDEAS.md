@@ -21,9 +21,10 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
 - **Who of us is online, shown in the game** — later. From the guild roster or the friends
   list, or from the addons greeting each other over an addon channel. Waits for the client
   checks of those calls.
-- **The character's name next to "in game"** — parked. The client writes SavedVariables only at
-  logout, so the name is not knowable while someone plays (D8). Unparks if the client turns out
-  to flush the file earlier, or if addons relay it to a member whose companion uploads.
+- **The character's name next to "in game"** — taken 2026-12-06 by the D8 revision, as "in game,
+  last on <character>": the most recently recorded one, because the client writes SavedVariables
+  only at logout and `/reload`. The live name stays unknowable while someone plays; it unparks
+  only if the client flushes the file earlier, or addons relay it.
 - **Companion on macOS and Linux: find the game, a macOS download, autostart** — next, right
   after version one. The owner, 2026-11-13: "we have mac and linux users". In version one a Mac
   or Linux player links, uploads and gets the member list, started by hand, but never shows as

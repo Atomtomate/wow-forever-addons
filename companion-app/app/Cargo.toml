@@ -1,6 +1,6 @@
 [package]
 name = "forever-friends"
-description = "Forever Friends desktop companion (tray app skeleton)"
+description = "Forever Friends desktop companion (tray app)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

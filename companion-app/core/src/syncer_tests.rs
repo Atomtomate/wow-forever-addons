@@ -36,6 +36,7 @@ fn ok(etag: &str, roster: Option<Roster>) -> (SyncResponse, Answer) {
     let r = SyncResponse {
         roster_etag: etag.into(),
         roster,
+        ..SyncResponse::default()
     };
     (r, a)
 }

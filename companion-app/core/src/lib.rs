@@ -36,6 +36,7 @@ pub mod instance;
 pub mod pathx;
 pub mod platform;
 pub mod savedvars;
+pub mod service;
 pub mod syncer;
 
 /// The app's version, from the workspace's `Cargo.toml`.

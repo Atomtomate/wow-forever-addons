@@ -457,6 +457,7 @@ func hubAnswers(s *sink) {
 		`{"ok":true,"roster_etag":"e","Roster_Etag":"f","ROSTER":` + roster + `}`, `{"ok":true,"roster":{"members":[]}}`, `{"ok":true,"roster":{"members":"x"}}`,
 		`{"ok":true,"roster":{"members":null}}`, `{"ok":true,"roster_etag":"a","roster_etag":null}`, `{"ok":true,"roster":{"members":[{"name":"A","characters":[{"name":"c","level":"x"}]}]}}`,
 		`{"ok":true,"roster":{"members":[]},"accepted":2,"ignored":[]}`,
+		`{"ok":true,"roster_etag":"e1","in_game":[{"member":"Anna","character":"Thrallina"}],"roster":` + roster + `}`, `{"ok":true,"in_game":5,"roster":` + roster + `}`,
 	} {
 		out = append(out, run("sync", 200, b))
 	}

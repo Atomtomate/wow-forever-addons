@@ -1,16 +1,40 @@
-# Handoff — 2026-11-14 (the companion app record), over 2026-11-13's second session
+# Handoff — 2026-12-06 (the tray window session), over the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-2026-12-06 (core port A session): updated the plan of pieces below for D10, the Steam Deck as
-the first release target. Pieces 2 and 3 now run in parallel, and piece 9 is new.
+**This session (`companion-app/tray-window`):** the owner asked for "a small gui up and running
+soon that shows who is online with which character". The window now lists who is in game, with
+setup and linking inside it, on the core's one `service::run` that the headless program also
+calls. Piece 4 below is done by it except the §5 lines noted there.
 
-2026-12-06 (piece 9 session): the headless program and the sync loop are in the pull request
-from `companion-app/headless-deck`. Before anyone relies on it on the Deck: the owner pushes
-`headless-v0.0.1` after the merge, runs "On a Steam Deck" and "Verify on a Steam Deck" in
-`companion-app/README.md` (S1 to S6 and the four unverified points), and a session corrects
-`gamefind`'s constants from the results. The open points for the owner listed under piece 9
-below stand, with the defaults that pull request's body states.
+- **Contract (additive):** the sync answer may carry `in_game` (`docs/CONTRACT.md` §3.3), and §5
+  names the tray app's config folder and the one-loop-per-PC lock. **The hub does not send
+  `in_game` yet**: its side is a change in `Atomtomate/wow-forever-hub`, and until then the window
+  shows one plain list (the older-hub path). D8 has a dated revision (wording to confirm with the
+  owner): the character may be shown, worded "in game, last on <character>".
+- **The open question, answered from the repository:** nothing the client writes at login names
+  the character being played. SavedVariables are written only at logout and `/reload`
+  (`docs/CONTRACT.md` §1; `docs/RESEARCH.md` §1), and the addon's `login` log line reaches disk
+  with them. So the hub can only know the most recently recorded character, newest `seen`, and
+  the window says "last on". A `/reload` after logging in makes it the current one. Removing the
+  character from the window is one line in `companion-app/app/ui/main.js`.
+- **Verify on the PC:** the owner runs the new five-minute list in `companion-app/README.md`
+  (its "Verify on the PC", ten rows) on Windows, from the installer artifact of the pull
+  request's CI run. Nothing in the window has been seen on a real display.
+- **Left:** the hub sends `in_game` (hub repository); after setup the window does not repeat
+  "restart the game once" (the line is in headless `setup` only); the window cannot cancel a link
+  in progress; no word in the window when the site is unreachable (it keeps the last list, or
+  "Getting the list from the site..." at first); autostart is still the skeleton's toggle;
+  `docs/CONTRACT.md` §5 still owes the installer folder, the autostart entry, the app's data
+  folder and the web view's cache before any release to members.
+- **Deck asymmetry, noted not coded:** the unit has `Restart=on-failure`, and a headless `run` that finds
+  the app holding the lock exits 0 and is not restarted, while the app takes over from headless.
+  Only Desktop Mode can have both.
+- Earlier, unchanged: the headless program is in the pull request from `companion-app/headless-deck`.
+  Before anyone relies on it on the Deck: the owner pushes `headless-v0.0.1` after the merge, runs
+  "On a Steam Deck" and "Verify on a Steam Deck" in `companion-app/README.md` (S1 to S6 and the
+  four unverified points), and a session corrects `gamefind`'s constants from the results. The
+  open points for the owner listed under piece 9 below stand.
 
 ## The companion app: the plan of pieces (2026-11-14)
 
@@ -40,7 +64,7 @@ decided scope**: the owner can reorder or cut it.
 3. **Core port B**, in parallel with piece 2: reading SavedVariables, finding the game folder,
    the embedded addon and its installation, the member list file, the instance and the
    platform. The sync loop and telling that the game runs moved to piece 9.
-4. **First-run setup and linking** in the app's window; status in the tray. It or piece 5
+4. **First-run setup and linking** in the app's window; status in the tray. *Done in the tray-window pull request (2026-12-06), except the §5 lines below.* It or piece 5
    changes `docs/CONTRACT.md` §5 to name the installer folder, the autostart entry, the app's data
    folder and the web view's cache (proposed in the body of the piece 0 pull request), before
    any release to members. Here the member types or pastes the hub's address; piece 8 adds the

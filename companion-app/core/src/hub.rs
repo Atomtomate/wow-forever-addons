@@ -284,7 +284,12 @@ fn read_sync(body: &[u8]) -> Result<SyncResponse, Option<String>> {
         None | Some(Node::Null) => None,
         Some(r) => Some(wire::parse_roster_node(r).map_err(|err| Some(err.to_string()))?),
     };
-    Ok(SyncResponse { roster_etag, roster })
+    let in_game = jsonio::last_field(e, "in_game").and_then(wire::parse_in_game);
+    Ok(SyncResponse {
+        roster_etag,
+        roster,
+        in_game,
+    })
 }
 
 /// Ask the hub for a short code. It is the one request that is not signed (sequence 0, no

@@ -3629,6 +3629,29 @@
     },
     {
       "call": "sync",
+      "status": 200,
+      "body": "{\"ok\":true,\"roster_etag\":\"e1\",\"in_game\":[{\"member\":\"Anna\",\"character\":\"Thrallina\"}],\"roster\":{\"members\":[{\"name\":\"Anna\",\"characters\":[]},{\"name\":\"Bob\"}]}}",
+      "expect": {
+        "outcome": "ok",
+        "status": 200,
+        "error": "",
+        "etag": "e1",
+        "roster_members": 2
+      }
+    },
+    {
+      "call": "sync",
+      "status": 200,
+      "body": "{\"ok\":true,\"in_game\":5,\"roster\":{\"members\":[{\"name\":\"Anna\",\"characters\":[]},{\"name\":\"Bob\"}]}}",
+      "expect": {
+        "outcome": "ok",
+        "status": 200,
+        "error": "",
+        "roster_members": 2
+      }
+    },
+    {
+      "call": "sync",
       "status": 401,
       "body": "{\"ok\":false}",
       "expect": {

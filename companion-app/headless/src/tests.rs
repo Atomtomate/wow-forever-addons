@@ -148,7 +148,10 @@ fn an_expired_code_exits_2() {
     let t = T::new();
     let (code, out) = t.cmd("setup", &t.opts(), "");
     assert_eq!(code, 2, "{out}");
-    assert!(out.contains("expired"), "{out}");
+    assert!(
+        out.contains("The code expired or was declined. Run setup again for a new one.\n"),
+        "{out}"
+    );
 }
 
 #[test]

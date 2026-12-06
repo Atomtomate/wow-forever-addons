@@ -2,23 +2,22 @@
 //! `status`, `remove` and `service install|remove` for a `systemctl --user` unit. The port of
 //! the Go program's commands (`companion/internal/app`) onto `forever-friends-core`.
 
-use forever_friends_core::app_log::{self, Logger};
+use forever_friends_core::app_log;
 use forever_friends_core::clock::{CancelFlag, Clock, Sleeper, SystemClock, SystemSleeper, format_utc};
 use forever_friends_core::config::{
-    CONFIG_FILE, Config, ConfigDir, KEY_FILE, LOCK_FILE, LOG_FILE, STATE_FILE, STOP_FILE, Store,
+    CONFIG_FILE, Config, ConfigDir, KEY_FILE, LOCK_FILE, LOG_FILE, STATE_FILE, STOP_FILE,
 };
-use forever_friends_core::gamefind::{self, ProcessSource};
-use forever_friends_core::hub::{Answer, Client, Outcome, parse_origin};
-use forever_friends_core::install::{self, embedded::Embedded};
+use forever_friends_core::gamefind::ProcessSource;
+use forever_friends_core::hub::{Client, Outcome, parse_origin};
+use forever_friends_core::install;
 use forever_friends_core::instance::{self, LockError};
 use forever_friends_core::key::{KeySource, OsKeys};
-use forever_friends_core::link::{self, LinkError};
-use forever_friends_core::pathx::{self, Style};
-use forever_friends_core::savedvars::{self, Snapshot};
-use forever_friends_core::syncer::{Syncer, World};
+use forever_friends_core::link;
+use forever_friends_core::pathx;
+use forever_friends_core::savedvars;
+use forever_friends_core::service::{self, Stopped};
 use forever_friends_core::transport::Transport;
 use forever_friends_core::transport::ureq::UreqTransport;
-use forever_friends_core::wire::{Roster, SyncRequest, SyncResponse};
 use forever_friends_core::{atomic_file, dataaddon, platform};
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -27,7 +26,6 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 const UNIT: &str = "forever-friends.service";
-const LOG_MAX: u64 = 256 << 10;
 const USAGE: &str = "Usage: forever-friends-headless <command> [options]
   setup             link this PC to the site and install the addon
                     --hub URL (FF_HUB), --game DIR (FF_GAME), --name NAME (FF_NAME)
@@ -119,10 +117,15 @@ fn main() -> ExitCode {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env("HOME").unwrap_or_default()).join(".config"));
-    let dir_path = opts
+    let Some(dir_path) = opts
         .config_dir
         .clone()
-        .map_or_else(|| base.join("forever-friends"), PathBuf::from);
+        .map(PathBuf::from)
+        .or_else(|| platform::default_dir(env))
+    else {
+        eprintln!("Cannot tell where to keep the settings (HOME is not set): give --config-dir.");
+        return ExitCode::FAILURE;
+    };
     let transport = UreqTransport::new(Duration::from_secs(20));
     let procs = platform::host_process_source();
     let sleeper = SystemSleeper::new(CancelFlag::new());
@@ -142,9 +145,7 @@ fn main() -> ExitCode {
         dir_path,
         unit_dir: base.join("systemd").join("user"),
         exe: std::env::current_exe().unwrap_or_default(),
-        hostname: std::fs::read_to_string("/proc/sys/kernel/hostname")
-            .map(|h| h.trim().to_owned())
-            .unwrap_or_default(),
+        hostname: platform::host_name(),
         transport: &transport,
         clock: Arc::new(SystemClock),
         sleeper: &sleeper,
@@ -175,18 +176,6 @@ fn dispatch(c: &mut Ctx<'_>, cmd: &str, o: &Opts) -> u8 {
     }
 }
 
-fn user_agent() -> String {
-    format!("ForeverFriendsCompanion/{}", forever_friends_core::version())
-}
-
-fn carried() -> install::Toc {
-    install::read_toc(&Embedded).unwrap_or_default()
-}
-
-fn is_linked(cfg: &Config, store: &Store) -> bool {
-    !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() && !store.snapshot().revoked
-}
-
 /// One line read from the input, or `default` on an empty line or at the end; `None` when both
 /// are empty.
 fn ask(c: &mut Ctx<'_>, prompt: &str, default: &str) -> Option<String> {
@@ -204,83 +193,29 @@ fn ask(c: &mut Ctx<'_>, prompt: &str, default: &str) -> Option<String> {
 }
 
 fn setup(c: &mut Ctx<'_>, o: &Opts) -> u8 {
-    let (mut cfg, store) = match (c.dir.load(), c.dir.open_store()) {
-        (Ok(cfg), Ok(store)) => (cfg, store),
-        (Err(e), _) | (_, Err(e)) => {
+    let saved = match c.dir.load() {
+        Ok(cfg) => cfg,
+        Err(e) => {
             say!(c, "The saved settings in {} cannot be read: {e}", c.dir_path.display());
             return 1;
         }
     };
-    let saved_hub = cfg.hub.clone();
     let hub = o
         .hub
         .clone()
-        .or_else(|| ask(c, "Site address (shown on the site's /companion page)", &saved_hub));
-    let hub = match hub.as_deref().map(parse_origin) {
-        Some(Ok(h)) => h,
-        Some(Err(e)) => {
-            say!(c, "{e}");
-            return 1;
-        }
-        None => {
-            say!(c, "No site address: give it with --hub or FF_HUB.");
-            return 1;
-        }
+        .or_else(|| ask(c, "Site address (shown on the site's /companion page)", &saved.hub));
+    let Some(hub) = hub else {
+        say!(c, "No site address: give it with --hub or FF_HUB.");
+        return 1;
     };
-    let saved_game = cfg.game.clone();
     let game = o.game.clone().or_else(|| {
         ask(
             c,
             "Game folder (the _forever_ folder inside World of Warcraft)",
-            &saved_game,
+            &saved.game,
         )
     });
-    let is_dir = |p: &str| pathx::is_dir_ci(Path::new(p));
-    let Some(game) = game.and_then(|g| gamefind::normalize(Style::host(), &g, &is_dir)) else {
-        say!(
-            c,
-            "That is not the game's _forever_ folder (it holds Interface and WTF). Give it with --game or FF_GAME."
-        );
-        return 1;
-    };
-    if is_linked(&cfg, &store) && cfg.hub == hub {
-        say!(c, "This PC is linked to {hub} as {}.", cfg.member);
-    } else {
-        if let Err(code) = link_pc(c, &store, &cfg, &hub, o) {
-            return code;
-        }
-        cfg = match c.dir.load() {
-            Ok(cfg) => cfg,
-            Err(e) => {
-                say!(c, "The saved settings cannot be read: {e}");
-                return 1;
-            }
-        };
-    }
-    cfg.game = game;
-    let game = PathBuf::from(&cfg.game);
-    if let Err(e) = c.dir.save(cfg) {
-        say!(c, "Cannot save the settings: {e}");
-        return 1;
-    }
-    match install_addons(&game) {
-        Ok(line) => say!(c, "{line}"),
-        Err(e) => {
-            say!(c, "{e}");
-            return 1;
-        }
-    }
-    say!(
-        c,
-        "Set up. Start it in the background with: {} service install",
-        c.exe.display()
-    );
-    0
-}
-
-/// `docs/CONTRACT.md` §3.1: resume or start a link, show the code, wait for the member.
-fn link_pc(c: &mut Ctx<'_>, store: &Store, cfg: &Config, hub: &str, o: &Opts) -> Result<(), u8> {
-    let ua = user_agent();
+    let ua = service::user_agent();
     let env = link::Env {
         transport: c.transport,
         user_agent: &ua,
@@ -288,190 +223,98 @@ fn link_pc(c: &mut Ctx<'_>, store: &Store, cfg: &Config, hub: &str, o: &Opts) ->
         sleeper: c.sleeper,
         keys: c.keys,
     };
-    let p = match link::resume(cfg, hub, c.clock.now_unix()) {
-        Some(p) => p,
-        None => {
-            let name = o.name.as_deref().unwrap_or(&c.hostname);
-            link::start(&env, &c.dir, store, hub, name).map_err(|e| {
-                say!(c, "{e}");
-                1
-            })?
+    let name = o.name.as_deref().unwrap_or(&c.hostname);
+    let out = &mut *c.out;
+    let game = game.as_deref().unwrap_or_default();
+    let done = service::set_up(&env, &c.dir, &hub, game, name, &mut |code| {
+        let _ = writeln!(out, "Your code: {}", code.code);
+        let _ = writeln!(
+            out,
+            "Open {} where you are logged in to the site and press Link.",
+            code.url
+        );
+        let _ = writeln!(
+            out,
+            "Waiting up to {} minutes (Ctrl+C stops; run setup again to go on with the same code)...",
+            code.minutes
+        );
+    });
+    match done {
+        Ok(d) => {
+            if d.linked_now {
+                say!(c, "Linked as {}.", d.member);
+            } else {
+                say!(
+                    c,
+                    "This PC is linked to {} as {}.",
+                    parse_origin(&hub).unwrap_or_default(),
+                    d.member
+                );
+            }
+            say!(c, "{}", d.addon);
+            say!(
+                c,
+                "Set up. Start it in the background with: {} service install",
+                c.exe.display()
+            );
+            0
         }
-    };
-    let code: String = p
-        .code
-        .chars()
-        .filter(|ch| ch.is_ascii_alphanumeric() || *ch == '-')
-        .collect();
-    say!(c, "Your code: {code}");
-    say!(
-        c,
-        "Open {hub}/companion/link?code={code} where you are logged in to the site and press Link."
-    );
-    let minutes = (p.expires_unix - c.clock.now_unix()) / 60 + 1;
-    say!(
-        c,
-        "Waiting up to {minutes} minutes (Ctrl+C stops; run setup again to go on with the same code)..."
-    );
-    let (cfg, key) = match (c.dir.load(), c.dir.load_key()) {
-        (Ok(cfg), Ok(key)) => (cfg, key),
-        (Err(e), _) | (_, Err(e)) => {
-            say!(c, "{e}");
-            return Err(1);
+        Err(e @ service::SetUpError::Game) => {
+            say!(c, "{e} Give it with --game or FF_GAME.");
+            1
         }
-    };
-    let client = Client {
-        origin: hub,
-        device: &cfg.device,
-        key: &key,
-        seq: store,
-        transport: c.transport,
-        user_agent: &ua,
-    };
-    match link::wait(&env, &client, &c.dir, &p) {
-        Ok(member) => {
-            say!(c, "Linked as {member}.");
-            Ok(())
-        }
-        Err(LinkError::Expired) => {
+        Err(service::SetUpError::Expired) => {
             say!(c, "The code expired or was declined. Run setup again for a new one.");
-            Err(2)
+            2
         }
         Err(e) => {
             say!(c, "{e}");
-            Err(1)
+            1
         }
-    }
-}
-
-/// D7 job 1: put the carried addon and an empty member list in place, or update them.
-fn install_addons(game: &Path) -> Result<String, String> {
-    let addons = install::ensure_addons_dir(game).map_err(|e| format!("Cannot create the AddOns folder: {e}"))?;
-    let rep = install::install(&Embedded, &addons, platform::host_rules().fold_case, None)
-        .map_err(|e| format!("The addon could not be installed: {e}"))?;
-    let created = dataaddon::ensure_empty(&dataaddon::data_dir(&addons), &carried().interface)
-        .map_err(|e| format!("The member list folder could not be written: {e}"))?;
-    let mut line = format!("Addon ForeverFriends {}: {}.", rep.version, rep.action);
-    if created
-        || matches!(
-            rep.action,
-            install::Action::Installed | install::Action::Updated | install::Action::Repaired
-        )
-    {
-        line.push_str(" Restart the game once so that it loads it.");
-    }
-    Ok(line)
-}
-
-/// The loop's view of this PC.
-struct Live<'a> {
-    client: Client<'a>,
-    clock: &'a dyn Clock,
-    procs: &'a dyn ProcessSource,
-    game: PathBuf,
-    names: Vec<String>,
-    data: PathBuf,
-    iface: String,
-    log: &'a Logger,
-}
-
-fn running_by(procs: &dyn ProcessSource, names: &[String]) -> (Option<&'static str>, usize) {
-    let seen = procs.processes();
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    (gamefind::running_by(&seen, &names, &platform::host_rules()), seen.len())
-}
-
-impl World for Live<'_> {
-    fn now(&self) -> i64 {
-        self.clock.now_unix()
-    }
-    fn running(&mut self) -> bool {
-        running_by(self.procs, &self.names).0.is_some()
-    }
-    fn read(&mut self) -> Snapshot {
-        savedvars::read(&self.game)
-    }
-    fn sync(&mut self, req: &SyncRequest) -> (SyncResponse, Answer) {
-        self.client.sync(req)
-    }
-    fn roster_hash(&mut self) -> String {
-        dataaddon::hash(&self.data)
-    }
-    fn write_roster(&mut self, r: &Roster, now: i64) -> io::Result<()> {
-        dataaddon::write(&self.data, r, &self.iface, now)
-    }
-    fn log(&mut self, line: &str) {
-        self.log.log(format_args!("{line}"));
     }
 }
 
 fn run(c: &mut Ctx<'_>) -> u8 {
-    let (cfg, store) = match (c.dir.load(), c.dir.open_store()) {
-        (Ok(cfg), Ok(store)) if !cfg.device.is_empty() && !cfg.member.is_empty() && cfg.pending.is_none() => {
-            (cfg, store)
-        }
-        _ => {
-            say!(c, "This PC is not linked. Run setup first.");
-            return 1;
-        }
-    };
-    let _lock = match instance::try_acquire(&c.dir.path(LOCK_FILE)) {
-        Ok(l) => l,
-        Err(LockError::Held) => {
-            say!(c, "The companion is already running.");
-            return 0;
-        }
-        Err(e) => {
-            say!(c, "{e}");
-            return 1;
-        }
-    };
-    if store.snapshot().revoked {
-        say!(
-            c,
-            "This PC is no longer linked to the site. Run setup to link it again."
-        );
-        return 0;
-    }
-    let (key, origin) = match (c.dir.load_key(), parse_origin(&cfg.hub)) {
-        (Ok(k), Ok(o)) => (k, o),
-        _ => {
-            say!(c, "The saved key or site address is unusable. Run setup again.");
-            return 1;
-        }
-    };
-    let log = Logger::new(c.dir.path(LOG_FILE), LOG_MAX, c.clock.clone());
-    let game = PathBuf::from(&cfg.game);
-    match install_addons(&game) {
-        Ok(line) | Err(line) => log.log(format_args!("{line}")),
-    }
-    let ua = user_agent();
-    let mut w = Live {
-        client: Client {
-            origin: &origin,
-            device: &cfg.device,
-            key: &key,
-            seq: &store,
-            transport: c.transport,
-            user_agent: &ua,
-        },
-        clock: &*c.clock,
+    let env = service::Env {
+        dir: &c.dir,
+        transport: c.transport,
+        clock: c.clock.clone(),
+        sleeper: c.sleeper,
         procs: c.procs,
-        names: platform::game_dir_names(&game),
-        data: dataaddon::data_dir(&install::addons_dir(&game)),
-        game,
-        iface: carried().interface,
-        log: &log,
     };
-    log.log(format_args!("companion {} started", forever_friends_core::version()));
-    say!(c, "Running. The log is {}.", c.dir.path(LOG_FILE).display());
-    let mut s = Syncer::new(&store);
-    let _ = s.run(&mut w, c.sleeper);
-    log.log(format_args!("companion stopped (unlinked: {})", s.revoked()));
-    if s.revoked() {
-        say!(c, "The site no longer knows this PC. Run setup to link it again.");
+    let log = c.dir.path(LOG_FILE);
+    let out = &mut *c.out;
+    let stopped = service::run(&env, &mut |e| {
+        if let service::Event::Running = e {
+            let _ = writeln!(out, "Running. The log is {}.", log.display());
+        }
+    });
+    match stopped {
+        Stopped::Cancelled => 0,
+        Stopped::AlreadyRunning => {
+            say!(c, "The companion is already running.");
+            0
+        }
+        Stopped::Unlinked => {
+            say!(
+                c,
+                "This PC is no longer linked to the site. Run setup to link it again."
+            );
+            0
+        }
+        Stopped::Removed => {
+            say!(c, "The site no longer knows this PC. Run setup to link it again.");
+            0
+        }
+        Stopped::NotLinked => {
+            say!(c, "This PC is not linked. Run setup first.");
+            1
+        }
+        Stopped::Unusable(why) => {
+            say!(c, "{why}");
+            1
+        }
     }
-    0
 }
 
 fn ago(secs: i64) -> String {
@@ -500,7 +343,7 @@ fn status(c: &mut Ctx<'_>) -> u8 {
         c,
         "Forever Friends companion {}, carrying ForeverFriends {}",
         forever_friends_core::version(),
-        carried().version
+        service::carried().version
     );
     say!(c, "Settings: {}", c.dir_path.display());
     let cfg = c.dir.load().unwrap_or_else(|e| {
@@ -595,7 +438,7 @@ fn game_status(c: &mut Ctx<'_>, game: &Path, now: i64) {
             .unwrap_or_default();
         say!(c, "  {}: written {written}{problem}", f.path);
     }
-    match running_by(c.procs, &names) {
+    match service::running_by(c.procs, &names) {
         (Some(rule), _) => say!(c, "Game running: yes (rule: {rule})"),
         (None, seen) => say!(
             c,
@@ -619,7 +462,7 @@ fn quote(p: &Path) -> String {
 
 fn service_install(c: &mut Ctx<'_>) -> u8 {
     // docs/CONTRACT.md §3.1 step 4: the autostart is registered only once the PC is linked.
-    let linked = matches!((c.dir.load(), c.dir.open_store()), (Ok(cfg), Ok(st)) if is_linked(&cfg, &st));
+    let linked = matches!((c.dir.load(), c.dir.open_store()), (Ok(cfg), Ok(st)) if service::is_linked(&cfg, &st));
     if !linked {
         say!(c, "This PC is not linked. Run setup first.");
         return 1;
@@ -679,7 +522,7 @@ fn remove(c: &mut Ctx<'_>, o: &Opts) -> u8 {
     };
     let cfg = c.dir.load().unwrap_or_default();
     if !cfg.device.is_empty() {
-        let ua = user_agent();
+        let ua = service::user_agent();
         let gone = match (c.dir.open_store(), c.dir.load_key(), parse_origin(&cfg.hub)) {
             (Ok(store), Ok(key), Ok(origin)) => {
                 let client = Client {

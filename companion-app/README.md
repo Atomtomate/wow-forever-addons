@@ -1,29 +1,35 @@
-# Forever Friends companion app (skeleton)
+# Forever Friends companion app
 
-A tray-first desktop app in Rust and Tauri 2. **This is a skeleton**: it shows a tray icon and a
-small window, and does nothing for the game yet. It makes no network request and contains no hub
-address. The shipped companion is still the Go program in `companion/`; this app replaces it
-only after it reaches parity.
+A tray-first desktop app in Rust and Tauri 2. It links a PC to the site, keeps the addon and the
+member list in the game folder, sends the characters, and shows in a small window who is in game.
+The shipped companion is still the Go program in `companion/` until this app reaches parity. No
+hub address is in this repository: the member types it.
 
 ## What it does today
 
 - Lives in the tray (notification area). Closing its window does not quit it; **Quit** in the
-  tray menu does.
-- Tray menu: Open Forever Friends, "Not connected yet" (placeholder), a **start with the
-  computer** toggle (off until you switch it on; switching it off removes the entry), Quit.
-  Left click on the icon opens the window (not on Linux, which sends no click events: use the
-  menu).
-- The window shows the version and lets you pick a game folder. The choice is kept in memory
-  only; nothing reads it yet. Closing the window destroys it (less memory while idle, a slightly
-  slower reopen: rows 9 and 10 below measure both).
-- A second start does not open a second copy; it brings the first one's window forward.
-- On the very first start it shows one notification, "Forever Friends is in your tray", and
-  writes an empty file `first-start-done` in its own data folder so it never says it again.
-- macOS: tray only, no dock icon.
+  tray menu does. The menu's first line, and the icon's tooltip, say "2 in game", "Nobody in
+  game" or "Forever Friends" when that is not known. Left click on the icon opens the window
+  (not on Linux, which sends no click events: use the menu).
+- **First start:** the window asks for the site's address and the game folder (found in the usual
+  place on Windows, with a **Choose...** button to pick it), then **Connect**: it shows a code and the
+  site's page where a logged-in member presses Link, and goes on to the list by itself. Setup
+  installs the addon (restart the game once afterwards).
+- **Afterwards:** the background loop of the core (`service::run`, the same function the
+  headless program runs) syncs, and the window lists who is in game first ("in game, last on
+  <character>", the D8 revision's wording), then everyone with their main. An older
+  hub that does not say who is in game gets one plain list. No times are shown.
+- **One loop per PC:** whichever program holds `run.lock` in the config folder syncs. If the
+  headless program already runs, the window says so and takes over a minute after it stops.
+  The config folder is the headless program's (`docs/CONTRACT.md` §5); `FF_CONFIG_DIR` overrides it.
+- Optional **start with the computer** toggle in the tray menu (off until switched on). A second
+  start brings the first one's window forward. On the very first start one notification says
+  "Forever Friends is in your tray" (a marker file `first-start-done` in the app's data folder).
+- macOS: tray only, no dock icon; the game's process cannot be listed there, so it syncs at the
+  idle pace and never shows anyone in game from this PC.
 
-Not here yet: linking to the hub, finding the game, installing addons, updates, code signing,
-the `foreverfriends://` link, macOS and Linux installers. The Steam Deck comes first (D10), then
-Windows.
+Not here yet: updates, code signing, the `foreverfriends://` link, an installer for macOS and
+Linux (the Steam Deck uses the headless program, D10).
 
 ## Layout
 
@@ -37,8 +43,7 @@ four first-party plugins and `serde`.
 
 ## What `core/` holds so far
 
-Ported from the Go program in `companion/` (piece 3, "core port B"), nothing wired into the app
-yet. Each Go package became one module; the Rust output is compared byte for byte with vectors
+Ported from the Go program in `companion/` (piece 3, "core port B"). Each Go package became one module; the Rust output is compared byte for byte with vectors
 that the Go code generated.
 
 | Go package | Rust module | What it does |
@@ -51,6 +56,7 @@ that the Go code generated.
 | `instance` | `instance` | One companion per user (a lock), and the stop-request file. |
 | (new) | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
 | `syncer` | `syncer` | The background loop: when to sync, the outage report, what each answer does (piece 9). |
+| (new) | `service` | `run` (lock, addon, loop, what the hub said) and `set_up` (check, install, link): the one copy both programs call. |
 
 Things to know:
 
@@ -93,6 +99,30 @@ network.
 
 ## Verify on the PC
 
+Five minutes, on Windows, the owner. Nothing here is claimed to work until a result is written
+in. Install first (see "Getting the Windows installer"); have the site's address (its
+`/companion` page shows it) and a login on the site. Right-hand column: what you should see.
+
+| # | Do this | You should see |
+|---|---------|----------------|
+| 1 | Start Forever Friends from the Start menu, find the tray icon (under the ^ if hidden), left-click it. | A small window "Forever Friends" with "To see your friends, link this PC to the site once.", two fields and **Connect**. |
+| 2 | Look at the game folder field. | The `...\World of Warcraft\_forever_` folder filled in if the game is in the usual place; otherwise the field is empty; **Choose...** is always there, and picking the `_forever_` folder fills it. |
+| 3 | Type or paste the site's address, press **Connect**. | "Connecting to the site...", then a large code like `ABCD-EFGH`, one sentence, and an address under it. |
+| 4 | In a browser where you are logged in to the site, open that address and press Link. | Within a few seconds the window turns into the list. |
+| 5 | Read the list. | Every member with "main: <name>". Until the hub sends `in_game` this is one plain list with no headings. |
+| 6 | **After the hub's `in_game` change:** start the game, wait about a minute. | An "In game" heading appears, with "Everyone else" below it, and your name moves to "In game" as "in game, last on <character>" (the character you last logged out or `/reload`ed on). The tray tooltip and the first line of the tray menu say "1 in game". |
+| 7 | Look in `<game folder>\Interface\AddOns`. Restart the game once. | The folders `ForeverFriends` and `ForeverFriendsData`; the game lists the addon. |
+| 8 | Quit from the tray menu, start the app again. | The list comes back with no setup. |
+| 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then try again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
+| 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." with the form. |
+
+Write down anything that differs, with the exact words on screen. Not checked by anyone yet: the
+window on a real display (the build starts under a virtual display only), the dialog, the tray
+tooltip on Windows, and what the hub's `in_game` really carries: the hub's side is its own
+change (`docs/CONTRACT.md` §3.3 is the agreed shape).
+
+## Verify the installer and the native feel on the PC (the skeleton's longer sheet)
+
 For the owner, on Windows, once. Nothing below is claimed to work until a result is written in.
 Plain words are fine in the right-hand column: a word, a number, or the exact text on screen
 (a phone photo of a warning is good). The installer is **unsigned**, so the warnings are the
@@ -133,7 +163,7 @@ Evaluation.
 | 5 | First start: do you get one notification, "Forever Friends is in your tray"? Then Quit (tray menu) and start again. | Shown the first time? Sender name and icon on it? Not shown the second time? Did Defender say anything at first start? |
 | 6 | Find the tray icon (it may be under the ^ arrow); try dragging it next to the clock. Right-click it. | Shown or hidden under ^? Does the menu look like other tray menus (font, dark mode)? |
 | 7 | Left-click the icon to open the window. Put it beside Windows Settings. Do this in light mode, then dark mode (Settings, Personalization, Colors). | Do font, size and colours look like they belong next to Settings? Light: / Dark: |
-| 8 | Click "Choose game folder...". | Is it the normal Windows folder window? Is the choice shown afterwards? |
+| 8 | In the setup window, click "Choose...". | Is it the normal Windows folder window? Is the choice shown afterwards? |
 | 9 | Try web-page habits in the window: drag to select text; press F5 or Ctrl+R; Ctrl and +; press Tab and look at the focus outline; right-click. | Which of these behave like a web page (selection of labels, reload, zoom, outline, right-click menu): |
 | 10 | Set the display scale to 125 %, then 150 % (Settings, System, Display) and look at the window and tray icon. | Sharp or blurry at each? (Set it back afterwards.) |
 | 11 | Task Manager, **Processes** tab, expand the "Forever Friends" group (it lists only its own processes). Memory with no window open; with the window open; 30 seconds after closing the window. | Three numbers. After 30 seconds, are the "WebView2" processes gone? Yes / no: |

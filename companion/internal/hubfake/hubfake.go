@@ -34,6 +34,8 @@ type Hub struct {
 	// Roster and Etag are what sync answers with.
 	Roster string
 	Etag   string
+	// InGame is the raw JSON array sync answers with as `in_game`.
+	InGame string
 	// Override, when it returns true, answers instead of the normal handler (after the request
 	// is counted).
 	Override func(path string) (status int, body string, ok bool)
@@ -48,7 +50,7 @@ type Hub struct {
 
 // New starts a fake hub and stops it with the test.
 func New(t testing.TB) *Hub {
-	h := &Hub{Devices: map[string]*Device{}, Requests: map[string]int{}, Roster: `{"members":[]}`, Etag: "0000000000000001"}
+	h := &Hub{Devices: map[string]*Device{}, Requests: map[string]int{}, Roster: `{"members":[]}`, Etag: "0000000000000001", InGame: `[]`}
 	h.Server = httptest.NewServer(http.HandlerFunc(h.serve))
 	t.Cleanup(h.Close)
 	return h
@@ -213,7 +215,7 @@ func (h *Hub) sync(w http.ResponseWriter, d *Device, body []byte) {
 		return
 	}
 	h.Syncs = append(h.Syncs, m)
-	out := `{"ok":true,"member":` + quote(d.Member) + `,"server_time":"2026-11-13T20:00:00Z","roster_etag":"` + h.Etag + `"`
+	out := `{"ok":true,"member":` + quote(d.Member) + `,"server_time":"2026-11-13T20:00:00Z","roster_etag":"` + h.Etag + `","in_game":` + h.InGame
 	if chars, ok := m["characters"].([]any); ok {
 		out += `,"accepted":` + strconv.Itoa(len(chars)) + `,"ignored":[]`
 	}

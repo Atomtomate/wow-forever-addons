@@ -115,6 +115,13 @@ pub struct Config {
 }
 
 impl Config {
+    /// Whether a link is finished: a device, a member and no code still waiting.
+    pub fn linked(&self) -> bool {
+        !self.device.is_empty() && !self.member.is_empty() && self.pending.is_none()
+    }
+}
+
+impl Config {
     fn from_node(n: &Node) -> Result<Self, Mismatch> {
         let e = jsonio::object(n)?;
         let pending = match jsonio::merged_object(e, "pending", true)? {
