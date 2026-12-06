@@ -86,6 +86,9 @@ func generate(root string) (files, error) {
 	if err := genDataaddon(out); err != nil {
 		return nil, err
 	}
+	if err := genInstall(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

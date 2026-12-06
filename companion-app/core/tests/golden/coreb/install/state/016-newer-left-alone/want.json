@@ -1,0 +1,1 @@
+{"action":"left alone: a newer version is installed","version":"0.3.0","error":"","after":[["addons/ForeverFriends/Core.lua","keep"],["addons/ForeverFriends/ForeverFriends.toc","## Interface: 16001\u000a## Version: 0.3.0\u000a## OptionalDeps: ForeverFriendsData\u000a# comment\u000aCore.lua\u000a"],["checkout/Core.lua","dev"]]}

@@ -5,6 +5,7 @@
 //! the caller passes in (a root path, a closure or trait the app crate implements).
 
 pub mod dataaddon;
+pub mod install;
 pub mod pathx;
 mod pending_atomic;
 #[doc(hidden)]

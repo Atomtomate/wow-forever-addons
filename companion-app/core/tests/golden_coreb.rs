@@ -6,6 +6,8 @@
 mod canon;
 #[path = "golden_coreb/dataaddon.rs"]
 mod dataaddon;
+#[path = "golden_coreb/install.rs"]
+mod install;
 
 use std::fs;
 use std::path::{Path, PathBuf};
