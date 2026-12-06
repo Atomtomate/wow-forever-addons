@@ -481,8 +481,9 @@ Forever.
   `/profile/wow/character/{name}-{surname}`, lower case. Static data answers under the
   namespace the profile links to (`static-1.60.1_70399-forever-eu` on that day).
 - **One character answered, one did not.** The level 11 character returned 200; the other
-  returned 404 on every route. Why is not known: retail's API leaves out characters below
-  level 10, and that is the first thing to check.
+  returned 404 on every route. That one is level 1 (the owner, the same day), which fits
+  retail's rule that the API leaves out characters below level 10; where exactly the line is
+  on Forever is not measured.
 - **The profile** carries: id, name, `surname`, `name_search` ("name surname"), gender,
   faction, race, class, level, experience, `ruleset` (name "Normal", id 2),
   `last_login_timestamp`, and links to the routes below. No realm.
