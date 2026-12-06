@@ -262,6 +262,26 @@ answer follows its item; only 5 stays open.
    Still to settle before piece 5: which certificate authority, whether its signing works from
    GitHub Actions with the key on a token or in the CA's cloud, and what Smart App Control does
    with the result (all unverified). macOS notarization was not addressed and stays open.
+   **2026-12-06, the owner: ship unsigned for now.** A session checked the options for a
+   certificate in the owner's own name, signed from GitHub Actions (prices from web-search
+   summaries, because the issuers' pages were blocked from the session): SSL.com Individual
+   Validation with eSigner cloud signing, about USD 129 plus about USD 135 a year for eSigner tier 1
+   prepaid (about USD 264 a year), the only one that officially signs from CI; Certum Open Source
+   in the cloud, about EUR 49 a year, and Certum Standard in the cloud, from EUR 209, both needing
+   a TOTP code from a phone for each signing session, so no unattended CI signing. Azure Artifact
+   Signing takes individuals only from the US and Canada. The free routes were SignPath Foundation
+   (needs an OSI licence; publisher shown is "SignPath Foundation") and the Microsoft Store with a
+   private audience (each friend's Microsoft account listed, a review for every update, MSIX needed
+   for Microsoft to sign). The owner found the paid options too expensive for a hobby project and
+   the free routes unacceptable: "let's ship unsigned for now. I really do not like this microsoft
+   move to exclude personal free software. we will later need to look for ways to circumvent this
+   money making scheme". So Windows builds stay unsigned: friends click through the browser warning
+   and "Windows protected your PC" (More info, Run anyway) once on first install; later versions
+   arrive through the app's own updater, which does not bring SmartScreen back (§7, not yet built).
+   A PC with Smart App Control on blocks the installer outright; that friend has to switch it off.
+   Still open: a legitimate no-cost route to signing, to be looked for later; revisit if Smart App
+   Control blocks a friend. This supersedes "Decided in principle" above only on the certificate;
+   the rest stands.
 2. **Self-update.** D7 says the companion never runs anything it downloaded and never updates
    itself. Painless adoption argues for silent updates. *Recommendation (the research):* updates
    verified against an Ed25519 key whose public half is built into the app and whose private half

@@ -33,6 +33,13 @@ headless program on Windows.
   logout; `WTF\Config.wtf` gets `lastCharacterIndex` 15–25 s after entering the world, an index into
   `WTF\Account\<acc>\character-list-order.txt` by id, not name.
 
+**Signing settled for now (2026-12-06, D9 decision 1):** Windows builds ship unsigned; no certificate
+is being obtained and nothing about signing blocks piece 5. The hub's install page should carry
+screenshots of the two warnings (the browser's, "Windows protected your PC") and the click path
+(More info, Run anyway). Self-update (piece 7) is what keeps later versions warning-free. Open: a
+no-cost route to signing, to be looked for later; and Smart App Control, which blocks an unsigned
+installer outright, so revisit if it blocks a friend.
+
 **Addon realm fix (2026-12-06, `addon/forever-realm`):** the first real-client run showed
 `GetRealmName()` is `""` on Forever and the realm is `UnitName`'s second return; the addon recorded
 nothing. Fixed (`docs/CONTRACT.md` §1, `docs/RESEARCH.md` §8). Owner tries `/reload`, `/ff status`,
@@ -108,8 +115,7 @@ decided scope**: the owner can reorder or cut it.
    any release to members. Here the member types or pastes the hub's address; piece 8 adds the
    link.
 5. **Windows release**: the installer, autostart, the release workflow rebuilt for builds per
-   operating system, signed with the owner's certificate (D9, decision 1; the certificate
-   authority is chosen before this piece); the Go companion, its workflow and `go.mod` removed
+   operating system, Windows builds unsigned (D9, decision 1, 2026-12-06); the Go companion, its workflow and `go.mod` removed
    (D9, decision 4). The golden vectors under `companion-app/core/tests/golden/` stay as frozen
    fixtures when Go is removed; `make golden`, the generator `companion/internal/golden/` and
    the CI drift step go with Go. The `toolchain go1.24.13` line in `go.mod` pins the
