@@ -49,6 +49,7 @@ pub struct Device {
 struct Inner {
     roster: String,
     etag: String,
+    in_game: String,
     override_fn: Option<Override>,
     devices: BTreeMap<String, Device>,
     syncs: Vec<Value>,
@@ -80,6 +81,7 @@ impl FakeHub {
             inner: Mutex::new(Inner {
                 roster: r#"{"members":[]}"#.to_owned(),
                 etag: "0000000000000001".to_owned(),
+                in_game: "[]".to_owned(),
                 override_fn: None,
                 devices: BTreeMap::new(),
                 syncs: Vec::new(),
@@ -96,6 +98,11 @@ impl FakeHub {
     /// Set the member list (JSON text) that sync answers with.
     pub fn set_roster(&self, roster: &str) {
         self.lock().roster = roster.to_owned();
+    }
+
+    /// Set the `in_game` array (JSON text) that sync answers with.
+    pub fn set_in_game(&self, raw: &str) {
+        self.lock().in_game = raw.to_owned();
     }
 
     /// The member-list version sync answers with.
@@ -281,9 +288,10 @@ impl Inner {
             _ => return reply(400, r#"{"ok":false,"error":"unsupported version"}"#),
         };
         let mut out = format!(
-            r#"{{"ok":true,"member":{},"server_time":"2026-11-13T20:00:00Z","roster_etag":"{}""#,
+            r#"{{"ok":true,"member":{},"server_time":"2026-11-13T20:00:00Z","roster_etag":"{}","in_game":{}"#,
             jsonio::quote(&member),
-            self.etag
+            self.etag,
+            self.in_game
         );
         if let Some(Value::Array(chars)) = m.get("characters") {
             out.push_str(&format!(r#","accepted":{},"ignored":[]"#, chars.len()));

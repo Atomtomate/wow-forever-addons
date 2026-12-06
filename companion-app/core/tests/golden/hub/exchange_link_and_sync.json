@@ -63,7 +63,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\"ok\":true,\"member\":\"Anna\",\"server_time\":\"2026-11-13T20:00:00Z\",\"roster_etag\":\"0000000000000001\",\"accepted\":1,\"ignored\":[],\"roster\":{\"members\":[{\"name\":\"Anna\",\"characters\":[{\"name\":\"T\",\"class\":\"Shaman\",\"level\":23,\"main\":true}]}]}}"
+        "body": "{\"ok\":true,\"member\":\"Anna\",\"server_time\":\"2026-11-13T20:00:00Z\",\"roster_etag\":\"0000000000000001\",\"in_game\":[],\"accepted\":1,\"ignored\":[],\"roster\":{\"members\":[{\"name\":\"Anna\",\"characters\":[{\"name\":\"T\",\"class\":\"Shaman\",\"level\":23,\"main\":true}]}]}}"
       }
     },
     {
@@ -80,7 +80,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\"ok\":true,\"member\":\"Anna\",\"server_time\":\"2026-11-13T20:00:00Z\",\"roster_etag\":\"0000000000000001\"}"
+        "body": "{\"ok\":true,\"member\":\"Anna\",\"server_time\":\"2026-11-13T20:00:00Z\",\"roster_etag\":\"0000000000000001\",\"in_game\":[]}"
       }
     },
     {

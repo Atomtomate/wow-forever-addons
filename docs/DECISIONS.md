@@ -357,3 +357,14 @@ program as a `systemctl --user` service, because Game Mode has no tray and no de
 autostart. The Tauri window is optional there. Unverified, and to be checked on the real Deck:
 game detection under Proton, whether a user service runs in Game Mode and survives a SteamOS
 update, and the Proton prefix path.
+
+## D8, revised: the window may show a character beside "in game" (2026-12-06)
+
+The owner, 2026-12-06: "a small gui up and running soon that shows who is online with which
+character". D8's second bullet kept the character out because the newest name the companion can
+know is from the previous session. **Decided, wording to confirm with the owner:** the hub's
+`in_game` list (`docs/CONTRACT.md` §3.3) may carry `character`, optional, and the app shows it
+as "in game, last on <character>", never as who is being played. The limit stays: it is the most
+recently recorded character, wrong for one session after a switch. Removing it from the window is
+one line in `companion-app/app/ui/main.js`; the contract field is optional, so the hub can stop
+sending it.

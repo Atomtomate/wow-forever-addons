@@ -184,10 +184,22 @@ pub struct Roster {
     pub members: Vec<RosterMember>,
 }
 
+/// One member the hub says is in game; `character` is the most recently recorded one, not
+/// necessarily the one played now.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InGame {
+    /// A roster member's name.
+    pub member: String,
+    /// Their most recently recorded character, when the hub knows one.
+    pub character: Option<String>,
+}
+
 /// The part of the 200 answer of sync the companion uses, with the member list already checked by
 /// [`parse_roster`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncResponse {
+    /// Who is in game; `None` when the hub did not say (an older hub, or a wrong shape).
+    pub in_game: Option<Vec<InGame>>,
     /// The version of the member list.
     pub roster_etag: String,
     /// The member list, when the hub sent one.
@@ -227,6 +239,29 @@ pub(crate) fn parse_roster_node(node: &Node) -> Result<Roster, WireError> {
     Ok(Roster {
         members: members.iter().filter_map(read_member).collect(),
     })
+}
+
+/// Read `in_game` (`docs/CONTRACT.md` §3.3): a wrong shape is `None`, an entry out of bounds is
+/// skipped, and a `character` of the wrong type is left out.
+pub(crate) fn parse_in_game(node: &Node) -> Option<Vec<InGame>> {
+    let Node::Array(items) = node else { return None };
+    Some(
+        items
+            .iter()
+            .filter_map(|n| {
+                let Node::Object(e) = n else { return None };
+                let member = jsonio::str_field(e, "member").ok()??;
+                let character = jsonio::str_field(e, "character")
+                    .ok()
+                    .flatten()
+                    .filter(|c| !c.is_empty() && c.len() <= MAX_FIELD_BYTES);
+                (!member.is_empty() && member.len() <= MAX_MEMBER_NAME).then(|| InGame {
+                    member: member.to_owned(),
+                    character: character.map(str::to_owned),
+                })
+            })
+            .collect(),
+    )
 }
 
 fn read_member(m: &Node) -> Option<RosterMember> {
@@ -324,6 +359,27 @@ mod tests {
         })
         .expect("serialises");
         assert_eq!(String::from_utf8(b).expect("utf8"), r#"{"v":1,"game_running":false}"#);
+    }
+
+    #[test]
+    fn in_game_is_read_leniently() {
+        let read = |raw: &str| parse_in_game(&jsonio::parse(raw.as_bytes()).expect("json"));
+        let g = |m: &str, c: Option<&str>| InGame {
+            member: m.into(),
+            character: c.map(Into::into),
+        };
+        assert_eq!(read("[]"), Some(vec![]));
+        assert_eq!(read("5"), None);
+        assert_eq!(read("null"), None);
+        let long = "a".repeat(MAX_MEMBER_NAME + 1);
+        let long_char = "c".repeat(MAX_FIELD_BYTES + 1);
+        let raw = format!(
+            r#"[{{"member":"A","character":"T"}},{{"member":"B"}},{{"member":"C","character":5}},{{"member":"D","character":"{long_char}"}},{{"member":"{long}"}},{{"member":5}},7]"#
+        );
+        assert_eq!(
+            read(&raw),
+            Some(vec![g("A", Some("T")), g("B", None), g("C", None), g("D", None)])
+        );
     }
 
     #[test]

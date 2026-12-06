@@ -46,7 +46,7 @@
       },
       "response": {
         "status": 200,
-        "body": "{\"ok\":true,\"member\":\"Anna\",\"server_time\":\"2026-11-13T20:00:00Z\",\"roster_etag\":\"0000000000000001\",\"roster\":{\"members\":[]}}"
+        "body": "{\"ok\":true,\"member\":\"Anna\",\"server_time\":\"2026-11-13T20:00:00Z\",\"roster_etag\":\"0000000000000001\",\"in_game\":[],\"roster\":{\"members\":[]}}"
       }
     }
   ]

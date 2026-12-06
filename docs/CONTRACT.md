@@ -276,6 +276,7 @@ Answer, 200:
   "accepted": 1,
   "ignored": [ { "name": "Xx", "reason": "unknown class" } ],
   "roster_etag": "d41a07c2e9b3f610",
+  "in_game": [ { "member": "Anna", "character": "Thrallina" } ],
   "roster": { "members": [ { "name": "Anna", "characters": [
     { "name": "Thrallina", "class": "Shaman", "level": 23, "main": true } ] } ] }
 }
@@ -286,7 +287,8 @@ Answer, 200:
 | `member` | the display name the device is linked to |
 | `accepted` | how many of the uploaded characters the hub stored |
 | `ignored` | at most 10 uploaded characters the hub did not store, each with a reason; `[]` when there are none |
-| `roster_etag` | 16 lowercase hex naming the current member list; it changes exactly when the list does |
+| `roster_etag` | 16 lowercase hex naming the current member list; it changes exactly when the list does. A companion may leave it out of a request to get the list again; the app and the headless program do so on their first sync after they start |
+| `in_game` | who is in game now, by the rule at the end of this section: `[]` when nobody; sent on every 200, outside `roster` and `roster_etag`. Missing means the hub does not say (an older hub), not that nobody is. `member` equals a roster `name` byte for byte, at most 160 bytes; `character`, at most 64 bytes, is left out when the hub knows none and is the most recently recorded character (SavedVariables is written at logout and reload), not necessarily the one played now. A reader skips an entry whose `member` is out of bounds, leaves out a `character` that is or has the wrong type, treats an `in_game` of the wrong shape as missing, and never fails a sync over it |
 | `roster` | the member list, omitted when the request's `roster_etag` already names it |
 
 `accepted` and `ignored` are present exactly when the request carried `characters`.
@@ -429,3 +431,8 @@ the PC is linked and deleted by `service remove` and `remove`; it asks `systemct
 unit's state and nothing else of the system. It has no program folder: it never copies itself and
 runs from where it was put, which `remove` leaves alone. Its member list is the
 `ForeverFriendsData` folder above.
+
+The tray app (`companion-app/app`) keeps the same config folder and files, without the unit:
+`$XDG_CONFIG_HOME/forever-friends` on Linux, `%LOCALAPPDATA%\ForeverFriends` on Windows and
+`~/Library/Application Support/forever-friends` on macOS (the Go program's paths). One loop runs
+per PC: whichever program holds `run.lock` in that folder syncs, and the other waits.
