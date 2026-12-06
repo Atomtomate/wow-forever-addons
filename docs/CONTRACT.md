@@ -409,7 +409,12 @@ how long it lasted, without saying whose PC saw it.
 
 Of the game's files the companion reads one per account, `SavedVariables/ForeverFriends.lua`,
 and it writes only inside `Interface/AddOns/ForeverFriends` and
-`Interface/AddOns/ForeverFriendsData`. To know whether the game runs it looks at which programs
-are running, and at nothing inside them. Outside the game folder it keeps its own config folder
+`Interface/AddOns/ForeverFriendsData`, creating `Interface/AddOns` if it is missing. To know
+whether the game runs it looks at which programs are running, and at nothing inside them; on
+Linux that means, per process, the executable path and short name, and only for a Wine or Proton
+loader process or a name match, the first command-line argument (it reads at most the first
+4 KiB of the command line and keeps only the part before the first NUL, discarding everything
+after it, since later arguments may carry launcher tokens) and the working folder; nothing of it
+is stored, logged or sent. Outside the game folder it keeps its own config folder
 (the key, the hub's address, its state and a small log), its own program folder, and its
 autostart entry.

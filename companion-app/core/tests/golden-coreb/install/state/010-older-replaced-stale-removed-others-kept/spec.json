@@ -1,0 +1,25 @@
+{
+  "toc": "## Interface: 16001\n## Version: 0.2.0\n## OptionalDeps: ForeverFriendsData\n# comment\nCore.lua\n",
+  "files": {
+    "Core.lua": "new-Core.lua"
+  },
+  "before": [
+    {
+      "path": "ForeverFriends/Core.lua",
+      "content": "old-Core.lua"
+    },
+    {
+      "path": "ForeverFriends/Old.lua",
+      "content": "x"
+    },
+    {
+      "path": "ForeverFriends/ForeverFriends.toc",
+      "content": "## Interface: 16001\n## Version: 0.1.0\n## OptionalDeps: ForeverFriendsData\n# comment\nCore.lua\nOld.lua\n"
+    },
+    {
+      "path": "ForeverFriends/notes.txt",
+      "content": "mine"
+    }
+  ],
+  "confirm": null
+}

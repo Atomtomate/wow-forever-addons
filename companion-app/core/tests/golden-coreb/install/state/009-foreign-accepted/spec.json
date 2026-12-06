@@ -1,0 +1,17 @@
+{
+  "toc": "## Interface: 16001\n## Version: 0.1.0\n## OptionalDeps: ForeverFriendsData\n# comment\nCore.lua\n",
+  "files": {
+    "Core.lua": "new-Core.lua"
+  },
+  "before": [
+    {
+      "path": "ForeverFriends/other.lua",
+      "content": "x"
+    },
+    {
+      "path": "ForeverFriends/mine.txt",
+      "content": "m"
+    }
+  ],
+  "confirm": true
+}

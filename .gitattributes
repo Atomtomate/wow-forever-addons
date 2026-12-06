@@ -1,2 +1,7 @@
 # Test data is compared byte for byte; git must never rewrite its line endings.
 companion/**/testdata/** -text
+# The embedded addon files are compiled into the companion; every builder must get the same bytes.
+addons/ForeverFriends/*.toc -text
+addons/ForeverFriends/*.lua -text
+# The vectors for the companion core are compared byte for byte; their folder also says so itself.
+companion-app/core/tests/golden-coreb/** -text

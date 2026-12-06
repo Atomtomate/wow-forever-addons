@@ -1,0 +1,2 @@
+# The vectors are compared byte for byte and hold CR and LF on purpose: git must not rewrite them.
+* -text

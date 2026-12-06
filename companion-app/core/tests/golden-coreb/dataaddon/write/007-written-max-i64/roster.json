@@ -1,0 +1,16 @@
+{
+  "written": 0,
+  "members": [
+    {
+      "name": "Anna",
+      "characters": [
+        {
+          "name": "T",
+          "class": "Shaman",
+          "level": 23,
+          "main": false
+        }
+      ]
+    }
+  ]
+}
