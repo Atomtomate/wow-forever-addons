@@ -252,11 +252,17 @@ fn setup(c: &mut Ctx<'_>, o: &Opts) -> u8 {
                 );
             }
             say!(c, "{}", d.addon);
-            say!(
-                c,
-                "Set up. Start it in the background with: {} service install",
-                c.exe.display()
-            );
+            let start = if cfg!(target_os = "linux") {
+                "Start it in the background with"
+            } else {
+                "Start it with"
+            };
+            let verb = if cfg!(target_os = "linux") {
+                "service install"
+            } else {
+                "run"
+            };
+            say!(c, "Set up. {start}: {} {verb}", c.exe.display());
             0
         }
         Err(e @ service::SetUpError::Game) => {
@@ -307,7 +313,11 @@ fn run(c: &mut Ctx<'_>) -> u8 {
             0
         }
         Stopped::NotLinked => {
-            say!(c, "This PC is not linked. Run setup first.");
+            say!(
+                c,
+                "This PC is not linked (no settings in {}). Run setup first.",
+                c.dir_path.display()
+            );
             1
         }
         Stopped::Unusable(why) => {
