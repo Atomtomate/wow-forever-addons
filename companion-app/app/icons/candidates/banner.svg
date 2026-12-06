@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- Candidate B, "Campfire banner": a swallow-tailed standard in deep teal with a gold
-       border, a campfire as its charge: the group gathering. Original drawing. -->
-  <rect x="6" y="4" width="52" height="6" rx="3" fill="#c9a14a"/>
-  <path d="M11 10h42v49L32 49 11 59z" fill="#1d4b57" stroke="#c9a14a" stroke-width="3.5" stroke-linejoin="round"/>
-  <path d="M32 15c6 7 10 11 8.5 18.5C39.5 38 36 40.5 32 40.5S24.5 38 23.5 33.5C22.5 28 26 25 27.5 20.5c1.5 3.5 2.5 4.5 4 6 1-3.5 1-7 .5-11.5z" fill="#f2a33a"/>
-  <path d="M32 27c3 3.5 4.5 6 3.5 9-.6 2-2 3-3.5 3s-3-1-3.5-3c-.7-2.5 1-4.5 2-6 .5 1.5 1 2 1.5 2.5.3-1.8.3-3.5 0-5.5z" fill="#ffd77a"/>
-  <path d="M21 45.5l22-6M21 39.5l22 6" stroke="#c9a14a" stroke-width="4" stroke-linecap="round"/>
-</svg>

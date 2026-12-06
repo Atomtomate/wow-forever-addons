@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- Candidate A, "Friendship crest": a heater shield in deep crimson with an aged-gold rim,
-       charged with two conjoined gold rings. Original; heraldry's shapes, no game crest. -->
-  <path d="M7 5h50v25c0 16-12 25.5-25 30C19 55.5 7 46 7 30z" fill="#7a1f2b" stroke="#c9a14a" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M12.5 10h39v20c0 12.5-9 20.5-19.5 24.5C21.5 50.5 12.5 42.5 12.5 30z" fill="none" stroke="#5a1520" stroke-width="1.5"/>
-  <circle cx="39" cy="29" r="8.5" fill="none" stroke="#e8c56a" stroke-width="4"/>
-  <circle cx="25" cy="29" r="8.5" fill="none" stroke="#e8c56a" stroke-width="4"/>
-</svg>

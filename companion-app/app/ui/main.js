@@ -101,7 +101,7 @@
     panel.textContent = "";
     if (view.state === "starting") { return loading(panel); }
     if (view.state === "elsewhere") {
-      return picture(panel, "art-rings", "Already running",
+      return picture(panel, "art-sign", "Already running",
         "The companion already runs in the background on this PC. This window will take over when it stops.");
     }
     if (!view.rows.length) {
@@ -131,7 +131,7 @@
 
   function form(panel, view) {
     var alert = null;
-    picture(panel, "art-rings", "Welcome to Forever Friends",
+    picture(panel, "art-sign", "Welcome to Forever Friends",
       "Link this PC to your group’s site once, and you will see who is in game.");
     if (view.note) {
       alert = add(panel, "div", "alert", "");

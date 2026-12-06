@@ -35,11 +35,13 @@ Linux (the Steam Deck uses the headless program, D10).
 
 ## The look
 
-**Direction: "warm evening".** A calm, friendly small program, not a gamer overlay: paper and ink
-neutrals (warm off-white in light, warm near-black in dark, following the system), amber as the
+**Direction: "the tavern".** A calm, friendly small program with a fantasy-inn feel, not a gamer
+overlay or a raid tool: paper and ink neutrals (warm off-white in light, warm near-black in dark,
+following the system), aged gold as the
 one identity colour (buttons, the selected tab), green only for someone in game. The system's
 font (Segoe UI Variable on Windows), 14 px body on a 4 px spacing grid, 10 px rounded cards with
-hairline borders. Pictures are the app's two linked rings and a moon over an empty bench, nothing
+hairline borders. The mark is a tavern sign with a tankard engraved with an infinity sign (chosen by the owner
+2026-12-06); pictures are that sign and a moon over an empty bench, nothing
 from the game. Carry it on; do not add a second style.
 
 - **Structure.** Before the PC is linked the window is the setup flow alone. Afterwards a bar of
@@ -157,8 +159,8 @@ here has been seen on a real display: the pictures are Chromium on Linux.
 
 | # | Do this | You should see |
 |---|---------|----------------|
-| L1 | Find the tray icon at 100 % scale with the taskbar dark (Settings, Personalization, Colors, "Choose your mode": Dark), then Light. | Two linked rings, amber and cream, on a small dark plum square, sharp and readable on both taskbars; not a blurry scaled-down picture. |
-| L2 | Open the window in light mode, then switch Windows to dark mode with it open. | Warm off-white with amber **Connect** / tabs in light; warm near-black with lighter amber in dark; it follows the switch at once (close and reopen if not, and write that down). Text in Segoe UI. |
+| L1 | Find the tray icon at 100 % scale with the taskbar dark (Settings, Personalization, Colors, "Choose your mode": Dark), then Light. | A round wooden sign with a gold rim and a foaming tankard (the infinity on it shows from 125 %), sharp and readable on both taskbars; not a blurry scaled-down picture. |
+| L2 | Open the window in light mode, then switch Windows to dark mode with it open. | Warm off-white with aged-gold **Connect** / tabs in light; warm near-black with lighter gold in dark; it follows the switch at once (close and reopen if not, and write that down). Text in Segoe UI. |
 | L3 | Display scale 125 %, 150 %, 200 % (Settings, System, Display); look at the window, the tray icon and the taskbar or Alt+Tab icon each time. | Everything sharp, nothing cut off or overlapping; the window grows with the scale. Resize the window by its edge: the list scrolls, nothing breaks. (Set the scale back.) |
 | L4 | Keyboard only: press Tab through the setup form (or, once linked, the tabs), then the arrow keys on a tab. | A clear ring on the focused thing only; the arrow keys move between **Friends** and **Settings**; Enter in a field presses **Connect**. No ring after a mouse click. |
 | L5 | Once linked: **Settings**, flip "Start with Windows"; then open the tray menu. | The menu's check mark matches the switch. Flip it in the menu, open **Settings** again: the switch matches. |

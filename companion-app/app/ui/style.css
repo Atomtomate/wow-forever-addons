@@ -1,4 +1,4 @@
-/* Forever Friends: "warm evening". Paper and ink neutrals, amber as the one identity colour,
+/* Forever Friends: "the tavern". Paper and ink neutrals, aged gold as the one identity colour,
    green only for someone in game. The system's font and light or dark setting. The vocabulary
    below (bar, tabs, view, label, card, row, badge, avatar, alert, field, button, switch, state)
    is what a new view is built from; README.md, "The look". */
@@ -11,16 +11,16 @@
   --text: #1f1b17;
   --text-2: #615a52;
   --line: #e5e0d9;
-  --accent: #a64b12;
-  --accent-hover: #8e3f0e;
+  --accent: #8a6420;
+  --accent-hover: #74531a;
   --on-accent: #ffffff;
-  --accent-soft: #fbebdc;
-  --on-soft: #8a3c0b;
+  --accent-soft: #f5ead2;
+  --on-soft: #6e4f14;
   --presence: #1f8a4c;
   --danger: #b3261e;
   --danger-soft: #fce9e7;
-  --ink-warm: #eba53a;
-  --ink-cool: #6e5ca8;
+  --ink-warm: #c9a14a;
+  --ink-cool: #6b4429;
   --ink-line: #d9d2c8;
   --shadow: 0 1px 2px rgb(60 40 20 / 0.06);
 
@@ -30,7 +30,7 @@
   --radius-s: 6px;
 }
 
-/* Dark: the same roles, warm near-black surfaces and a lighter amber that carries dark text. */
+/* Dark: the same roles, warm near-black surfaces and a lighter gold that carries dark text. */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
@@ -40,16 +40,16 @@
     --text: #f3efea;
     --text-2: #b5ada3;
     --line: #38322d;
-    --accent: #f2a65a;
-    --accent-hover: #f7b878;
-    --on-accent: #1f1206;
-    --accent-soft: #3b2a1b;
-    --on-soft: #f7c08a;
+    --accent: #e0b65a;
+    --accent-hover: #ecc777;
+    --on-accent: #1f1606;
+    --accent-soft: #3a2f1a;
+    --on-soft: #ecc777;
     --presence: #52c785;
     --danger: #f2b8b5;
     --danger-soft: #3c201e;
-    --ink-warm: #f2b03d;
-    --ink-cool: #a796e0;
+    --ink-warm: #e8c56a;
+    --ink-cool: #9a6a44;
     --ink-line: #48413a;
     --shadow: none;
   }
