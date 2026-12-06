@@ -2,8 +2,8 @@
 
 World of Warcraft: Forever addons for a friend group of 5–15. `README.md` is the manual,
 `docs/RESEARCH.md` the research with sources, `docs/DECISIONS.md` the decisions,
-`docs/IDEAS.md` the backlog, `docs/HANDOFF.md` what the last session left in flight — read it
-first. The group's community site is `Atomtomate/wow-forever-hub`; its CLAUDE.md's working
+`docs/IDEAS.md` the backlog, `docs/FEATURES.md` the full features (never dropped; read it when
+planning), `docs/HANDOFF.md` what the last session left in flight — read it first. The group's community site is `Atomtomate/wow-forever-hub`; its CLAUDE.md's working
 style applies here too (lightweight, decisions written down, the owner merges).
 
 ## Facts that do not move until the client proves otherwise
