@@ -7,6 +7,10 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::time::Duration;
 
+/// How long the test server waits on a client before it gives up: well past the 5 s the client
+/// allows itself, so the server never closes first while the client still reads.
+const SERVER_BACKSTOP: Duration = Duration::from_secs(60);
+
 /// Serve one raw answer to one connection; returns the address and the request head it saw.
 fn serve(answer: Vec<u8>) -> (String, std::thread::JoinHandle<String>) {
     serve_with(answer, true)
@@ -19,7 +23,11 @@ fn serve_with(answer: Vec<u8>, read_request: bool) -> (String, std::thread::Join
     let addr = format!("127.0.0.1:{}", l.local_addr().expect("addr").port());
     let h = std::thread::spawn(move || {
         let (mut c, _) = l.accept().expect("accept");
-        c.set_read_timeout(Some(Duration::from_secs(2))).expect("timeout");
+        // Only a backstop for a client that hangs, longer than the client's own timeout. A short
+        // one broke the 4 MiB answers on Windows: there a receive that times out leaves the
+        // socket unusable, and closing it then can reset a connection the client is still
+        // reading, which drops the answer it has not read yet ("Peer disconnected").
+        c.set_read_timeout(Some(SERVER_BACKSTOP)).expect("timeout");
         // Read the whole request, body included: closing a socket that still holds unread data
         // sends a reset, which the client would see as "Peer disconnected" instead of the answer.
         let mut seen = Vec::new();
@@ -110,20 +118,16 @@ fn error_statuses_are_answers_with_their_body() {
 #[test]
 fn a_long_body_is_refused() {
     let (addr, h) = serve(http("200 OK", "", &vec![b' '; MAX_ANSWER_BYTES + 1]));
-    assert!(matches!(
-        post(&format!("http://{addr}/api")),
-        Err(TransportError::TooLarge)
-    ));
+    let got = post(&format!("http://{addr}/api"));
+    assert!(matches!(got, Err(TransportError::TooLarge)), "{got:?}");
     let _ = h.join();
 }
 
 #[test]
 fn a_body_at_the_limit_is_read() {
     let (addr, h) = serve(http("200 OK", "", &vec![b' '; MAX_ANSWER_BYTES]));
-    assert_eq!(
-        post(&format!("http://{addr}/api")).expect("answer").body.len(),
-        MAX_ANSWER_BYTES
-    );
+    let got = post(&format!("http://{addr}/api")).map(|r| r.body.len());
+    assert!(matches!(got, Ok(MAX_ANSWER_BYTES)), "{got:?}");
     let _ = h.join();
 }
 
