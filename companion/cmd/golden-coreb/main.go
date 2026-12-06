@@ -89,6 +89,7 @@ func generate(root string) (files, error) {
 	if err := genInstall(out); err != nil {
 		return nil, err
 	}
+	genGamefind(out)
 	return out, nil
 }
 

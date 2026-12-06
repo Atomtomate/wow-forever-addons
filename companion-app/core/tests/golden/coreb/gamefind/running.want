@@ -1,0 +1,24 @@
+games/_forever_	0	other/x|games/_forever_/Wow.exe	1
+games/_forever_	0	games/_forever_x/Wow.exe|games/_forever_	0
+games/_forever_	0	games/_FOREVER_/Wow.exe	0
+games/_forever_	1	games/_FOREVER_/Wow.exe	1
+games/_forever_	1		0
+games/_forever_	0		0
+games/_forever_	0	games/_forever_/sub/dir/x	1
+games/_forever_	0	games//_forever_//Wow.exe	1
+games/_forever_	0	games/x/../_forever_/Wow.exe	1
+games/_forever_/	0	games/_forever_/Wow.exe	1
+games/_forever_	0	/games/_forever_/Wow.exe	0
+/games/_forever_	0	/games/_forever_/Wow.exe	1
+/games/_forever_	0	/games/_forever_	0
+/games/_forever_	0	/games/_forever_/	0
+/games/_forever_	0	/games/_forever_/..	0
+/games/_forever_	0	/games/_forever_ x/Wow.exe	0
+/games/_forever_	1	/GAMES/_Forever_/WOW.EXE	1
+/games/_forever_	0	/GAMES/_Forever_/WOW.EXE	0
+/games/_forever_	0	/proc/1/exe|/usr/bin/bash|/games/_forever_/Wow.exe	1
+/home/deck/_forever_	0	/home/deck/_forever_notes/Wow.exe	0
+/	0	/bin/sh	0
+.	0	./x	0
+a	0	a/b	1
+a	0	a	0
