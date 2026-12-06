@@ -1,5 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="224" fill="#2f3f73"/>
-  <circle cx="400" cy="512" r="236" fill="none" stroke="#f4b942" stroke-width="84"/>
-  <circle cx="624" cy="512" r="236" fill="none" stroke="#eef2ff" stroke-width="84"/>
+  <!-- Forever Friends app icon: two linked rings on an evening plate. Drawn by hand for this
+       repository; see companion-app/ASSETS.md. The small sizes come from tray.svg. -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#433766"/>
+      <stop offset="1" stop-color="#2a2245"/>
+    </linearGradient>
+    <clipPath id="under">
+      <circle cx="512" cy="701" r="110"/>
+    </clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#plate)"/>
+  <circle cx="624" cy="512" r="216" fill="none" stroke="#fbf3e4" stroke-width="92"/>
+  <circle cx="400" cy="512" r="216" fill="none" stroke="#f2b03d" stroke-width="92"/>
+  <!-- The cream ring passes over the amber one at the bottom crossing, so the two interlock. -->
+  <circle cx="624" cy="512" r="216" fill="none" stroke="#fbf3e4" stroke-width="92" clip-path="url(#under)"/>
 </svg>

@@ -47,7 +47,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::get_view,
             commands::connect,
-            commands::pick_folder
+            commands::pick_folder,
+            commands::get_autostart,
+            commands::set_autostart
         ])
         .setup(|app| {
             platform::apply_activation_policy(app);

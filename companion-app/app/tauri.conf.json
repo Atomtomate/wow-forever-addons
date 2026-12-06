@@ -12,12 +12,14 @@
         "title": "Forever Friends",
         "create": false,
         "visible": false,
-        "width": 420,
-        "height": 480,
-        "resizable": false,
+        "width": 440,
+        "height": 560,
+        "minWidth": 400,
+        "minHeight": 440,
+        "resizable": true,
         "maximizable": false,
         "center": true,
-        "backgroundColor": "#1d2433"
+        "backgroundColor": "#1c1917"
       }
     ],
     "security": {

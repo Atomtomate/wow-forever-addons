@@ -2,6 +2,13 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+**Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "warm evening"
+(`companion-app/README.md`, "The look"), new icons from two SVGs (`companion-app/ASSETS.md`),
+tabs once linked (Friends, Settings) and the autostart switch in Settings, shared with the tray
+menu. Pictures of every state: `docs/screenshots/companion-app/`. **Verify:** the owner runs
+"Verify the look on the PC" (L1 to L7) in `companion-app/README.md`; nothing has been seen on a
+real Windows display. The next view (own characters, addons, updates) is one more tab.
+
 **This session (`companion-app/tray-window`):** the owner asked for "a small gui up and running
 soon that shows who is online with which character". The window now lists who is in game, with
 setup and linking inside it, on the core's one `service::run` that the headless program also

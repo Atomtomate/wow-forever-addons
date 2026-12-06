@@ -1,23 +1,57 @@
+/* Forever Friends: "warm evening". Paper and ink neutrals, amber as the one identity colour,
+   green only for someone in game. The system's font and light or dark setting. The vocabulary
+   below (bar, tabs, view, label, card, row, badge, avatar, alert, field, button, switch, state)
+   is what a new view is built from; README.md, "The look". */
+
 :root {
-  color-scheme: light dark;
-  --bg: #f4f6fb;
-  --card: #ffffff;
-  --text: #1d2433;
-  --muted: #5d6679;
-  --line: #d8deea;
-  --accent: #3b5bdb;
-  --accent-text: #ffffff;
+  color-scheme: light;
+  --bg: #f6f4f1;
+  --surface: #ffffff;
+  --sunk: #efebe6;
+  --text: #1f1b17;
+  --text-2: #615a52;
+  --line: #e5e0d9;
+  --accent: #a64b12;
+  --accent-hover: #8e3f0e;
+  --on-accent: #ffffff;
+  --accent-soft: #fbebdc;
+  --on-soft: #8a3c0b;
+  --presence: #1f8a4c;
+  --danger: #b3261e;
+  --danger-soft: #fce9e7;
+  --ink-warm: #eba53a;
+  --ink-cool: #6e5ca8;
+  --ink-line: #d9d2c8;
+  --shadow: 0 1px 2px rgb(60 40 20 / 0.06);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, "SF Mono", monospace;
+  --radius: 10px;
+  --radius-s: 6px;
 }
 
+/* Dark: the same roles, warm near-black surfaces and a lighter amber that carries dark text. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1d2433;
-    --card: #262f43;
-    --text: #e8ecf5;
-    --muted: #a3adc2;
-    --line: #36415a;
-    --accent: #748ffc;
-    --accent-text: #11172a;
+    color-scheme: dark;
+    --bg: #1c1917;
+    --surface: #262220;
+    --sunk: #161412;
+    --text: #f3efea;
+    --text-2: #b5ada3;
+    --line: #38322d;
+    --accent: #f2a65a;
+    --accent-hover: #f7b878;
+    --on-accent: #1f1206;
+    --accent-soft: #3b2a1b;
+    --on-soft: #f7c08a;
+    --presence: #52c785;
+    --danger: #f2b8b5;
+    --danger-soft: #3c201e;
+    --ink-warm: #f2b03d;
+    --ink-cool: #a796e0;
+    --ink-line: #48413a;
+    --shadow: none;
   }
 }
 
@@ -26,65 +60,351 @@
 html, body { margin: 0; height: 100%; }
 
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  font: 14px/1.43 var(--font);
   background: var(--bg);
   color: var(--text);
-  /* Chrome is not selectable, like a native window; the path is (see .value). */
+  -webkit-font-smoothing: antialiased;
+  /* Chrome is not selectable, like a native window; values are (.value, inputs). */
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
 }
 
-main { padding: 20px 24px; }
+[hidden] { display: none !important; }
 
-h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
-h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-.note { margin: 0 0 16px; color: var(--muted); }
+.icon { width: 20px; height: 20px; flex: none; }
 
-ul { list-style: none; margin: 0 0 16px; padding: 0; }
+/* The bar and its tabs: one row of views; a fourth or fifth view is one more button. */
+.bar { flex: none; padding: 8px 12px 0; border-bottom: 1px solid var(--line); }
 
-li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
+.tabs { display: flex; gap: 4px; }
 
-.dim { color: var(--muted); }
-
-label { display: block; margin: 0 0 12px; color: var(--muted); user-select: text; -webkit-user-select: text; }
-
-input {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  font: inherit;
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px 8px;
-  cursor: text;
-}
-
-button {
-  font: inherit;
-  color: var(--accent-text);
-  background: var(--accent);
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 10px;
   border: 0;
-  border-radius: 6px;
-  padding: 6px 12px;
-  margin: 0 8px 0 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  font: inherit;
+  color: var(--text-2);
+  background: transparent;
   cursor: pointer;
 }
 
-button.quiet { color: var(--accent); background: transparent; border: 1px solid var(--line); }
+.tab:hover { color: var(--text); background: var(--sunk); }
 
-button:disabled { opacity: 0.6; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
 
-.code { font-size: 32px; font-weight: 600; letter-spacing: 0.08em; margin: 8px 0; user-select: text; -webkit-user-select: text; }
-.address { word-break: break-all; color: var(--muted); user-select: text; -webkit-user-select: text; cursor: text; }
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+main { flex: 1; overflow-y: auto; }
+
+.view { padding: 16px 20px 24px; animation: appear 140ms ease-out; }
+
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+
+h1 { margin: 0 0 4px; font-size: 20px; line-height: 28px; font-weight: 600; }
+
+p { margin: 0 0 12px; }
+
+.lead { color: var(--text-2); }
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+.label:first-child { margin-top: 0; }
+
+.count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--on-soft);
+  background: var(--accent-soft);
+}
+
+.card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; }
+
+.row + .row { border-top: 1px solid var(--line); }
+
+label.row { cursor: pointer; }
+
+.grow { flex: 1; min-width: 0; }
+
+.title, .sub { display: block; }
+
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.title { font-weight: 600; }
+
+.sub { font-size: 13px; color: var(--text-2); }
+
+.sub.live { color: var(--presence); }
+
+.fine { margin: 16px 2px 0; font-size: 12px; color: var(--text-2); }
+
+/* A round mark at the start of a row: a friend's initial, or a state. */
+.avatar, .badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  font-weight: 600;
+}
+
+.badge.ok { color: var(--presence); background: color-mix(in srgb, var(--presence) 14%, transparent); }
+
+.badge.info { color: var(--on-soft); background: var(--accent-soft); }
+
+.avatar.live::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--presence);
+}
+
+/* Eight calm tints for initials, chosen by name; they say nothing about the game. */
+.hue-0 { background: #f6dfc6; color: #7a3f0e; }
+.hue-1 { background: #dfe7f7; color: #2c4a86; }
+.hue-2 { background: #dcefe3; color: #23613d; }
+.hue-3 { background: #f3dde6; color: #84304f; }
+.hue-4 { background: #e6e0f5; color: #4d3a8a; }
+.hue-5 { background: #f4ecc8; color: #6b5510; }
+.hue-6 { background: #d9eef0; color: #1f5f66; }
+.hue-7 { background: #ebe3da; color: #5c4a3a; }
+
+@media (prefers-color-scheme: dark) {
+  .hue-0 { background: #4a3220; color: #f6cfa4; }
+  .hue-1 { background: #26324a; color: #b7c9f2; }
+  .hue-2 { background: #213a2b; color: #a9dcbb; }
+  .hue-3 { background: #45262f; color: #f0b5ca; }
+  .hue-4 { background: #332b4d; color: #cbbef3; }
+  .hue-5 { background: #3f3718; color: #ecd98c; }
+  .hue-6 { background: #1e3b3e; color: #a5dbe0; }
+  .hue-7 { background: #3a3129; color: #dccbb9; }
+}
+
+/* A centred picture with a few words: before setup, an empty list, another copy running. */
+.state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px 12px 4px; }
+
+.state .art { width: 120px; height: 80px; margin-bottom: 12px; }
+
+.state p { max-width: 320px; color: var(--text-2); }
+
+.alert {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  color: var(--text);
+  background: var(--danger-soft);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.alert .icon { color: var(--danger); }
+
+.field { display: block; margin: 0 0 16px; }
+
+.field-name { display: block; margin-bottom: 6px; font-weight: 600; }
+
+.field small { display: block; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+
+.inline { display: flex; align-items: center; gap: 8px; }
+
+input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--text-2);
+  border-radius: var(--radius-s);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+input[type="text"]:focus { outline: none; border-bottom: 2px solid var(--accent); }
+
+button.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+button.button:hover { background: var(--accent-hover); }
+
+button.button.quiet { font-weight: 400; color: var(--text); background: var(--surface); border-color: var(--line); }
+
+button.button.quiet:hover { background: var(--sunk); }
+
+button.button:disabled { opacity: 0.55; cursor: default; }
+
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+/* A switch, built on a real checkbox so keyboard and screen readers know it. */
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 40px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  border: 1px solid var(--text-2);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 120ms;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition: transform 120ms;
+}
+
+.switch:checked { border-color: var(--accent); background: var(--accent); }
+
+.switch:checked::before { background: var(--on-accent); transform: translateX(20px); }
+
+/* Linking: the code in large, the address to open, and a quiet "waiting". */
+.steps { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: step; }
+
+.steps li { display: flex; gap: 12px; margin-bottom: 12px; counter-increment: step; }
+
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-soft);
+  background: var(--accent-soft);
+}
+
+.address {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  font-size: 13px;
+  word-break: break-all;
+  background: var(--sunk);
+}
+
+.code {
+  margin: 4px 0 0;
+  font: 600 28px/1.2 var(--mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+  padding: 14px;
+}
+
+.value { user-select: text; -webkit-user-select: text; cursor: text; }
+
+.wait { display: flex; align-items: center; gap: 10px; color: var(--text-2); }
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Placeholder rows while the first list is on its way. */
+.skeleton { display: block; height: 10px; border-radius: 5px; background: var(--line); animation: pulse 1.4s ease-in-out infinite; }
+
+.skeleton.short { width: 40%; margin-top: 8px; }
+
+.avatar.skeleton { height: 32px; border-radius: 50%; }
+
+@keyframes pulse { 50% { opacity: 0.5; } }
+
+/* Keyboard focus is always visible; the mouse leaves no ring. */
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.tab:focus-visible { outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Windows high contrast: let the system colours through, keep shapes readable. */
+@media (forced-colors: active) {
+  .tab[aria-selected="true"]::after, .switch:checked { background: Highlight; }
+  .card, .badge, .avatar, .count { border: 1px solid CanvasText; }
+}
