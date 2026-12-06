@@ -1,4 +1,4 @@
-.PHONY: lint test check golint gotest rslint rstest golden-coreb
+.PHONY: lint test check golint gotest golden golden-coreb rslint rstest
 lint:
 	luacheck addons spec --no-cache
 test:
@@ -9,6 +9,10 @@ golint:
 	GOOS=windows GOARCH=amd64 go vet ./...
 gotest:
 	go test ./...
+# Rewrites every golden vector the Rust core is tested against from the Go implementation: the
+# wire, hub, config, log and link vectors here (companion/internal/golden), and golden-coreb below.
+golden: golden-coreb
+	GOLDEN_WRITE=1 go test -count=1 ./companion/internal/golden
 check: lint test golint gotest
 rslint:
 	cd companion-app && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings

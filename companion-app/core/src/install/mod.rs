@@ -15,8 +15,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::atomic_file;
 use crate::pathx::{fold, resolve_ci};
-use crate::pending_atomic as atomic_file;
 
 pub use toc::{Toc, TocError, compare_versions, parse_toc};
 

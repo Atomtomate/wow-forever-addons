@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use crate::atomic_file;
 use crate::pathx::resolve_ci;
-use crate::pending_atomic as atomic_file;
-use crate::pending_wire::Roster;
+use crate::wire::Roster;
 
 /// The addon folder this module owns inside `AddOns`.
 pub const FOLDER_NAME: &str = "ForeverFriendsData";

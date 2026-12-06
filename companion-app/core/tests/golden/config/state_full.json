@@ -1,0 +1,13 @@
+{
+ "v": 1,
+ "seq": 7,
+ "uploaded": {
+  "Z": "3",
+  "a": "1",
+  "b\u003ck\u003e": "2",
+  "é": "4"
+ },
+ "roster_etag": "0000000000000001",
+ "roster_hash": "abc",
+ "revoked": true
+}

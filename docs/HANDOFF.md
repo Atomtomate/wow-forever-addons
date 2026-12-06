@@ -2,6 +2,9 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+2026-12-06 (core port A session): updated the plan of pieces below for D10, the Steam Deck as
+the first release target. Pieces 2 and 3 now run in parallel, and piece 9 is new.
+
 ## The companion app: the plan of pieces (2026-11-14)
 
 The owner decided that the companion becomes a desktop app in Rust and Tauri 2, tray-first,
@@ -18,15 +21,18 @@ decided scope**: the owner can reorder or cut it.
    notification, an original placeholder icon, a per-user Windows installer, CI on Windows,
    macOS and Linux, and a "Verify on the PC" sheet the owner runs to see the unsigned install
    and the native feel. It adds the `make` targets a Rust change must pass and names them in its
-   pull request; writing them into `CLAUDE.md` and `.claude/agents.local.md` falls to piece 2.
+   pull request; writing them into `CLAUDE.md` and `.claude/agents.local.md` was done by
+   piece 2 (core port A).
    It is a skeleton for the owner's PC, not a release to members, so it may install and
    register autostart ahead of the §5 change that piece 4 or 5 makes. No URL scheme: it
    arrives with piece 8 (D9, decision 6).
-2. **Core port A**: a Rust library crate with no Tauri dependency: the wire formats, request
-   signing, the hub client, config, atomic file writes and the log, proven byte-for-byte against
-   the Go program with golden files generated from it.
-3. **Core port B**: reading SavedVariables, finding the game folder, the embedded addon and its
-   installation, the member list file, the sync loop, telling that the game runs.
+2. **Core port A**, in parallel with piece 3: a Rust library crate with no Tauri dependency:
+   the wire formats, request signing, the hub client, config, atomic file writes, the log, the
+   link flow and a fake hub for tests, proven byte-for-byte against the Go program with golden
+   files generated from it.
+3. **Core port B**, in parallel with piece 2: reading SavedVariables, finding the game folder,
+   the embedded addon and its installation, the member list file, the instance and the
+   platform. The sync loop and telling that the game runs moved to piece 9.
 4. **First-run setup and linking** in the app's window; status in the tray. It or piece 5
    changes `docs/CONTRACT.md` §5 to name the installer folder, the autostart entry, the app's data
    folder and the web view's cache (proposed in the body of the piece 0 pull request), before
@@ -35,16 +41,51 @@ decided scope**: the owner can reorder or cut it.
 5. **Windows release**: the installer, autostart, the release workflow rebuilt for builds per
    operating system, signed with the owner's certificate (D9, decision 1; the certificate
    authority is chosen before this piece); the Go companion, its workflow and `go.mod` removed
-   (D9, decision 4). It builds and signs the release; **the first release that reaches friends
-   waits for piece 8**.
+   (D9, decision 4). The golden vectors under `companion-app/core/tests/golden/` stay as frozen
+   fixtures when Go is removed; `make golden`, the generator `companion/internal/golden/` and
+   the CI drift step go with Go. The `toolchain go1.24.13` line in `go.mod` pins the
+   generator's output, because `net/url` changed in Go 1.24.8. It builds and signs the
+   release; **the first release that reaches friends waits for piece 8**.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
 7. **Updates**: the owner said yes (D9, decision 2); a decision entry with the design and the
-   `docs/CONTRACT.md` change come first, in this piece.
+   `docs/CONTRACT.md` change come first, in this piece. The transport bundles the webpki CA roots
+   (they change only with a new build) and uses rustls's `ring` provider, which upstream has
+   deprecated in favour of `aws-lc-rs`, so updates must refresh both.
 8. **"Connect this PC" link**, with the hub's side and the `docs/CONTRACT.md` §3 change first
    (D9, decision 6). The URL scheme, the confirmation in the app, and whether typing the address
    stays as a fallback. **Order:** after piece 4 and before the first release to friends; it
    is numbered 8 only so that references to the other pieces stay valid. It also adds the scheme
    registration to `docs/CONTRACT.md` §5.
+9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before
+   piece 4 and piece 5; it is numbered 9 only so that references to the other pieces stay
+   valid. A small headless program on the core: the sync loop, a command line with `setup`,
+   `run`, `status` and `remove`, the `systemctl --user` unit, and a diagnostic that prints what
+   the program sees of the game process and folders on a Deck. It also takes "telling that the
+   game runs" from piece 3. What is unverified on the Deck (game detection under Proton,
+   a user service in Game Mode and across a SteamOS update, the Proton prefix path) is written
+   into a "Verify on the Deck" sheet. How the companion and the addon reach the Deck is the
+   installer app's job (another session); the seam is open. The sync loop includes the outage
+   report (D7, job 5), which piece 2 left to it.
+
+   Running piece 9 before pieces 4 and 5 leaves these **open for the owner**:
+   - the `docs/CONTRACT.md` §5 change for the Deck: the user-service unit file and the
+     program copy;
+   - whether "the first release waits for piece 8" applies to the father's Deck;
+   - who builds the Linux release;
+   - "autostart only once linked" (`docs/CONTRACT.md` §3.1 step 4, near line 181), now for the
+     unit;
+   - which D7 job the service is.
+
+   Cancellation: the core cancels only the poll sleep, not an in-flight HTTP call, so
+   `systemctl stop` can wait up to one transport timeout.
+
+**D10 (2026-12-06): the first release target is the father's Steam Deck**, ahead of the Windows
+release. Piece 9 comes before piece 4 and piece 5, and piece 5 follows it.
+
+Still to be done as its own small piece (the coordinator's brief of 2026-12-06, given on the
+owner's go-ahead; not an owner quote): splitting `docs/DECISIONS.md` into one file per decision
+under `docs/decisions/`, as `docs/TOOLING.md` describes ("one file per decision, front matter",
+layout and schema in its Job 2 section, to be built after pull request #5 has merged).
 
 Discord is backlog, not part of the first release.
 
@@ -53,6 +94,23 @@ What this changes in the list below: the tag `v0.1.0` is never pushed and the Go
 Tauri app, and the "Verify on the PC" run is piece 1's sheet. Everything about the addon and the
 hub stands. Still open in D9: the licence file (deferred), macOS notarization, and the open points
 for the pieces.
+
+## What piece 2 found: where the Go reference and the contract disagree (2026-12-06)
+
+The Rust port follows Go in all four. `docs/CONTRACT.md` is unchanged; the owner decides, for
+each, whether the contract or the code moves. `contract:` notes sit at the places in the Rust
+code (`hub.rs`, `link.rs`).
+
+- **`X-FF-Seq` is not capped.** §3.2 (the header table) says at most 15 digits; the client
+  does not cap it.
+- **Adopting a 409's sequence number can move it backwards.** §3.2 says the companion
+  continues from the returned number plus one; Go does that even when the returned number is
+  lower than its own.
+- **Link polling (`wait`) stops on 413 as well as 400.** §3.1 step 4 says every answer other
+  than 200, 400 and 401 is asked again at the same interval, which includes 413; the §3.3 table
+  treats 413 as 400 for a sync.
+- **The device name is trimmed only when cut, and counted in code points.** §3.1 step 2 says
+  `device_name` is cut to 40 characters; it does not say whether the result is trimmed.
 
 ## State on 2026-11-13, still current
 
@@ -114,7 +172,8 @@ the hub update still stand.
    retail share, unverified for Forever.
 4. Then the next work, both marked next in `docs/IDEAS.md`; the owner says which first:
    **macOS and Linux** (the group has Mac and Linux players; in version one they link and upload
-   but never show as in game) and **the addon list per member**.
+   but never show as in game) and **the addon list per member**. Since D10 (2026-12-06) the
+   Steam Deck comes first (piece 9); macOS and the Linux desktop stay in piece 6.
 5. MarketScan's own "Verify in client" list is still open.
 
 ### Decided by the owner on 2026-11-13

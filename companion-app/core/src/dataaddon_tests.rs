@@ -2,7 +2,7 @@
 //! The byte-for-byte comparison with Go's output is `tests/golden_coreb.rs`.
 
 use super::*;
-use crate::pending_wire::{RosterChar, RosterMember};
+use crate::wire::{RosterChar, RosterMember};
 use std::process::Command;
 
 /// The Lua 5.1 interpreter, or `None` (the Lua tests are then skipped, as in the Go package).

@@ -1,0 +1,12 @@
+{
+ "v": 1,
+ "hub": "https://hub.test",
+ "device": "0000000000000011",
+ "device_name": "JULIAN-PC",
+ "game": "",
+ "pending": {
+  "code": "BCDF-HBCD",
+  "expires": 1000600,
+  "interval": 1
+ }
+}

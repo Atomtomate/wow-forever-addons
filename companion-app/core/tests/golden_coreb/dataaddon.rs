@@ -2,7 +2,7 @@
 
 use super::{read, same, sorted, vectors};
 use forever_friends_core::dataaddon;
-use forever_friends_core::pending_wire::{Roster, RosterChar, RosterMember};
+use forever_friends_core::wire::{Roster, RosterChar, RosterMember};
 use std::fs;
 use std::path::PathBuf;
 

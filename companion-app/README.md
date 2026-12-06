@@ -22,7 +22,8 @@ only after it reaches parity.
 - macOS: tray only, no dock icon.
 
 Not here yet: linking to the hub, finding the game, installing addons, updates, code signing,
-the `foreverfriends://` link, macOS and Linux installers. Windows first.
+the `foreverfriends://` link, macOS and Linux installers. The Steam Deck comes first (D10), then
+Windows.
 
 ## Layout
 
@@ -58,8 +59,7 @@ Things to know:
   Wine and Proton rules are expected, not yet observed on a device: see the Steam Deck section.
   No test reads the real process list or home folder; the `/proc` reader takes a root and the
   tests give it a fake tree.
-- `pending_wire` and `pending_atomic` are temporary; piece 2's `wire` and `atomic_file` replace
-  them (their module docs say how).
+- The savedvars, dataaddon and install modules use the core's own `wire` and `atomic_file`.
 
 ## Build and test
 
@@ -68,6 +68,10 @@ Rust 1.90 or newer. On Linux, first install the packages listed as `LINUX_GUI_PA
 
 From the repository root: `make rslint rstest` (format, clippy, tests; not part of `make check`).
 The core crate alone needs no libraries: `cargo test -p forever-friends-core` in `companion-app/`.
+The core's real HTTPS transport is the default `http` feature; `--no-default-features` builds
+without it. The vectors the Go program produced are in `core/tests/golden/` (never edit them by
+hand); `make golden` regenerates them and `core/tests/golden-coreb/` (`make golden-coreb` alone does
+the latter) from Go, and CI fails when either drifts.
 Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no Tauri CLI.
 
 ### Getting the Windows installer

@@ -6,12 +6,28 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+default = ["http"]
+# The real HTTPS transport (`transport::ureq`): blocking, rustls with `ring`, bundled roots.
+http = ["dep:ureq", "dep:rustls"]
+# An in-process fake hub implementing `transport::Transport`, for tests of this and later crates.
+fake-hub = []
+
 [dependencies]
+base64 = "0.23"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
+getrandom = "0.3"
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.10"
+thiserror = "2"
+ureq = { version = "3.6", optional = true, default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
 
 [dev-dependencies]
-serde_json = "1"
+# Integration tests reach `fake_hub` through this self dependency.
+forever-friends-core = { path = ".", features = ["fake-hub"] }
 tempfile = "3"

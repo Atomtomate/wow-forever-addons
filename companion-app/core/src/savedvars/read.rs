@@ -7,7 +7,7 @@ use std::time::UNIX_EPOCH;
 
 use super::parse::{ParseError, Table, Value, parse};
 use crate::pathx::lookup_ci;
-use crate::pending_wire::{Character, MAX_CHARACTERS, MAX_FIELD_BYTES, MAX_SKILLS, Skill};
+use crate::wire::{Character, MAX_CHARACTERS, MAX_FIELD_BYTES, MAX_SKILLS, Skill};
 
 /// The version of the §1 file this reader knows; the sync body's version is another number and
 /// the two change separately.
