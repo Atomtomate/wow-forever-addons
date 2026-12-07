@@ -1,12 +1,17 @@
 name: Release
 # A release is a tag. A "v" tag must be "v" plus the "## Version" line of the addon's .toc: the
 # addon and the Go companion share that one number. A "headless-v" tag must be "headless-v" plus
-# the version in companion-app/Cargo.toml and releases only the headless Linux program (D10).
-# workflow_dispatch builds both and keeps them as run artifacts without publishing anything.
+# the version in companion-app/Cargo.toml and releases only the headless Linux program (D10). An
+# "app-v" tag must be "app-v" plus that same version and releases the unsigned Windows installer of
+# the tray app (D9) as a full release, the only one marked latest: the hub links to
+# releases/latest/download/ForeverFriends-Setup-windows-x64.exe, so the other two never take it.
+# workflow_dispatch builds all three and keeps them as run artifacts without publishing anything.
 on:
   push:
-    tags: ["v*", "headless-v*"]
+    tags: ["v*", "headless-v*", "app-v*"]
   workflow_dispatch:
+env:
+  TAURI_CLI_VERSION: 2.12.4
 permissions:
   contents: write
 jobs:
@@ -45,7 +50,7 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --latest=false
 
   # The Steam Deck's program: static (musl), so it runs on SteamOS without any library from it.
   headless:
@@ -82,4 +87,77 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes "The Forever Friends companion without a window, for Linux x86_64 and the Steam Deck. See companion-app/README.md, On a Steam Deck."
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --latest=false --notes "The Forever Friends companion without a window, for Linux x86_64 and the Steam Deck. See companion-app/README.md, On a Steam Deck."
+
+  # The tray app's unsigned Windows installer (D9, decision 1), built as the installer job in
+  # companion-app.yml builds it. Published under one fixed name so that the hub's link to
+  # releases/latest/download/ForeverFriends-Setup-windows-x64.exe always fetches the newest.
+  app:
+    if: github.ref_type != 'tag' || startsWith(github.ref_name, 'app-v')
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: companion-app
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is app-v plus the workspace version
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1 | tr -d '\r')
+          [ -n "$v" ] || { echo "::error::no version line in companion-app/Cargo.toml"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "app-v$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME is not app-v$v (the version in companion-app/Cargo.toml)"
+            exit 1
+          fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      # The same cache key as companion-app.yml's installer job, so a release reuses its builds.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri.exe
+            ~/.cargo/registry
+            ~/.cargo/git
+            companion-app/target
+          key: cargo-installer-${{ runner.os }}-cli${{ env.TAURI_CLI_VERSION }}-${{ hashFiles('companion-app/Cargo.lock') }}
+          restore-keys: cargo-installer-${{ runner.os }}-cli${{ env.TAURI_CLI_VERSION }}-
+      - name: Tauri CLI
+        run: cargo tauri --version 2>/dev/null | grep -q " $TAURI_CLI_VERSION$" || cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked --force
+      - run: cargo test --workspace --locked
+      - run: cargo tauri build --bundles nsis
+        working-directory: companion-app/app
+      - name: The installer under its fixed name
+        run: |
+          shopt -s nullglob
+          built=(target/release/bundle/nsis/*_"$VERSION"_x64-setup.exe)
+          [ ${#built[@]} -eq 1 ] || { echo "::error::expected one installer for $VERSION, found: ${built[*]}"; exit 1; }
+          mkdir dist
+          cp "${built[0]}" dist/ForeverFriends-Setup-windows-x64.exe
+          (cd dist && sha256sum ForeverFriends-Setup-windows-x64.exe > ForeverFriends-Setup-windows-x64.exe.sha256)
+          cat dist/*.sha256
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: ForeverFriends-Setup-windows-x64
+          path: companion-app/dist/*
+          if-no-files-found: error
+      - name: Release notes
+        run: |
+          cat > notes.md <<'EOF'
+          ## Installing Forever Friends on Windows
+
+          1. **Download** [ForeverFriends-Setup-windows-x64.exe](https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe) (below, under Assets).
+          2. **Your browser may warn** that the file "isn't commonly downloaded" or "could harm your device". That is because the program is new and not paid-for signed, not because something is wrong. In Edge: point at the download, press the **...** button, then **Keep**, and if asked, **Show more**, then **Keep anyway**. In Chrome: **Keep**.
+          3. **Open the file.** A blue window says **"Windows protected your PC"**. Press **More info** (small text under the message), then **Run anyway**. Windows asks this once per new version.
+          4. **The installer:** press **Next**, then **Install** (keep the folder it suggests), wait a moment, then **Finish**. Leave **Run Forever Friends** ticked.
+          5. **Forever Friends starts** and says "Forever Friends is in your tray". Its icon, a wooden tavern sign, sits by the clock; if you do not see it, press the small **^** arrow there. Click the icon to open the window.
+          6. **Set it up:** type the site's address (the friend who invited you has it), check the game folder, press **Connect**, then press **Link** on the site where you are logged in.
+
+          If Windows says the app "was blocked" and offers no **Run anyway**, Smart App Control is on: ask in the group before changing anything.
+
+          Forever Friends installs for your Windows user only and needs no administrator password. To remove it: Settings, Apps, Installed apps, Forever Friends, Uninstall. Check the download with the `.sha256` file next to it if you like.
+          EOF
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Forever Friends $VERSION for Windows" --notes-file notes.md --latest

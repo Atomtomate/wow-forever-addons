@@ -447,3 +447,50 @@ The tray app (`companion-app/app`) keeps the same config folder and files, witho
 `$XDG_CONFIG_HOME/forever-friends` on Linux, `%LOCALAPPDATA%\ForeverFriends` on Windows and
 `~/Library/Application Support/forever-friends` on macOS (the Go program's paths). One loop runs
 per PC: whichever program holds `run.lock` in that folder syncs, and the other waits.
+
+### What the Windows installer and the tray app keep on a PC
+
+From Tauri's NSIS template (`tauri-bundler` 2.10.4, the one `tauri-cli` 2.12.4 builds with),
+the per-user install mode in `companion-app/app/tauri.conf.json`, and the app's code. Nothing
+here has been looked at on a PC yet; the "Verify on the PC" rows in `companion-app/README.md`
+check it. Everything is inside the member's own user profile and `HKEY_CURRENT_USER`, except the
+WebView2 runtime below.
+
+- **Program folder:** `%LOCALAPPDATA%\Forever Friends` (the product name, with a space), holding
+  `forever-friends.exe` and `uninstall.exe`. Registry: the Apps list entry
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Forever Friends`, and
+  `HKCU\Software\Forever Friends\Forever Friends` (the publisher, then the product), which
+  remembers the program folder for the next install.
+- **Shortcuts:** `Forever Friends.lnk` in the member's Start menu (`%APPDATA%\Microsoft\Windows\Start
+  Menu\Programs`), and on the desktop unless the member unticks "Create desktop shortcut" on the
+  installer's last page (ticked by default).
+- **WebView2:** if the PC lacks Microsoft's WebView2 runtime, the installer fetches and runs
+  Microsoft's bootstrapper (D9, decision 7), which installs the runtime for the whole PC with its
+  own Apps entry. Ours never removes it.
+- **Autostart entry**, only after the member switches "Start with Windows" on: the value
+  `Forever Friends` (the path of `forever-friends.exe`) under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and, where Windows already has the key,
+  a value of the same name under `HKCU\...\Explorer\StartupApproved\Run` (Task Manager's
+  on/off for startup apps). `tauri-plugin-autostart` (through `auto-launch` 0.6) tries
+  `HKEY_LOCAL_MACHINE` first and falls back to `HKEY_CURRENT_USER` when refused, which an app
+  that runs without administrator rights always is. Switching it off deletes the `Run` value.
+- **The app's data folder:** `%APPDATA%\io.github.atomtomate.foreverfriends` (Tauri's app data
+  folder, named by the identifier), holding only the `first-start-done` marker.
+- **The web view's cache:** `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends\EBWebView`,
+  WebView2's profile folder where Tauri puts it by default (verify on the PC).
+- **The config folder** `%LOCALAPPDATA%\ForeverFriends` (no space; above: the key, the hub's
+  address, its state, the log, `run.lock`) and the two addon folders in the game folder.
+
+**What the uninstaller removes** (Settings, Apps; it first asks to close the app if it runs):
+the two files and the program folder, the Start menu and desktop shortcuts if they still point
+at our program, the Apps entry, and the `Forever Friends` value under `HKCU\...\Run`. Only if
+the member ticks "Delete the application data" (unticked by default) also the app's data folder,
+the web view's folder (both `io.github.atomtomate.foreverfriends` folders, whole) and the
+`HKCU\Software\Forever Friends` key. **It never removes** the config folder
+`%LOCALAPPDATA%\ForeverFriends`, so the PC's key and link survive an uninstall and a reinstall
+is still linked; the addon folders in the game folder; the `StartupApproved\Run` value (harmless
+without the `Run` value; verify on the PC); a `Run` value under `HKEY_LOCAL_MACHINE`, which only
+an app started as administrator could have written; and the WebView2 runtime. To remove a PC
+for good, the member removes it from their profile on the site and deletes
+`%LOCALAPPDATA%\ForeverFriends` and the two addon folders by hand; the headless program's
+`remove` does this on Linux, and the app has no such button yet.

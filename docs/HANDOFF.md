@@ -1,6 +1,33 @@
-# Handoff — 2026-12-06 (Windows fixes from the owner's first headless run), over the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-07 (a public download of the Windows installer), over the Windows fixes of 2026-12-06
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
+
+**This session (`claude/app-release`, 2026-12-07):** a stable public download for the friends'
+test round (piece 5's release part, not its Go removal).
+
+- **Release job** `app` in `.github/workflows/release.yml`: a tag `app-v<version>` (equal to
+  `[workspace.package] version` in `companion-app/Cargo.toml`, checked like `headless-v`) builds
+  the NSIS installer on `windows-latest` as `companion-app.yml`'s installer job does (same cache
+  key and Tauri CLI 2.12.4), runs the workspace tests, and publishes a **full** release (not a
+  pre-release: `releases/latest` skips those) with `ForeverFriends-Setup-windows-x64.exe`, its
+  `.sha256`, and install steps for friends as notes. The `v` and `headless-v` jobs now publish
+  with `--latest=false` (one flag each), so the hub's fixed link
+  `https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe`
+  never lands on them. `workflow_dispatch` builds it as an artifact only. **Next step, the owner:**
+  push `app-v0.0.1` after the merge (`companion-app/README.md`, "Cutting a release").
+- **The installer already starts the app:** Tauri's finish page has "Run Forever Friends", ticked
+  by default (`MUI_FINISHPAGE_RUN` without `_NOTCHECKED`), and "Create desktop shortcut", also
+  ticked. No config change was needed. **But the app opens no window when it starts:** the friend
+  sees the "Forever Friends is in your tray" notification and must click the tray icon. Opening
+  the setup window on start while the PC is not linked is a small change in `app/src/` (outside
+  this piece's brief), best done with or before the link piece.
+- **`docs/CONTRACT.md` §5**, new subsection "What the Windows installer and the tray app keep on a
+  PC": program folder, registry entries, shortcuts, WebView2, the autostart `Run` value, the app's
+  data folder, the web view's folder, and what the uninstaller removes. It never removes
+  `%LOCALAPPDATA%\ForeverFriends` (the key and link) or the addon folders; the app has no
+  "remove this PC" button yet. Two points are marked "verify on the PC".
+- **Verify on the PC:** row 11 of "Verify on the PC" in `companion-app/README.md`, on the
+  published installer, in Edge, signed out of GitHub.
 
 **Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "the tavern"
 (`companion-app/README.md`, "The look"), a new mark the owner chose (a tavern sign with an
@@ -10,7 +37,7 @@ menu. Pictures of every state: `docs/screenshots/companion-app/`. **Verify:** th
 "Verify the look on the PC" (L1 to L7) in `companion-app/README.md`; nothing has been seen on a
 real Windows display. The next view (own characters, addons, updates) is one more tab.
 
-**This session (`claude/wizardly-rubin-duvk3b`):** the findings of the owner's first run of the
+**Before (2026-12-06, `claude/wizardly-rubin-duvk3b`):** the findings of the owner's first run of the
 headless program on Windows.
 
 - **Fixed:** a settings file that exists and cannot be read is no longer reported as "not linked"
