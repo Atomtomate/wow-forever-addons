@@ -1,6 +1,32 @@
-# Handoff — 2026-12-06 (Windows fixes from the owner's first headless run), over the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-07 (the "Connect this PC" contract), over the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
+
+**This session (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
+owner wants friends to test with one click ("they will not be executing individual commands or
+copying files manually") and chose the link first. `docs/CONTRACT.md` now has §3.4 (the
+`foreverfriends://connect?v=1&hub=…&code=…` link, the one-time code, its redemption on the
+existing `link` route, what the app checks), §5.1 (the per-user registry key and its removal) and
+§6 (the fixed download address and the rule that only the Windows release is marked Latest);
+D9 decision 6 has the dated line. All additive. The friend's flow it serves: log in, Companion
+page, **Download**, run the installer past SmartScreen, **Connect this PC**, confirm in the app,
+restart the game once.
+
+What is next, two sessions that can run in parallel against the contract:
+
+- **The hub** (`Atomtomate/wow-forever-hub`): the checklist at the end of §3.4, "Checklist for
+  the hub". Its existing pieces to build on: `src/devices.js` (pending devices, `approveDevice`),
+  `src/app.js` (`POST /api/companion/link`, `GET/POST /companion/link`, the `approvalLimiter`),
+  `src/views.js` (`companionPage`), and the admin setting `companion_download_url`.
+- **The app** (here, `companion-app/`): "Checklist for the app" in §3.4, plus §5.1. The core's
+  link flow is `companion-app/core/src/link.rs`; the fake hub must learn `connect_code`.
+
+Open for the owner: whether "Set up by hand" stays (§3.4 proposes yes). For the release job's
+session: `.github/workflows/release.yml` creates `headless-v*` releases without `--latest=false`,
+which would move §6's address to a release without the installer; §6 asks for the flag.
+**Verify in a browser on Windows** once both sides exist: that Chrome and Edge show their "Open
+Forever Friends?" prompt for a link opened from the answer of a form POST (not only from a click
+on a link), and that the app receives the link both when it is running and when it is not.
 
 **Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "the tavern"
 (`companion-app/README.md`, "The look"), a new mark the owner chose (a tavern sign with an

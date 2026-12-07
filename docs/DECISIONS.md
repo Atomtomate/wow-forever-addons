@@ -329,6 +329,23 @@ answer follows its item; only 5 stays open.
    pastes the address once at setup, as in the Go companion; whether that stays as a fallback is
    for the link's piece to propose. The skeleton registers no URL scheme: it arrives with the
    link.
+   **2026-12-07, the link designed.** The owner wants a one-click way for the friends to test the
+   app and the addon: "It is ok if they need to work around the windows smart screen ... but
+   they will not be executing individual commands or copying files manually." Asked how testers
+   get the site's address into the app, the owner chose to build this link first; on the
+   coordinator's recommendation that the hub's Companion page carry the Download button but
+   point it at the public GitHub Release asset rather than host the file, the owner answered "go
+   ahead". The design is `docs/CONTRACT.md` §3.4 (the link), §5.1 (what the app registers) and
+   §6 (the download), all additive: the link is
+   `foreverfriends://connect?v=1&hub=<origin>&code=<32 hex>`; the hub mints the code only on a
+   logged-in member's own POST, keeps its hash, and honours it once within ten minutes; the app
+   checks the link, shows the hub's origin and asks before it sends anything, refuses to act
+   when the PC is already linked, and redeems the code on the existing `link` route, which links
+   the PC to that member at once, with no second code to match. The download is a fixed address,
+   `releases/latest/download/ForeverFriends-Setup-windows-x64.exe`, so the Windows release is a
+   full release marked Latest and every other release is published with `--latest=false`.
+   *Proposed, the owner decides:* typing the address stays as a fallback behind "Set up by hand"
+   in the app, with §3.1's code matching unchanged (the coordinator recommends keeping it).
 7. **The Windows installer and WebView2.** Tauri's NSIS installer has a
    `webviewInstallMode` (Tauri's "Windows Installer" guide, read 2026-11-14 from
    `tauri-apps/tauri-docs`):
