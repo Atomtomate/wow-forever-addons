@@ -3,7 +3,9 @@
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
 **This session (`claude/app-release`, 2026-12-07):** a stable public download for the friends'
-test round (piece 5's release part, not its Go removal).
+test round (piece 5's release part, not its Go removal). The owner's go-ahead for a test round
+before piece 8 is recorded under pieces 5 and 8 below; whether D9 decision 6 needs a dated note
+in `docs/DECISIONS.md` is for the coordinator.
 
 - **Release job** `app` in `.github/workflows/release.yml`: a tag `app-v<version>` (equal to
   `[workspace.package] version` in `companion-app/Cargo.toml`, checked like `headless-v`) builds
@@ -147,7 +149,12 @@ decided scope**: the owner can reorder or cut it.
    fixtures when Go is removed; `make golden`, the generator `companion/internal/golden/` and
    the CI drift step go with Go. The `toolchain go1.24.13` line in `go.mod` pins the
    generator's output, because `net/url` changed in Go 1.24.8. It builds and signs the
-   release; **the first release that reaches friends waits for piece 8**.
+   release; **the first release that reaches friends waits for piece 8**. *Changed 2026-12-07:* the
+   owner wants the friends to test the app and the addon now, through a "one-click" download ("It
+   is ok if they need to work around the windows smart screen ... but they will not be executing
+   individual commands or copying files manually"), relayed in the brief of `claude/app-release`.
+   So a test release (`app-v`) reaches friends before piece 8, and they type the site's address
+   once at setup; piece 8 still comes before the release that onboards everyone.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
 7. **Updates**: the owner said yes (D9, decision 2); a decision entry with the design and the
    `docs/CONTRACT.md` change come first, in this piece. The transport bundles the webpki CA roots
@@ -155,7 +162,8 @@ decided scope**: the owner can reorder or cut it.
    deprecated in favour of `aws-lc-rs`, so updates must refresh both.
 8. **"Connect this PC" link**, with the hub's side and the `docs/CONTRACT.md` §3 change first
    (D9, decision 6). The URL scheme, the confirmation in the app, and whether typing the address
-   stays as a fallback. **Order:** after piece 4 and before the first release to friends; it
+   stays as a fallback. **Order:** after piece 4 and before the release that onboards everyone
+   (a test release went first, 2026-12-07, see piece 5); it
    is numbered 8 only so that references to the other pieces stay valid. It also adds the scheme
    registration to `docs/CONTRACT.md` §5.
 9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before

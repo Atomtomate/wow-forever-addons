@@ -454,7 +454,10 @@ From Tauri's NSIS template (`tauri-bundler` 2.10.4, the one `tauri-cli` 2.12.4 b
 the per-user install mode in `companion-app/app/tauri.conf.json`, and the app's code. Nothing
 here has been looked at on a PC yet; the "Verify on the PC" rows in `companion-app/README.md`
 check it. Everything is inside the member's own user profile and `HKEY_CURRENT_USER`, except the
-WebView2 runtime below.
+WebView2 runtime below. The installer is published by `.github/workflows/release.yml` at the one
+address the hub links to:
+`https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe`
+(with a `.sha256` beside it); that file name does not change between versions.
 
 - **Program folder:** `%LOCALAPPDATA%\Forever Friends` (the product name, with a space), holding
   `forever-friends.exe` and `uninstall.exe`. Registry: the Apps list entry
