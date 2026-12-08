@@ -1,6 +1,29 @@
-# Handoff — 2026-12-06 (Windows fixes from the owner's first headless run), over the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-07 (the "Connect this PC" contract), over the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
+
+**This session (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
+owner wants friends to test with one click and chose the link first (D9, decision 6, dated
+line). The design is `docs/CONTRACT.md` §3.4, §5.1 and §6, all additive. The friend's flow it
+serves: log in, Companion page, **Download**, run the installer past SmartScreen, **Connect this
+PC**, confirm in the app, "Is that you?", restart the game once.
+
+What is next, two sessions that can run in parallel against the contract:
+
+- **The hub** (`Atomtomate/wow-forever-hub`): the checklist at the end of §3.4, "Checklist for
+  the hub". Its existing pieces to build on: `src/devices.js` (pending devices, `approveDevice`),
+  `src/app.js` (`POST /api/companion/link`, `GET/POST /companion/link`, the `approvalLimiter`),
+  `src/views.js` (`companionPage`), and the admin setting `companion_download_url`.
+- **The app** (here, `companion-app/`): "Checklist for the app" in §3.4, plus §5.1. The core's
+  link flow is `companion-app/core/src/link.rs`; the fake hub must learn `connect_code`.
+
+Open for the owner: whether "Set up by hand" stays, and accepting §3.4's remaining risk (both
+proposed in D9 decision 6). For the release job's session: `.github/workflows/release.yml`
+creates both `v*` and `headless-v*` releases without `--latest=false`; either would move §6's
+address to a release without the installer, so §6 asks for the flag on both.
+**Verify in a browser on Windows** once both sides exist: that Chrome and Edge show their "Open
+Forever Friends?" prompt for a link opened from the answer of a form POST (not only from a click
+on a link), and that the app receives the link both when it is running and when it is not.
 
 **Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "the tavern"
 (`companion-app/README.md`, "The look"), a new mark the owner chose (a tavern sign with an

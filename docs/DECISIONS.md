@@ -329,6 +329,17 @@ answer follows its item; only 5 stays open.
    pastes the address once at setup, as in the Go companion; whether that stays as a fallback is
    for the link's piece to propose. The skeleton registers no URL scheme: it arrives with the
    link.
+   **2026-12-07, the link designed.** The owner wants a one-click way for the friends to test the
+   app and the addon: "It is ok if they need to work around the windows smart screen ... but
+   they will not be executing individual commands or copying files manually." Asked how testers
+   get the site's address into the app, the owner chose to build this link first; on the
+   coordinator's recommendation that the hub's Companion page carry the Download button but
+   point it at the public GitHub Release asset rather than host the file, the owner answered "go
+   ahead". The design is `docs/CONTRACT.md` §3.4 (the link and its one-time code), §5.1 (what the
+   app registers) and §6 (the download address), all additive. *Proposed, for the owner:* typing
+   the address stays as a fallback behind "Set up by hand" (the coordinator recommends keeping
+   it; §3.4 is written with it), and the risk that remains after the app's two questions (§3.4,
+   its last paragraph) is accepted.
 7. **The Windows installer and WebView2.** Tauri's NSIS installer has a
    `webviewInstallMode` (Tauri's "Windows Installer" guide, read 2026-11-14 from
    `tauri-apps/tauri-docs`):
