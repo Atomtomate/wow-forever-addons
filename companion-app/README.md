@@ -35,25 +35,9 @@ Linux (the Steam Deck uses the headless program, D10).
 
 ## For testers
 
-1. Download the installer:
-   <https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe>
-2. Your browser may say the file "isn't commonly downloaded". Choose **Keep** (in Edge: the **...**
-   next to the download, **Keep**, then **Show more** and **Keep anyway**).
-3. Open it. A blue window says **"Windows protected your PC"**: press **More info**, then **Run
-   anyway**. This happens because the program is not paid-for signed; it comes back with each new
-   version.
-4. Press **Next**, then **Install**. When it says it is complete, press **Next** once more, then
-   **Finish** with **Run Forever Friends** left ticked.
-5. A note says "Forever Friends is in your tray". Click the wooden sign by the clock (under the
-   **^** if you do not see it) to open the window.
-6. For now, type the site's address (ask the friend who invited you) and press **Connect**. The
-   window shows a code and a page of the site: open that page where you are logged in and press
-   **Link** only if it shows the same code. Later a button on the site will do this for you.
-
-The release notes on GitHub carry the same steps; change both together.
-
-If Windows says the app was blocked and offers no **Run anyway**, Smart App Control is on: ask in
-the group before changing anything.
+Download <https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe>;
+the latest release's notes (written in the `app` job of `.github/workflows/release.yml`) walk
+through the warnings and the setup.
 
 ## The look
 
@@ -149,23 +133,8 @@ network.
   section of that run.
 - Locally: `cargo install tauri-cli --version 2.12.4 --locked`, then `cargo tauri build --bundles
   nsis` in `companion-app/app`.
-- **Published:** a full GitHub Release per `app-v` tag, always at
-  `https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe`
-  with a `.sha256` beside it; no sign-in needed. The job is `app` in `.github/workflows/release.yml`.
-
-### Cutting a release (the owner)
-
-1. Raise `version` under `[workspace.package]` in `companion-app/Cargo.toml` (and `Cargo.lock`
-   follows with `cargo build`), in a pull request; merge it.
-2. On `main`: `git tag app-v<that version>` and `git push origin app-v<that version>`. The job
-   refuses a tag that does not match the version.
-3. The release appears under Releases as latest, with plain install steps for friends as its
-   notes. Only `app-v` releases are marked latest: the `v` and `headless-v` jobs publish with
-   `--latest=false`, so the fixed link above never lands on them. Each new version warns again in
-   SmartScreen until updates (piece 7) exist.
-
-To try the job without publishing: Actions, "Release", **Run workflow** on a branch; the installer
-is the run's artifact `ForeverFriends-Setup-windows-x64`.
+- **A release (the owner):** raise `[workspace.package] version` in `Cargo.toml`, merge, then push
+  the tag `app-v<version>`. **Run workflow** on "Release" builds it without publishing.
 
 ## Verify on the PC
 
@@ -185,7 +154,7 @@ in. Install first (see "Getting the Windows installer"); have the site's address
 | 8 | Quit from the tray menu, start the app again. | The list comes back with no setup. |
 | 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then try again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
 | 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." with the form. |
-| 11 | **The published installer**, once the first `app-v` release exists: in Edge, open the link in "For testers" (signed out of GitHub is fine), follow the steps there word for word, on a PC where Forever Friends was not installed. | The browser's warning and the blue SmartScreen window, with the buttons named there (write down any word that differs); the installer's last page with **Run Forever Friends** and **Create desktop shortcut** both ticked; after **Finish**, the "in your tray" note, and no window until you click the icon. Compare `certutil -hashfile ForeverFriends-Setup-windows-x64.exe SHA256` with the `.sha256` file. Then, in a Command Prompt: `dir "%LOCALAPPDATA%\Forever Friends" "%APPDATA%\io.github.atomtomate.foreverfriends" "%LOCALAPPDATA%\io.github.atomtomate.foreverfriends"` (the program, `first-start-done`, an `EBWebView` folder) and `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Forever Friends"`. Switch "Start with Windows" on, then `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "Forever Friends"` and `reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" /v "Forever Friends"`. Uninstall without ticking "Delete the application data" and run the same lines: per `docs/CONTRACT.md` §5 ("What the Windows installer and the tray app keep on a PC") the program folder, the Uninstall key and the `Run` value are gone, the `StartupApproved` value and both `io.github...` folders and `%LOCALAPPDATA%\ForeverFriends` stay. Write down each that differs. |
+| 11 | The published installer, signed out of GitHub, in Edge: follow the release notes; afterwards check `docs/CONTRACT.md` §5.2 with `dir` and `reg query`, before and after uninstalling. | The warnings and buttons as the notes name them; **Run Forever Friends** ticked; the tray note after Finish. Write down each §5.2 line that differs. |
 
 Write down anything that differs, with the exact words on screen. Not checked by anyone yet: the
 window on a real display (the build starts under a virtual display only), the dialog, the tray

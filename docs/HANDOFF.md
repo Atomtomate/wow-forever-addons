@@ -1,35 +1,33 @@
-# Handoff — 2026-12-07 (a public download of the Windows installer), over the Windows fixes of 2026-12-06
+# Handoff — 2026-12-07 (the "Connect this PC" contract), over the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-**This session (`claude/app-release`, 2026-12-07):** a stable public download for the friends'
-test round (piece 5's release part, not its Go removal). The owner's go-ahead for a test round
-before piece 8 is recorded under pieces 5 and 8 below; whether D9 decision 6 needs a dated note
-in `docs/DECISIONS.md` is for the coordinator.
+**Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
+at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
+default), but the app opens no window until the tray icon is clicked: open it on start while
+unlinked, in the app's piece. What the install keeps: `docs/CONTRACT.md` §5.2. Owner: push
+`app-v0.0.1`, then row 11 of "Verify on the PC" in `companion-app/README.md`.
 
-- **Release job** `app` in `.github/workflows/release.yml`: a tag `app-v<version>` (equal to
-  `[workspace.package] version` in `companion-app/Cargo.toml`, checked like `headless-v`) builds
-  the NSIS installer on `windows-latest` as `companion-app.yml`'s installer job does (same cache
-  key and Tauri CLI 2.12.4), runs the workspace tests, and publishes a **full** release (not a
-  pre-release: `releases/latest` skips those) with `ForeverFriends-Setup-windows-x64.exe`, its
-  `.sha256`, and install steps for friends as notes. The `v` and `headless-v` jobs now publish
-  with `--latest=false` (one flag each), so the hub's fixed link
-  `https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe`
-  never lands on them. `workflow_dispatch` builds it as an artifact only. **Next step, the owner:**
-  push `app-v0.0.1` after the merge (`companion-app/README.md`, "Cutting a release").
-- **The installer already starts the app:** Tauri's finish page has "Run Forever Friends", ticked
-  by default (`MUI_FINISHPAGE_RUN` without `_NOTCHECKED`), and "Create desktop shortcut", also
-  ticked. No config change was needed. **But the app opens no window when it starts:** the friend
-  sees the "Forever Friends is in your tray" notification and must click the tray icon. Opening
-  the setup window on start while the PC is not linked is a small change in `app/src/` (outside
-  this piece's brief), best done with or before the link piece.
-- **`docs/CONTRACT.md` §5**, new subsection "What the Windows installer and the tray app keep on a
-  PC": program folder, registry entries, shortcuts, WebView2, the autostart `Run` value, the app's
-  data folder, the web view's folder, and what the uninstaller removes. It never removes
-  `%LOCALAPPDATA%\ForeverFriends` (the key and link) or the addon folders; the app has no
-  "remove this PC" button yet. Two points are marked "verify on the PC".
-- **Verify on the PC:** row 11 of "Verify on the PC" in `companion-app/README.md`, on the
-  published installer, in Edge, signed out of GitHub.
+**This session (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
+owner wants friends to test with one click and chose the link first (D9, decision 6, dated
+line). The design is `docs/CONTRACT.md` §3.4, §5.1 and §6, all additive. The friend's flow it
+serves: log in, Companion page, **Download**, run the installer past SmartScreen, **Connect this
+PC**, confirm in the app, "Is that you?", restart the game once.
+
+What is next, two sessions that can run in parallel against the contract:
+
+- **The hub** (`Atomtomate/wow-forever-hub`): the checklist at the end of §3.4, "Checklist for
+  the hub". Its existing pieces to build on: `src/devices.js` (pending devices, `approveDevice`),
+  `src/app.js` (`POST /api/companion/link`, `GET/POST /companion/link`, the `approvalLimiter`),
+  `src/views.js` (`companionPage`), and the admin setting `companion_download_url`.
+- **The app** (here, `companion-app/`): "Checklist for the app" in §3.4, plus §5.1. The core's
+  link flow is `companion-app/core/src/link.rs`; the fake hub must learn `connect_code`.
+
+Open for the owner: whether "Set up by hand" stays, and accepting §3.4's remaining risk (both
+proposed in D9 decision 6). The release job (`claude/app-release`, PR #21) adds `--latest=false` to both.
+**Verify in a browser on Windows** once both sides exist: that Chrome and Edge show their "Open
+Forever Friends?" prompt for a link opened from the answer of a form POST (not only from a click
+on a link), and that the app receives the link both when it is running and when it is not.
 
 **Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "the tavern"
 (`companion-app/README.md`, "The look"), a new mark the owner chose (a tavern sign with an
@@ -39,7 +37,7 @@ menu. Pictures of every state: `docs/screenshots/companion-app/`. **Verify:** th
 "Verify the look on the PC" (L1 to L7) in `companion-app/README.md`; nothing has been seen on a
 real Windows display. The next view (own characters, addons, updates) is one more tab.
 
-**Before (2026-12-06, `claude/wizardly-rubin-duvk3b`):** the findings of the owner's first run of the
+**This session (`claude/wizardly-rubin-duvk3b`):** the findings of the owner's first run of the
 headless program on Windows.
 
 - **Fixed:** a settings file that exists and cannot be read is no longer reported as "not linked"
@@ -149,12 +147,7 @@ decided scope**: the owner can reorder or cut it.
    fixtures when Go is removed; `make golden`, the generator `companion/internal/golden/` and
    the CI drift step go with Go. The `toolchain go1.24.13` line in `go.mod` pins the
    generator's output, because `net/url` changed in Go 1.24.8. It builds and signs the
-   release; **the first release that reaches friends waits for piece 8**. *Changed 2026-12-07:* the
-   owner wants the friends to test the app and the addon now, through a "one-click" download ("It
-   is ok if they need to work around the windows smart screen ... but they will not be executing
-   individual commands or copying files manually"), relayed in the brief of `claude/app-release`.
-   So a test release (`app-v`) reaches friends before piece 8, and they type the site's address
-   once at setup; piece 8 still comes before the release that onboards everyone.
+   release; **the first release that reaches friends waits for piece 8**.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
 7. **Updates**: the owner said yes (D9, decision 2); a decision entry with the design and the
    `docs/CONTRACT.md` change come first, in this piece. The transport bundles the webpki CA roots
@@ -162,8 +155,7 @@ decided scope**: the owner can reorder or cut it.
    deprecated in favour of `aws-lc-rs`, so updates must refresh both.
 8. **"Connect this PC" link**, with the hub's side and the `docs/CONTRACT.md` §3 change first
    (D9, decision 6). The URL scheme, the confirmation in the app, and whether typing the address
-   stays as a fallback. **Order:** after piece 4 and before the release that onboards everyone
-   (a test release went first, 2026-12-07, see piece 5); it
+   stays as a fallback. **Order:** after piece 4 and before the first release to friends; it
    is numbered 8 only so that references to the other pieces stay valid. It also adds the scheme
    registration to `docs/CONTRACT.md` §5.
 9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before

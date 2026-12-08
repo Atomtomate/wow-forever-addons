@@ -347,6 +347,230 @@ says `false`.
 Times: `seen` and `written` are unix seconds; `server_time` and `outage` are UTC as
 `YYYY-MM-DDTHH:MM:SSZ`, the hub's one stored format.
 
+### 3.4 Connecting from the site: the `foreverfriends:` link
+
+Added 2026-12-07 (D9, decision 6). **Everything in this section is additive**: the version
+stays 1, §3.1 is unchanged and still works, and a hub or app that does not know this section
+behaves as before. It replaces typing the address (§3.1 step 3) and matching the code (§3.1
+step 3, the approval page) with one button on the hub and one confirmation in the app. The key
+pair, the device id, the signed requests and everything after linking are §3.1 to §3.3 as they
+stand.
+
+The flow: a member who is logged in on the hub presses **Connect this PC** on the hub's
+Companion page. The hub mints a one-time code for that member and hands the browser a link;
+the browser asks whether to open Forever Friends; the app shows which hub it would connect to
+and asks; on **Connect** it sends the code with a new public key, and the hub links the PC to
+the member who minted the code, at once.
+
+**The link.** One shape, every part required:
+
+```
+foreverfriends://connect?v=1&hub=<percent-encoded hub origin>&code=<32 lowercase hex>
+foreverfriends://connect?v=1&hub=https%3A%2F%2Ffriends.example.org&code=4f0c9e2a7b1d83e65a0f9c7d2e4b6a18
+```
+
+- The scheme is `foreverfriends`; the action (the URL's host part) is `connect`, the only one
+  there is. `v` is `1`; a later shape bumps it.
+- `hub` is the hub's origin exactly as §3 defines it (`https://host[:port]`, no path, query or
+  fragment), percent-encoded as a query value. The hub writes its configured public origin
+  (`PUBLIC_URL`), never one built from the request's `Host` header.
+- `code` is the one-time code below.
+- The whole link is at most 512 bytes; the app ignores a longer one.
+
+**The one-time code.** 32 lowercase hex characters: 16 bytes from the hub's cryptographic
+random source. Only the hub mints it, only for the member logged in, and only on a `POST` from
+that member's own session with the hub's CSRF check (the button is a form), never on a `GET`
+or when a page loads, so no link lies in a page, a cache or a history waiting to be used.
+The hub keeps its SHA-256 only, with the member, the expiry and, once used, the device it
+made; it never writes the code into a log.
+
+- **What it proves:** it is a bearer token. Whoever presents it within ten minutes links a PC
+  to the member who minted it; it proves only that someone was handed it, normally by that
+  member's own browser on the same PC through the browser's "open this app?" prompt. So **no
+  second code to match** is typed or compared, but it does not prove whose PC this is, nor
+  whose account the member wanted: a code another member minted and sent along with the real
+  hub's address passes the confirmation, which shows only the right site. That is why the app
+  asks once more after linking, with the member's name the hub answered ("Is that you?",
+  below), and does nothing on the PC's behalf until the member says yes.
+- **Lifetime:** 600 seconds from minting. **Single use:** the first redemption that succeeds
+  uses it up, in one atomic step, so two redemptions cannot both pass. Minting a new code for a
+  member deletes that member's earlier unused ones: at most one is live per member. An expired
+  or used code is deleted or kept only as long as the retry rule below needs it.
+
+**Redeeming it: `POST /api/companion/link`**, the route of §3.1 step 2, unsigned, same
+4 KiB limit, with one more field:
+
+```json
+{ "v": 1, "device_name": "JULIAN-PC", "public_key": "<base64 of the 32-byte public key>",
+  "connect_code": "4f0c9e2a7b1d83e65a0f9c7d2e4b6a18" }
+```
+
+The key is new for this link, as in §3.1 step 1. The hub checks, in this order:
+
+1. the body as in §3.1 step 2, and `connect_code` is 32 lowercase hex (else 400);
+2. the address's count of link starts (§3.1 step 2: 5 per address in 15 minutes; a redemption
+   counts as one start, whatever its outcome) (else 429). The cap on pending links does not
+   apply: no pending device is made;
+3. the code: its SHA-256 names a code that is unexpired and unused (go on), or one that is
+   unexpired and was used by a device holding this same public key (answer that device again,
+   the 200 below: a lost answer can be retried with the same key and code), or anything else
+   (410);
+4. the key is not held by any other device (else 400, as in §3.1);
+5. then, in one transaction, it marks the code used and creates the device **already linked**
+   to the member who minted the code. It never answers a request that carries `connect_code`
+   with a `user_code`.
+
+Answer, 200:
+
+```json
+{ "ok": true, "device": "3f9c2a71d05b88e4", "linked": true, "member": "Anna" }
+```
+
+| Status | When | The app |
+|---|---|---|
+| 200 | linked | goes on below |
+| 400 | malformed body or code, a key the hub already holds | shows the hub's `error` and stops; the code may still be live, but the app has thrown it away |
+| 410 | the code is unknown, expired or used (the hub does not say which) | "This link has expired or was already used. On the site, press Connect this PC again." |
+| 429 | too many link starts from this address | "Too many tries from this network; try again in a few minutes." |
+| anything else | the hub is not reachable (§3) | "Could not reach <hub>." with **Try again**, which resends the same request with the same key and code while the code's ten minutes last |
+
+A 200 without `"linked": true` counts as the hub not reachable (§3).
+
+After the 200 the app stores the hub's origin, the device id and the key in its config as
+§3.1 step 3 does (with no code), then sends one signed `POST /api/companion/link/status`
+(§3.1 step 4). Only `"linked": true` from it counts: that proves the hub holds the key the app
+signs with. 401 means the link failed ("The site did not accept this PC; press Connect this PC
+again."); other answers are asked again every 5 seconds for up to 10 minutes, as in §3.1
+step 4.
+
+**"Is that you?"** Then, before anything else, the app shows the member's name from that
+answer: "Connected to <hub> as **<member>**. Is that you?" with **That's me** and **Undo**.
+Until That's me is pressed the app sends no sync, installs nothing and registers no autostart.
+Undo (and closing the window, or quitting) sends §3.1's `unlink` for the device and deletes
+its key and config, as the app's own "remove" does. On That's me the app does what it does at
+the end of §3.1 today: it registers its autostart, installs the addon, starts syncing, and
+shows "Restart the game once."
+
+**What the app checks before it acts.** The link is untrusted input: anyone can write one,
+any web page can ask the browser to open one, and on Windows it arrives as a command-line
+argument.
+
+1. **Where it comes from.** Only from the system's handoff: the single-instance message or the
+   launch argument. A link (an argument beginning `foreverfriends:`, case-insensitive) is
+   taken only when it is the single argument after the program's path; a launch or message
+   that carries one beside any other argument, which is what a link breaking out of §5.1's
+   quoted `"%1"` would look like, is refused whole. The app has no switch a link could
+   smuggle in.
+2. **Its shape.** At most 512 bytes. Scheme `foreverfriends`, action `connect`, no user, port,
+   path other than empty or `/`, or fragment. `v`, `hub` and `code` each exactly once; another
+   parameter is ignored; `v` other than `1` gives "This link needs a newer Forever Friends.
+   Update it, then press Connect this PC again." `code` matches `^[0-9a-f]{32}$`.
+3. **The hub's origin.** Percent-decoded once, it is an origin by §3's rule and also: `https`
+   only (a debug build may accept `http` on a loopback host, for tests; a release build never
+   does); no user or password part; a host that is a DNS name, not an IP literal and not
+   `localhost`. The app normalises it before showing and storing it: the host in lowercase and
+   in its ASCII form (punycode, `xn--…`, so that a look-alike letter cannot pass for another),
+   no trailing dot, `:443` dropped. Anything that fails is refused with "This link is not
+   valid." and nothing else happens.
+4. **Nothing before a click.** The app sends nothing to any address until the member presses
+   Connect: no check, no lookup, no preview. A link that arrives brings the window to the front
+   with the question:
+
+   > **Connect this PC to `https://friends.example.org`?**
+   > Forever Friends will link this PC to your account on that site and send it what the
+   > site's Companion page lists. Only press Connect if you just pressed "Connect this PC" on
+   > that site yourself.
+   >
+   > [Connect] [Cancel]
+
+   The origin is shown whole, as it will be used, in a plain monospace line. The focus starts
+   on Cancel; Escape and closing the window cancel; Enter does not connect. Connect can be
+   pressed only once the window has been in front, with focus, for one second, counted again
+   each time it regains focus, so a click meant for the browser's own prompt cannot land on it.
+5. **One at a time.** A link for the same origin that arrives while the question is open
+   replaces the code it holds and nothing else (pressing Connect this PC again kills the
+   earlier code on the hub, so the newest is the live one). A link for another origin while a
+   question is open, and any link while a connection is in progress, is dropped; the open
+   question stays as it was, so a second link cannot change the origin under the member's
+   cursor.
+6. **A PC that is already linked** does not act on a link and asks nothing. Linked means what
+   the core's `is_linked` says: configured and not revoked, so a PC the member removed on the
+   site, which the hub now answers with 401, takes the link like a fresh one. To the same hub:
+   "This PC is already connected to <hub> as <member>." To another hub: "This PC is connected to
+   <hub A>. The link was for <hub B>. To connect it to another site, remove it first in
+   Settings." In both the code is never sent and expires on the hub.
+7. **A PC with a link in progress** from "Set up by hand" (§3.1, a pending code shown): the
+   question is asked as above, and Connect forgets the pending link; its pending device expires
+   on the hub.
+8. **The code stays secret.** It is held in memory only, never written to the config, the log
+   or the screen, and dropped when the attempt ends (linked, refused, cancelled, or the ten
+   minutes over). The log may name the hub's origin and the outcome, never the link.
+
+**Typing the address stays, as a fallback** (D9, decision 6, 2026-12-07). The app's setup
+window says "Go back to the site and press Connect this PC", with a small **Set up by hand**
+below it that opens today's form: type the address, then §3.1 with its code matching,
+unchanged. The hub's Companion page names its address under "Set up by hand" for the same
+purpose. It covers a browser that will not open the app, and testing against a hub on
+loopback. Removing it later is a change to the app alone.
+
+**What the hub does on the page**, observable for the app's tests and the members:
+
+- The Companion page, for a logged-in member, has **Download** (§6) and **Connect this PC**.
+  The button is shown only when `PUBLIC_URL` is set and is `https`; a hub that builds its
+  address from the request's `Host` header shows no button, only "Set up by hand".
+- Pressing it posts the form; the answer is a 200 page (`Cache-Control: no-store`), never a
+  redirect (the hub's `form-action 'self'` would block a redirect to another scheme). It
+  shows the link as a button, "Open Forever Friends", and may also open it with a script the
+  page's own policy allows, with the lines "Nothing happened? Install Forever Friends first
+  (Download), then press Connect this PC again." and "The link works for ten minutes, once."
+- Once the PC is linked it is on the member's profile like any other, and removing it there
+  works as in §3.1.
+
+**What is left to the risk the two questions carry**, recorded so it is the owner's choice: a
+link crafted by someone else can connect a fresh install to a hub that is not the group's if
+the member presses Connect on an origin that is not theirs, and That's me on the name that hub
+invents (the PC then sends that hub what §5 lists and writes its member list into
+`ForeverFriendsData`, escaped as §2 requires). A code minted by another member of the same hub,
+or leaked from one, links the PC to that member's account only if the member presses That's me
+on a name that is not theirs; before that nothing is sent but the PC's name and public key, and
+Undo removes the device. A leaked code used on a stranger's PC gets that stranger the member
+list until the member removes the PC on the profile, where it shows by name. A PC that is
+already linked refuses every link.
+
+#### Checklist for the hub (`Atomtomate/wow-forever-hub`)
+
+- [ ] A table of connect codes: SHA-256 of the code, member, expiry (600 s), the device made;
+  minting deletes the member's unused codes; expired rows purged as pending devices are.
+- [ ] `POST /companion/connect` (session, CSRF, the approval limiter): mints a code, answers a
+  `no-store` page that opens `foreverfriends://connect?v=1&hub=<PUBLIC_URL origin>&code=<code>`
+  and shows it as a button (no redirect); refuses unless `PUBLIC_URL` is set and `https`; never
+  logs the code.
+- [ ] The Companion page: **Download** pointing at §6's fixed address (the admin setting
+  `companion_download_url` defaults to it), **Connect this PC**, the steps of the flow, and the
+  address under "Set up by hand".
+- [ ] `POST /api/companion/link` with `connect_code`: the order of checks 1 to 5, the start
+  counted against the address, no pending cap, the device created linked in one transaction
+  with the code's use, the idempotent retry for the same key, 410 for every other bad code.
+- [ ] Tests: a code used twice (410), a code past 600 s (410), a retry with the same key (200,
+  the same device), a retry with another key (410), two concurrent redemptions (one wins), a
+  second mint killing the first, a malformed code (400), 429 after five starts.
+
+#### Checklist for the app (`companion-app/` here)
+
+- [ ] Register the scheme as §5.1 says (the Tauri deep-link plugin's configuration, per user,
+  written by the NSIS installer only, no `register_all` at start); forward links to the running
+  instance (single instance).
+- [ ] A parser for the link, in the core with no Tauri dependency, with checks 1 to 3 and tests
+  for each refusal (length, scheme, action, duplicates, `v`, code shape, `http`, IP literal,
+  `localhost`, user part, path, IDN shown as punycode).
+- [ ] The question of check 4 (focus on Cancel, the one-second delay from focus), checks 5 to 8,
+  "Is that you?" with Undo, and the messages of the status table.
+- [ ] The redemption in the core's link flow: `connect_code` on `link`, the 200 with `linked`
+  (without it, not reachable), the signed `link/status` before the PC counts as
+  linked; tests against the fake hub for every row of the table.
+- [ ] The setup window: "Go back to the site and press Connect this PC", and **Set up by hand**
+  for today's form.
+
 ## 4. What the hub does with an upload
 
 Observable rules, so the addon's and the companion's tests can state them; how they are
@@ -411,7 +635,8 @@ that Forever uses the same is **not verified** until the first run in the client
 To the hub: each character with its name, realm, class, race, level, skill lines and `seen`
 (the game's time of the last read that named it); whether the game is running; after a stretch
 in which the hub could not be reached, when that stretch began and ended; and, once, when a PC
-is linked, the PC's name and its public key. To the game: members' display names and their
+is linked, the PC's name and its public key, and with them the one-time code of §3.4 when it is
+connected from the site. To the game: members' display names and their
 characters with class and level.
 
 Never: gold, play time, location, gear, guild notes, chat, anything about other players, and
@@ -448,52 +673,71 @@ The tray app (`companion-app/app`) keeps the same config folder and files, witho
 `~/Library/Application Support/forever-friends` on macOS (the Go program's paths). One loop runs
 per PC: whichever program holds `run.lock` in that folder syncs, and the other waits.
 
-### What the Windows installer and the tray app keep on a PC
+### 5.1 The link type the app registers
 
-From Tauri's NSIS template (`tauri-bundler` 2.10.4, the one `tauri-cli` 2.12.4 builds with),
-the per-user install mode in `companion-app/app/tauri.conf.json`, and the app's code. Nothing
-here has been looked at on a PC yet; the "Verify on the PC" rows in `companion-app/README.md`
-check it. Everything is inside the member's own user profile and `HKEY_CURRENT_USER`, except the
-WebView2 runtime below. The installer is published by `.github/workflows/release.yml` at the one
-address the hub links to:
-`https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe`
-(with a `.sha256` beside it); that file name does not change between versions.
+Added 2026-12-07 with §3.4; additive. The tray app registers one URL scheme, `foreverfriends`,
+so that the hub's "Connect this PC" link opens it, and nothing else: no other scheme, no file
+type.
 
-- **Program folder:** `%LOCALAPPDATA%\Forever Friends` (the product name, with a space), holding
-  `forever-friends.exe` and `uninstall.exe`. Registry: the Apps list entry
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Forever Friends`, and
-  `HKCU\Software\Forever Friends\Forever Friends` (the publisher, then the product), which
-  remembers the program folder for the next install.
-- **Shortcuts:** `Forever Friends.lnk` in the member's Start menu (`%APPDATA%\Microsoft\Windows\Start
-  Menu\Programs`), and on the desktop unless the member unticks "Create desktop shortcut" on the
-  installer's last page (ticked by default).
-- **WebView2:** if the PC lacks Microsoft's WebView2 runtime, the installer fetches and runs
-  Microsoft's bootstrapper (D9, decision 7), which installs the runtime for the whole PC with its
-  own Apps entry. Ours never removes it.
-- **Autostart entry**, only after the member switches "Start with Windows" on: the value
-  `Forever Friends` (the path of `forever-friends.exe`) under
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and, where Windows already has the key,
-  a value of the same name under `HKCU\...\Explorer\StartupApproved\Run` (Task Manager's
-  on/off for startup apps). `tauri-plugin-autostart` (through `auto-launch` 0.6) tries
-  `HKEY_LOCAL_MACHINE` first and falls back to `HKEY_CURRENT_USER` when refused, which an app
-  that runs without administrator rights always is. Switching it off deletes the `Run` value.
-- **The app's data folder:** `%APPDATA%\io.github.atomtomate.foreverfriends` (Tauri's app data
-  folder, named by the identifier), holding only the `first-start-done` marker.
-- **The web view's cache:** `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends\EBWebView`,
-  WebView2's profile folder where Tauri puts it by default (verify on the PC).
-- **The config folder** `%LOCALAPPDATA%\ForeverFriends` (no space; above: the key, the hub's
-  address, its state, the log, `run.lock`) and the two addon folders in the game folder.
+On Windows it is registered **per user**, never for the whole machine, under
+`HKEY_CURRENT_USER\Software\Classes\foreverfriends`:
 
-**What the uninstaller removes** (Settings, Apps; it first asks to close the app if it runs):
-the two files and the program folder, the Start menu and desktop shortcuts if they still point
-at our program, the Apps entry, and the `Forever Friends` value under `HKCU\...\Run`. Only if
-the member ticks "Delete the application data" (unticked by default) also the app's data folder,
-the web view's folder (both `io.github.atomtomate.foreverfriends` folders, whole) and the
-`HKCU\Software\Forever Friends` key. **It never removes** the config folder
-`%LOCALAPPDATA%\ForeverFriends`, so the PC's key and link survive an uninstall and a reinstall
-is still linked; the addon folders in the game folder; the `StartupApproved\Run` value (harmless
-without the `Run` value; verify on the PC); a `Run` value under `HKEY_LOCAL_MACHINE`, which only
-an app started as administrator could have written; and the WebView2 runtime. To remove a PC
-for good, the member removes it from their profile on the site and deletes
-`%LOCALAPPDATA%\ForeverFriends` and the two addon folders by hand; the headless program's
-`remove` does this on Linux, and the app has no such button yet.
+| Key | Value | Data |
+|---|---|---|
+| `foreverfriends` | (Default) | `URL:io.github.atomtomate.foreverfriends protocol` (`URL:<identifier> protocol`, as Tauri writes it) |
+| `foreverfriends` | `URL Protocol` | empty string |
+| `foreverfriends\DefaultIcon` | (Default) | `"<program>",0` |
+| `foreverfriends\shell\open\command` | (Default) | `"<program>" "%1"` |
+
+`<program>` is the full path of the installed app in its installer folder. These are the
+values Tauri 2's NSIS installer writes for a deep-link scheme, and the app takes them as they
+come. The installer is the one writer: the app never registers the scheme itself at start (a
+stray copy, such as a build in Downloads, would take the key over). The uninstaller deletes the
+whole `foreverfriends` key when its command names this install's program, as Tauri's does, and
+leaves a key another install wrote. Nothing is written under `HKEY_LOCAL_MACHINE`. The key is
+part of what the app keeps outside the game folder. What the app does with a link it receives
+is §3.4.
+
+On macOS (the app's `Info.plist`, `CFBundleURLTypes`) and the Linux desktop (a `.desktop` file
+with `MimeType=x-scheme-handler/foreverfriends;`) the same scheme arrives with piece 6. The
+headless program (D10) registers nothing and is set up by hand.
+
+### 5.2 What the Windows install keeps
+
+From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, nothing under
+`HKEY_LOCAL_MACHINE`. *Verify on the PC* marks what was not seen yet.
+
+| What | Where | Uninstaller |
+|---|---|---|
+| Program | `%LOCALAPPDATA%\Forever Friends` | removes |
+| Apps entry, install path | `HKCU\...\Uninstall\Forever Friends`, `HKCU\Software\Forever Friends` | removes the first; the second only with "Delete the application data" |
+| Shortcuts | Start menu; desktop (ticked by default) | removes |
+| Autostart (only when switched on) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
+| App data, web view cache | `%APPDATA%\` and `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (`EBWebView`, verify on the PC) | only with "Delete the application data" (unticked) |
+| Config (key, link) | `%LOCALAPPDATA%\ForeverFriends` | never |
+| WebView2 runtime, if it was missing | Microsoft's, its own Apps entry | never |
+
+## 6. The download the hub links to
+
+Added 2026-12-07; additive. The hub's Companion page links to one fixed address that names no
+version:
+
+```
+https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe
+```
+
+- The release workflow attaches the Windows installer under exactly that file name,
+  `ForeverFriends-Setup-windows-x64.exe`, to every release of the Windows app; it may attach a
+  copy with the version in its name beside it.
+- GitHub's `releases/latest` is the one release marked **Latest**: never a draft or a
+  pre-release. So a release of the Windows app is a full release, published (not a draft), and
+  marked Latest.
+- **Every other release in this repository is published with `--latest=false`** (or as a
+  pre-release): today's `v*` (the addon and the Go companion) and `headless-v*` releases, and any later one
+  without the installer. Otherwise GitHub marks
+  it Latest as soon as it is created, `releases/latest` moves to a release without the
+  installer, and the hub's Download answers 404.
+- A test build that friends should not get yet is a pre-release; it does not move the address.
+- The address is public and needs no login: this repository and its releases are public, the
+  hub is not (D9). The hub shows the button only to logged-in members because the page is
+  theirs, not because the file is secret.
