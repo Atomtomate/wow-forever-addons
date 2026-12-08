@@ -33,6 +33,12 @@ hub address is in this repository: the member types it.
 Not here yet: updates, code signing, the `foreverfriends://` link, an installer for macOS and
 Linux (the Steam Deck uses the headless program, D10).
 
+## For testers
+
+Download <https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe>;
+the latest release's notes (written in the `app` job of `.github/workflows/release.yml`) walk
+through the warnings and the setup.
+
 ## The look
 
 **Direction: "the tavern".** A calm, friendly small program with a fantasy-inn feel, not a gamer
@@ -127,6 +133,8 @@ network.
   section of that run.
 - Locally: `cargo install tauri-cli --version 2.12.4 --locked`, then `cargo tauri build --bundles
   nsis` in `companion-app/app`.
+- **A release (the owner):** raise `[workspace.package] version` in `Cargo.toml`, merge, then push
+  the tag `app-v<version>`. **Run workflow** on "Release" builds it without publishing.
 
 ## Verify on the PC
 
@@ -146,6 +154,7 @@ in. Install first (see "Getting the Windows installer"); have the site's address
 | 8 | Quit from the tray menu, start the app again. | The list comes back with no setup. |
 | 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then try again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
 | 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." with the form. |
+| 11 | The published installer, signed out of GitHub, in Edge: follow the release notes; afterwards check `docs/CONTRACT.md` §5.2 with `dir` and `reg query`, before and after uninstalling. | The warnings and buttons as the notes name them; **Run Forever Friends** ticked; the tray note after Finish. Write down each §5.2 line that differs. |
 
 Write down anything that differs, with the exact words on screen. Not checked by anyone yet: the
 window on a real display (the build starts under a virtual display only), the dialog, the tray

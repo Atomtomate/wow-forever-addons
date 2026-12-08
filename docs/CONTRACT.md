@@ -702,6 +702,21 @@ On macOS (the app's `Info.plist`, `CFBundleURLTypes`) and the Linux desktop (a `
 with `MimeType=x-scheme-handler/foreverfriends;`) the same scheme arrives with piece 6. The
 headless program (D10) registers nothing and is set up by hand.
 
+### 5.2 What the Windows install keeps
+
+From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, nothing under
+`HKEY_LOCAL_MACHINE`. *Verify on the PC* marks what was not seen yet.
+
+| What | Where | Uninstaller |
+|---|---|---|
+| Program | `%LOCALAPPDATA%\Forever Friends` | removes |
+| Apps entry, install path | `HKCU\...\Uninstall\Forever Friends`, `HKCU\Software\Forever Friends` | removes the first; the second only with "Delete the application data" |
+| Shortcuts | Start menu; desktop (ticked by default) | removes |
+| Autostart (only when switched on) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
+| App data, web view cache | `%APPDATA%\` and `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (`EBWebView`, verify on the PC) | only with "Delete the application data" (unticked) |
+| Config (key, link) | `%LOCALAPPDATA%\ForeverFriends` | never |
+| WebView2 runtime, if it was missing | Microsoft's, its own Apps entry | never |
+
 ## 6. The download the hub links to
 
 Added 2026-12-07; additive. The hub's Companion page links to one fixed address that names no

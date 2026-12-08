@@ -2,6 +2,12 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+**Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
+at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
+default), but the app opens no window until the tray icon is clicked: open it on start while
+unlinked, in the app's piece. What the install keeps: `docs/CONTRACT.md` §5.2. Owner: push
+`app-v0.0.1`, then row 11 of "Verify on the PC" in `companion-app/README.md`.
+
 **This session (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
 owner wants friends to test with one click and chose the link first (D9, decision 6, dated
 line). The design is `docs/CONTRACT.md` §3.4, §5.1 and §6, all additive. The friend's flow it
@@ -18,9 +24,7 @@ What is next, two sessions that can run in parallel against the contract:
   link flow is `companion-app/core/src/link.rs`; the fake hub must learn `connect_code`.
 
 Open for the owner: whether "Set up by hand" stays, and accepting §3.4's remaining risk (both
-proposed in D9 decision 6). For the release job's session: `.github/workflows/release.yml`
-creates both `v*` and `headless-v*` releases without `--latest=false`; either would move §6's
-address to a release without the installer, so §6 asks for the flag on both.
+proposed in D9 decision 6). The release job (`claude/app-release`, PR #21) adds `--latest=false` to both.
 **Verify in a browser on Windows** once both sides exist: that Chrome and Edge show their "Open
 Forever Friends?" prompt for a link opened from the answer of a form POST (not only from a click
 on a link), and that the app receives the link both when it is running and when it is not.
