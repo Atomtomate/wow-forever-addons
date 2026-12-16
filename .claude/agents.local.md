@@ -85,7 +85,7 @@ with the keys `date, repo, pr, source, kind, angle, rank, claim, checked, outcom
 | Mode | When | Plan | Who builds | Pass |
 |------|------|------|-----------|------|
 | small | one addon or one Go package, no change to `docs/CONTRACT.md` | a paragraph from `impl-director` | the session or one specialist | one `pr-review` |
-| large | a format changes, or more than one party is touched | `impl-director`'s plan (with a size and a test-time budget), read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
+| large | a format changes, or more than one party is touched | `impl-director`'s plan, read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
 
 A question only the owner can answer is asked, in either mode.
 
