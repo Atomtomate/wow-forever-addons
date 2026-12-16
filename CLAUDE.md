@@ -31,7 +31,7 @@ here too (lightweight, decisions written down, the owner merges).
 
 - **Implementation goes through the agent fleet** (`.claude/agents/`, the owner's shared
   `Atomtomate/agents`, a git submodule; mounted 2026-11-13 at the owner's direction): a plan
-  from `impl-director` first, a specialist in its own worktree, the four reviewers before the
+  from `impl-director` first, a specialist in its own worktree, one `pr-review` pass before the
   owner sees the pull request. `.claude/agents/CLAUDE.md` is the fleet's manual and
   `.claude/agents.local.md` this repository's answers to it. A session whose list of agents
   does not show the fleet runs a definition through the manual's fallback. The tracker's

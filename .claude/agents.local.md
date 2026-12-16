@@ -7,8 +7,8 @@ copying it, and it is short on purpose: every agent reads it cold, every run.
 
 Mounted on 2026-11-13 at the owner's direction ("we have this agent fleet ... that is used
 for software products"), when the repository grew a Go program beside the Lua addons. What is
-taken from the fleet: its agents, the plan before code, the four-reviewer pass with reports on
-disk, friction notes. What is not: the tracker's scripts, boards, hooks and close block. This
+taken from the fleet: its agents, the plan before code, the one `pr-review` pass with its report
+on disk, friction notes. What is not: the tracker's scripts, boards, hooks and close block. This
 repository stays lightweight (`CLAUDE.md`).
 
 ## File ownership
@@ -32,7 +32,7 @@ order is **contract, then hub, then companion and addon**. The hub is another re
 `docs/CONTRACT.md` before any party's code does, and a removed, renamed or re-typed field is
 breaking for the other two parties: say so.
 
-## The standard the architecture reviewer holds code to
+## The standard `pr-review` holds code to (its architecture angle)
 
 - Lua: `CLAUDE.md`, "Working agreement" and "Conventions". Pure logic sits in files without
   client globals; client-facing code is thin; one addon never loads another's Lua.
@@ -72,20 +72,24 @@ breaking for the other two parties: say so.
 
 ## Review reports and modes
 
-A reviewer's brief is written by the session and names the head commit, the base, the command
+`pr-review`'s brief is written by the session and names the head commit, the base, the command
 that prints the diff, what is already known to pass, and the report path:
-`docs/reviews/<branch with "/" as "-">/<agent>.md`, or `<agent>-plan.md` for a plan read.
-Reports are at most 150 lines, name files in backticks, and are committed with the fold that
-answers them.
+`docs/reviews/<branch with "/" as "-">/pr-review.md`, or `pr-review-plan.md` for a plan read.
+Reports are at most 80 lines, name files in backticks, and are committed with the fold that
+answers them. At the fold, every item an agent returns that asks for something (finding,
+follow-up, friction note, ledger proposal) becomes one line in `.claude/returns/<PR number>.jsonl`
+with the keys `date, repo, pr, source, kind, angle, rank, claim, checked, outcome, reason`;
+`checked` is confirmed | refuted | not checked, `outcome` is fixed | filed | dismissed, and
+`reason` says where a filed item went or why a dismissed one was dropped.
 
 | Mode | When | Plan | Who builds | Pass |
 |------|------|------|-----------|------|
-| small | one addon or one Go package, no change to `docs/CONTRACT.md` | a paragraph from `impl-director` | the session or one specialist | four reviewers |
-| large | a format changes, or more than one party is touched | `impl-director`'s plan, read by `pr-direction-review` and `pr-architecture-review` before code | specialists, each in its own worktree | four reviewers |
+| small | one addon or one Go package, no change to `docs/CONTRACT.md` | a paragraph from `impl-director` | the session or one specialist | one `pr-review` |
+| large | a format changes, or more than one party is touched | `impl-director`'s plan (with a size and a test-time budget), read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
 
 A question only the owner can answer is asked, in either mode.
 
-## Invariants the reviewers enforce
+## Invariants `pr-review` enforces
 
 The authority is `CLAUDE.md` ("Facts that do not move") and `docs/DECISIONS.md` D5, D7, D8.
 
