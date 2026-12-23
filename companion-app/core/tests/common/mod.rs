@@ -60,7 +60,7 @@ pub fn contract_key() -> DeviceKey {
     DeviceKey::from_seed(&contract_seed())
 }
 
-/// Remove `null` values from objects, as the Go generator's inputs use them to mean "left out".
+/// Remove `null` values from objects, as the golden vectors' inputs use them to mean "left out".
 pub fn strip_nulls(v: &mut Value) {
     match v {
         Value::Object(m) => {

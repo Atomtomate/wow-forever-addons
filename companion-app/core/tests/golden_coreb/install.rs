@@ -1,4 +1,4 @@
-//! `install`'s parsing, version order and decisions against the Go vectors.
+//! `install`'s parsing, version order and decisions against the golden vectors.
 
 use super::canon::qs;
 use super::{read, same, sorted, vectors};

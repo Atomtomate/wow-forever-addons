@@ -1,6 +1,4 @@
-# Test data is compared byte for byte; git must never rewrite its line endings.
-companion/**/testdata/** -text
-# Golden vectors written by companion/internal/golden are compared byte for byte by Go and Rust.
+# Golden vectors are compared byte for byte; git must never rewrite their line endings.
 companion-app/core/tests/golden/** -text
 # The embedded addon files are compiled into the companion; every builder must get the same bytes.
 addons/ForeverFriends/*.toc -text

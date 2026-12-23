@@ -8,8 +8,7 @@
 //!   core asks which system it is on.
 //! * **Case.** The game's folders are `Interface/AddOns` on Windows, but under Wine or Proton on
 //!   a Linux disk they may be spelled `interface/addons`. [`resolve_ci`] and [`is_dir_ci`] find
-//!   what is on disk regardless of case. Deliberate deviation from the Go program, which used a
-//!   case-sensitive glob: the Rust core finds everything Go found and some more.
+//!   what is on disk regardless of case.
 
 use std::ffi::{OsStr, OsString};
 use std::fs;

@@ -1,6 +1,6 @@
 //! Write a file so that a reader never sees half of it: beside the file, then renamed over it.
 //! The modes are the caller's, because the config folder is private and the addon folders the
-//! game reads are not. The port of Go's `atomicfile`.
+//! game reads are not.
 //!
 //! Modes are Unix permission bits and are applied on Unix only; elsewhere they are ignored and
 //! the folder's own access rules apply.

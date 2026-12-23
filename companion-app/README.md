@@ -2,8 +2,7 @@
 
 A tray-first desktop app in Rust and Tauri 2. It links a PC to the site, keeps the addon and the
 member list in the game folder, sends the characters, and shows in a small window who is in game.
-The shipped companion is still the Go program in `companion/` until this app reaches parity. No
-hub address is in this repository: the site's link carries it, or the member types it.
+No hub address is in this repository: the site's link carries it, or the member types it.
 
 ## What it does today
 
@@ -38,7 +37,9 @@ hub address is in this repository: the site's link carries it, or the member typ
 
 Not here yet: updates, code signing, an installer and the `foreverfriends://` link for macOS and
 Linux (the Steam Deck uses the headless program, D10). To unlink this PC, remove it on your
-profile on the site.
+profile on the site. Uninstalling leaves the two addon folders in `Interface\AddOns` and the settings in
+`%LOCALAPPDATA%\ForeverFriends` (the key is there): delete them by hand (what else stays: `docs/CONTRACT.md` §5.2). The characters stay on
+the site until you delete them on your profile.
 
 ## For testers
 
@@ -89,27 +90,27 @@ deep-link plugin is loaded, `app/src/link_in.rs` reads the link from the program
 
 ## What `core/` holds so far
 
-Ported from the Go program in `companion/` (piece 3, "core port B"). Each Go package became one module; the Rust output is compared byte for byte with vectors
-that the Go code generated.
+| Module | What it does |
+|---|---|
+| `savedvars` | Parses and reads the addon's SavedVariables Lua; never runs it. |
+| `dataaddon` | Writes the member-list addon (`ForeverFriendsData`). |
+| `install` | Installs, repairs or removes the ForeverFriends addon; the addon's `.toc` and `.lua` files are compiled in by `core/build.rs`. |
+| `gamefind` | Finds the game folder; decides from process facts whether the game runs, natively or under Wine/Proton. |
+| `platform` | The process list (`/proc`, toolhelp, or none), case folding, Windows install candidates. |
+| `instance` | One companion per user (a lock). |
+| `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
+| `syncer` | The background loop: when to sync, the outage report, what each answer does (piece 9). |
+| `connect` | The site's `foreverfriends://` link (`docs/CONTRACT.md` §3.4): reads it, sends its code, undoes or confirms. The window's half, which question is open and what a second link may do, is `app/src/desk.rs`. |
+| `service` | `run` (lock, addon, loop, what the hub said) and `set_up` (check, install, link): the one copy both programs call. |
 
-| Go package | Rust module | What it does |
-|---|---|---|
-| `savedvars` | `savedvars` | Parses and reads the addon's SavedVariables Lua; never runs it. |
-| `dataaddon` | `dataaddon` | Writes the member-list addon (`ForeverFriendsData`). |
-| `install` | `install` | Installs, repairs or removes the ForeverFriends addon; the addon's `.toc` and `.lua` files are compiled in by `core/build.rs`. |
-| `gamefind` | `gamefind` | Finds the game folder; decides from process facts whether the game runs, natively or under Wine/Proton. |
-| `platform` | `platform` | The process list (`/proc`, toolhelp, or none), case folding, Windows install candidates. |
-| `instance` | `instance` | One companion per user (a lock), and the stop-request file. |
-| (new) | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
-| `syncer` | `syncer` | The background loop: when to sync, the outage report, what each answer does (piece 9). |
-| (new) | `connect` | The site's `foreverfriends://` link (`docs/CONTRACT.md` §3.4): reads it, sends its code, undoes or confirms. The window's half, which question is open and what a second link may do, is `app/src/desk.rs`. |
-| (new) | `service` | `run` (lock, addon, loop, what the hub said) and `set_up` (check, install, link): the one copy both programs call. |
+The other modules are described at the top of their own files.
 
 Things to know:
 
-- **Golden vectors** are in `core/tests/golden-coreb/`. They are written by `make golden-coreb`
-  and `go test ./...` fails when they are stale. When `companion/` is removed (piece 5) they
-  become frozen fixtures and the generator goes with it.
+- **Golden vectors**, in `core/tests/golden/` and `core/tests/golden-coreb/`, are frozen fixtures:
+  the companion's first version, a Go program removed on 2026-12-23, wrote them, and nothing
+  regenerates them (their `_about` lines name a generator that is gone), so change one
+  only together with `docs/CONTRACT.md`.
 - **Case and process rules** are explained in the module docs of `pathx` and `gamefind`. The
   Wine and Proton rules are expected, not yet observed on a device: see the Steam Deck section.
   No test reads the real process list or home folder; the `/proc` reader takes a root and the
@@ -124,10 +125,7 @@ Rust 1.90 or newer. On Linux, first install the packages listed as `LINUX_GUI_PA
 From the repository root: `make rslint rstest` (format, clippy, tests; not part of `make check`).
 The core crate alone needs no libraries: `cargo test -p forever-friends-core` in `companion-app/`.
 The core's real HTTPS transport is the default `http` feature; `--no-default-features` builds
-without it. The vectors the Go program produced are in `core/tests/golden/` (never edit them by
-hand); `make golden` regenerates them and `core/tests/golden-coreb/` (`make golden-coreb` alone does
-the latter) from Go, and CI fails when either drifts.
-Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no Tauri CLI.
+without it. Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no Tauri CLI.
 
 ### Getting the Windows installer
 
@@ -172,6 +170,18 @@ Write down anything that differs, with the exact words on screen. Not checked by
 window on a real display (the build starts under a virtual display only), the dialog, the tray
 tooltip on Windows, and what the hub's `in_game` really carries: the hub's side is its own
 change (`docs/CONTRACT.md` §3.3 is the agreed shape).
+
+Also open, for the same PC:
+
+- `icacls "%LOCALAPPDATA%\ForeverFriends\device.key"` lists only this user, SYSTEM and
+  Administrators.
+- A checkout linked with `tools\link.ps1 ForeverFriends` is left alone: `git status` there shows
+  nothing after the app has started.
+- The game's own `ForeverFriends.lua` is read: your characters are on the site, and
+  `%LOCALAPPDATA%\ForeverFriends\companion.log` names no problem with the file.
+- After a change to the member list on the site and a `/reload`, `/ff members` shows it.
+- The game is seen as running also when it was started as administrator.
+- After the PC slept and woke with the network down, the log shows no outage report.
 
 ## Verify Connect this PC on the PC
 

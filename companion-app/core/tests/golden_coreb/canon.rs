@@ -1,5 +1,4 @@
-//! The canonical form of the golden vectors, written by hand (the Go generator has the other
-//! half in `companion/cmd/golden-coreb/main.go`) so that neither side depends on a JSON
+//! The canonical form of the golden vectors, written by hand so that it does not depend on a JSON
 //! library's string or float formatting.
 //!
 //! Strings: bytes 0x20-0x7e literal, except `"` and `\` (escaped); every other byte `\u00XX`.

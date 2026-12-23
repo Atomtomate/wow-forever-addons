@@ -1,10 +1,9 @@
 //! Which folder is the game, and is the game running. Nothing here looks at the disk or the
 //! process list: the caller passes in what exists (`is_dir`) and what runs ([`ProcessFacts`]).
 //!
-//! [`valid`], [`normalize`], [`first`] and the native rule of [`running`] are ports of the Go
-//! program's `gamefind`, proven by vectors. The other rules of [`running`] recognise the game
-//! under Wine and Proton (the Steam Deck). **Expected, not yet observed on a device**: they are
-//! written from how Wine is documented to behave, so [`GAME_EXE_NAMES`], [`WINE_LOADERS`], the
+//! [`valid`], [`normalize`] and the native rule of [`running`] are pinned by golden
+//! vectors. The other rules of [`running`] recognise the game under
+//! Wine and Proton (the Steam Deck). **Expected, not yet observed on a device**: they are written from how Wine is documented to behave, so [`GAME_EXE_NAMES`], [`WINE_LOADERS`], the
 //! rules and the Proton fixtures below are all the places to correct after the owner has run
 //! "Verify on a Steam Deck" in `companion-app/README.md`.
 
@@ -178,7 +177,7 @@ fn is_game(p: &ProcessFacts, game_dir: &str, rules: &Rules) -> Option<&'static s
 /// folder stored through the link is only found by its canonical name; a Wine `Z:\...` path may
 /// keep the link. The rules stay pure and never touch the disk.
 ///
-/// 1. **Native** (Go's rule): the executable lies inside the game folder, by whole path
+/// 1. **Native**: the executable lies inside the game folder, by whole path
 ///    segments, so `.../_forever_x/Wow.exe` is not inside `.../_forever_`.
 /// 2. **Wine, by path** (Unix style only): the first argument is an absolute Windows path that,
 ///    mapped as Wine maps it (`C:` to the prefix's `drive_c`, `Z:` to `/`), lies inside the game

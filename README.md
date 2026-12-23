@@ -24,16 +24,16 @@ loop are shared.
 | Path | What |
 |---|---|
 | `addons/<Name>/` | one addon: `<Name>.toc`, Lua files, `spec/` with its busted tests |
-| `companion/` | the companion program (Go, standard library only): links a PC to the hub, installs ForeverFriends, uploads characters, reports that the game runs. Its own README has setup, the on-disk layout and the "Verify on the PC" list |
-| `go.mod`, `embed.go` | the Go module, and the package through which the companion carries the addon's files inside its executable |
+| `companion-app/` | the companion (Rust): the tray app, and the same without a window for the Steam Deck. It links a PC to the hub, installs ForeverFriends, uploads characters, reports that the game runs. Its own README has setup, building and the "Verify on the PC" lists |
 | `docs/CONTRACT.md` | the formats the addon, the companion and the hub exchange; their only home |
 | `spec/support/wow.lua` | a small simulated client for busted: frames, events, timers, SavedVariables |
 | `tools/link.ps1` | Windows: directory junction from the game's AddOns folder into this checkout |
 | `tools/pull_sv.ps1` | Windows: copy an addon's SavedVariables file into `data/` after a `/reload` |
 | `tools/parse_sv.py` | turn a SavedVariables file into JSON and a short summary |
 | `.luacheckrc`, `.busted` | lint and test configuration, shared by every addon |
-| `.github/workflows/ci.yml` | luacheck and busted, and the Go checks on Linux and Windows, on every push and pull request |
-| `.github/workflows/release.yml` | builds the companion for Windows, Linux and macOS when a version tag is pushed |
+| `.github/workflows/ci.yml` | luacheck and busted, on every push and pull request |
+| `.github/workflows/companion-app.yml` | the Rust checks and builds, when the companion or the addon changes |
+| `.github/workflows/release.yml` | builds and publishes the companion when a version tag is pushed: the Windows installer, the program for the Steam Deck |
 | `docs/` | research, decisions, handoff, ideas |
 
 ## Working on an addon
@@ -44,27 +44,21 @@ Requirements: Lua 5.1 (or LuaJIT), luacheck, busted. On Debian/Ubuntu:
 ```bash
 make lint       # luacheck over addons/ and spec/
 make test       # busted
+make check      # both
 ```
 
-For the companion: Go 1.24 or newer, nothing else.
-
-```bash
-make golint     # gofmt, go vet, and go vet for Windows
-make gotest     # go test ./...
-make check      # all four
-```
+For the companion: `make rslint rstest`; what it needs is in `companion-app/README.md`.
 
 In the game, after linking (`tools/link.ps1 MarketScan`), edit, then `/reload`. A new addon
 folder needs a full client restart; edits to existing files do not.
 
 ## Releasing the companion
 
-A release is a tag, and you push it. The tag must be `v` plus the `## Version` line of
-`addons/ForeverFriends/ForeverFriends.toc` (`v0.1.0` for `## Version: 0.1.0`); the release
-workflow refuses any other. The addon and the companion share that one number, because the
-executable carries the addon: a fix to the companion alone still means raising that line first.
-The workflow builds the Windows, Linux and macOS files and publishes them as a GitHub release,
-which is where the hub's `/companion` page sends members.
+A release is a tag, and you push it: `app-v<version>` for the Windows installer,
+`headless-v<version>` for the Steam Deck's program, with the version in `companion-app/Cargo.toml`;
+the release workflow refuses any other. Both carry the addon inside, so a change to the addon
+reaches members only with a new release: raise the `## Version` line of
+`addons/ForeverFriends/ForeverFriends.toc` with it, because a companion never replaces a newer addon.
 
 ## Feedback loop
 

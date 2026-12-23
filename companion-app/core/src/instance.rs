@@ -1,11 +1,11 @@
-//! One background companion per user, and a way for a setup run to ask it to stop. Only calls
-//! that return at once: waiting is the caller's, on its own clock.
+//! One background companion per user. Only calls that return at once: waiting is the caller's, on
+//! its own clock.
 //!
 //! The lock is held for the life of the process and the operating system releases it if the
 //! process dies, so there is never a stale lock to clean up.
 
 use std::fmt;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::Path;
 
@@ -62,33 +62,10 @@ pub fn try_acquire(path: &Path) -> Result<Lock, LockError> {
     #[cfg(unix)]
     match file.try_lock() {
         Ok(()) => {}
-        Err(fs::TryLockError::WouldBlock) => return Err(LockError::Held),
-        Err(fs::TryLockError::Error(e)) => return Err(LockError::Io(e)),
+        Err(std::fs::TryLockError::WouldBlock) => return Err(LockError::Held),
+        Err(std::fs::TryLockError::Error(e)) => return Err(LockError::Io(e)),
     }
     Ok(Lock { _file: file })
-}
-
-/// Asks a running companion to exit at its next tick.
-pub fn request_stop(stop_file: &Path) -> io::Result<()> {
-    let mut opts = OpenOptions::new();
-    opts.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600);
-    }
-    use std::io::Write;
-    opts.open(stop_file)?.write_all(b"stop\n")
-}
-
-/// Whether a stop request is waiting.
-pub fn stop_requested(stop_file: &Path) -> bool {
-    fs::metadata(stop_file).is_ok()
-}
-
-/// Removes the request. Nothing to remove is fine.
-pub fn clear_stop(stop_file: &Path) {
-    let _ = fs::remove_file(stop_file);
 }
 
 #[cfg(test)]
@@ -110,30 +87,5 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let err = try_acquire(&dir.path().join("no/such/run.lock")).unwrap_err();
         assert!(matches!(err, LockError::Io(_)), "{err}");
-    }
-
-    #[test]
-    fn stop_request_round_trip() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("stop.request");
-        assert!(!stop_requested(&p));
-        request_stop(&p).unwrap();
-        assert!(stop_requested(&p));
-        assert_eq!(fs::read(&p).unwrap(), b"stop\n");
-        request_stop(&p).unwrap(); // asking twice is fine
-        assert_eq!(fs::read(&p).unwrap(), b"stop\n");
-        clear_stop(&p);
-        assert!(!stop_requested(&p));
-        clear_stop(&p); // nothing to clear is fine
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn the_stop_file_is_private() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("stop.request");
-        request_stop(&p).unwrap();
-        assert_eq!(fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
     }
 }

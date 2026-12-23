@@ -1,5 +1,5 @@
-//! Which proxy a request goes through: Go's `http.ProxyFromEnvironment`, which the Go companion
-//! used, rule for rule. `HTTPS_PROXY` serves `https` URLs and `HTTP_PROXY` (ignored in a CGI
+//! Which proxy a request goes through: Go's `http.ProxyFromEnvironment`, rule for rule.
+//! `HTTPS_PROXY` serves `https` URLs and `HTTP_PROXY` (ignored in a CGI
 //! environment) `http` URLs, each with its lower-case spelling as the fallback; `NO_PROXY` keeps
 //! hosts off the proxy; `localhost` and loopback addresses never use one; `ALL_PROXY` is not read.
 //! (`ureq`'s own environment lookup reads `ALL_PROXY` and ignores `NO_PROXY`, so it is not used.)

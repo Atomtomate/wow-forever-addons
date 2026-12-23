@@ -46,7 +46,7 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   Proton runs as the loader, not as a file in the game folder (matching the process's command
   line is the likely way; nobody has tried it). Needs someone with a Mac and someone on Linux
   to run the checks. Which comes first, this or the addon list, is the owner's to say. Since D9
-  (2026-11-14) this is done in the companion app, not the Go program: piece 6 of the plan in
+  (2026-11-14) this is done in the companion app: piece 6 of the plan in
   `docs/HANDOFF.md`. Since D10 (2026-12-06) the Deck part (Linux, game detection under Proton, a
   user service) is piece 9 and comes first; macOS and the Linux desktop stay in piece 6.
 - **Companion: a tray icon** — taken into D9 (2026-11-14): the companion app is tray-first, built

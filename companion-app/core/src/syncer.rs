@@ -1,6 +1,5 @@
 //! The background loop: when to send, what to send, and what each answer does to the schedule
-//! (`docs/CONTRACT.md` §3.3), including the outage report (D7, job 5). The port of Go's
-//! `syncer`. Everything outside the loop comes through [`World`], so a test steps through hours
+//! (`docs/CONTRACT.md` §3.3), including the outage report (D7, job 5). Everything outside the loop comes through [`World`], so a test steps through hours
 //! without waiting; the headless program and the tray app each implement it.
 #![deny(missing_docs, clippy::unwrap_used, clippy::expect_used)]
 

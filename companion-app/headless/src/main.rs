@@ -1,6 +1,6 @@
 //! The Forever Friends companion without a window, for the Steam Deck (D10): `setup`, `run`,
-//! `status`, `remove` and `service install|remove` for a `systemctl --user` unit. The port of
-//! the Go program's commands (`companion/internal/app`) onto `forever-friends-core`.
+//! `status`, `remove` and `service install|remove` for a `systemctl --user` unit. The commands
+//! on top of `forever-friends-core`.
 
 use forever_friends_core::app_log;
 use forever_friends_core::clock::{CancelFlag, Clock, Sleeper, SystemClock, SystemSleeper, format_utc};

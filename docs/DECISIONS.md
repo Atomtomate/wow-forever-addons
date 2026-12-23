@@ -305,6 +305,7 @@ answer follows its item; only 5 stays open.
    **Decided:** the owner: "yes". `companion/`, its release workflow and `go.mod` are removed
    once the app reaches parity (piece 5); v0.1.0 is never tagged; the Tauri app is the first
    release.
+   **2026-12-23: done** in pull request 27.
 5. **A licence file.** Whether this repository gets one; it bears on decision 1 and on what
    anyone may do with public code. No recommendation recorded.
    **Deferred:** the owner: "let's see later". Stays open.
@@ -377,7 +378,9 @@ answer follows its item; only 5 stays open.
   a different order changes that line first.
 - The app's version number and the addon's: the Go companion and the addon share one number
   because the executable carries the addon (`README.md`, "Releasing the companion"); whether the
-  app keeps that rule is for piece 5.
+  app keeps that rule is for piece 5. (2026-12-23: that section went with the Go program. The
+  release workflow already takes the app's number from `companion-app/Cargo.toml`, apart from the
+  addon's; the owner has not confirmed it.)
 - The application identifier piece 1 chose, `io.github.atomtomate.foreverfriends`, names the
   app's data folder and its registration with the system and is expensive to change after a
   release: the owner confirms it before the first one.

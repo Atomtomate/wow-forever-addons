@@ -103,7 +103,7 @@ pub enum Action {
 }
 
 impl Action {
-    /// The sentence the Go program printed for this outcome.
+    /// This outcome in words, for the member.
     pub fn as_str(self) -> &'static str {
         match self {
             Action::Installed => "installed",
@@ -196,7 +196,7 @@ fn base(name: &str) -> &str {
 }
 
 /// Whether every entry of a folder without a `.toc` is a file the embedded `.toc` lists (by
-/// base name, as the Go program did), or the temporary file of one: what an interrupted first
+/// base name), or the temporary file of one: what an interrupted first
 /// install leaves behind.
 fn only_ours(entries: &[(String, bool)], toc: &Toc) -> bool {
     entries.iter().all(|(name, is_dir)| {
@@ -293,7 +293,7 @@ pub fn install(
 /// still shows the old version and is repaired by the next run, then removes the `.lua`, `.toc`
 /// and `.xml` files directly in the folder that the new version no longer lists.
 ///
-/// Faithful to the Go program, including this: only the folder's own entries are looked at (a
+/// Only the folder's own entries are looked at (a
 /// file inside a subfolder is never removed), and an entry is compared by its name against the
 /// listed paths.
 fn copy_files(src: &dyn AddonSource, dest: &Path, toc: &Toc) -> Result<bool, InstallError> {

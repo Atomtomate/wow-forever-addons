@@ -7,7 +7,7 @@ build against it:
 | Party | Where it runs | Code |
 |---|---|---|
 | **ForeverFriends**, the addon | inside the game | `addons/ForeverFriends/` (Lua) |
-| **the companion** | on each member's PC, beside the game | `companion/` (Go) |
+| **the companion** | on each member's PC, beside the game | `companion-app/` (Rust) |
 | **the hub** | the group's server | `wow-forever-hub`, the routes under `/api/companion/` and the modules behind them |
 
 ```
@@ -744,7 +744,7 @@ runs from where it was put, which `remove` leaves alone. Its member list is the
 
 The tray app (`companion-app/app`) keeps the same config folder and files, without the unit:
 `$XDG_CONFIG_HOME/forever-friends` on Linux, `%LOCALAPPDATA%\ForeverFriends` on Windows and
-`~/Library/Application Support/forever-friends` on macOS (the Go program's paths). One loop runs
+`~/Library/Application Support/forever-friends` on macOS. One loop runs
 per PC: whichever program holds `run.lock` in that folder syncs, and the other waits.
 
 ### 5.1 The link type the app registers
@@ -807,8 +807,7 @@ https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/Foreve
   pre-release. So a release of the Windows app is a full release, published (not a draft), and
   marked Latest.
 - **Every other release in this repository is published with `--latest=false`** (or as a
-  pre-release): today's `v*` (the addon and the Go companion) and `headless-v*` releases, and any later one
-  without the installer. Otherwise GitHub marks
+  pre-release): today's `headless-v*` releases, and any later one without the installer. Otherwise GitHub marks
   it Latest as soon as it is created, `releases/latest` moves to a release without the
   installer, and the hub's Download answers 404.
 - A test build that friends should not get yet is a pre-release; it does not move the address.

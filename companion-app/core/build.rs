@@ -1,7 +1,7 @@
 //! Carries the ForeverFriends addon inside the library, so that nothing has to be downloaded or
 //! unpacked (`docs/DECISIONS.md` D7).
 //!
-//! As the Go program's `embed.go` did, this takes every `*.toc` and `*.lua` directly in
+//! It takes every `*.toc` and `*.lua` directly in
 //! `addons/ForeverFriends`: those are the files an addon folder holds that the game loads; the
 //! addon's README and `spec/` are not shipped. It writes `$OUT_DIR/addon.rs`, which
 //! `src/install/embedded.rs` includes. The build fails, with a sentence saying why, when the

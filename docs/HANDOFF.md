@@ -1,8 +1,13 @@
-# Handoff — 2026-12-23 ("Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-23 (the Go companion removed; "Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-**This session (2026-12-23, `claude/connect-this-pc-app`, PR #25): the app's half of "Connect this
+**Last (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
+decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
+nothing else and never published anything. The golden files stay, frozen. What is left of its README's list for
+the PC is at the end of "Verify on the PC" in `companion-app/README.md`. Below, "Go" is history.
+
+**Before it (2026-12-23, `claude/connect-this-pc-app`, PR #25): the app's half of "Connect this
 PC".** `docs/CONTRACT.md` §3.4 and §5.1 are built in `companion-app/`: the link type (by the
 installer, from `tauri.conf.json`, no plugin), the reading of the link and the redemption
 (`core/src/connect.rs`), which question is open and what a second link may do (`app/src/desk.rs`),
@@ -142,8 +147,8 @@ calls. Piece 4 below is done by it except the §5 lines noted there.
 ## The companion app: the plan of pieces (2026-11-14)
 
 The owner decided that the companion becomes a desktop app in Rust and Tauri 2, tray-first,
-with the Go program in `companion/` kept as the reference implementation until the app reaches
-parity (`docs/DECISIONS.md` D9, which also lists the decisions still open). The research is
+with the Go program kept as the reference implementation until the app reached parity
+(`docs/DECISIONS.md` D9, which also lists the decisions still open). The research is
 `docs/RESEARCH.md`, "Companion app: choosing the technology". The coordinator session cut the
 work into the pieces below, one session and one pull request each. **This is the plan, not
 decided scope**: the owner can reorder or cut it.
@@ -173,11 +178,8 @@ decided scope**: the owner can reorder or cut it.
    any release to members. Here the member types or pastes the hub's address; piece 8 adds the
    link.
 5. **Windows release**: the installer, autostart, the release workflow rebuilt for builds per
-   operating system, Windows builds unsigned (D9, decision 1, 2026-12-06); the Go companion, its workflow and `go.mod` removed
-   (D9, decision 4). The golden vectors under `companion-app/core/tests/golden/` stay as frozen
-   fixtures when Go is removed; `make golden`, the generator `companion/internal/golden/` and
-   the CI drift step go with Go. The `toolchain go1.24.13` line in `go.mod` pins the
-   generator's output, because `net/url` changed in Go 1.24.8. It builds and signs the
+   operating system, Windows builds unsigned (D9, decision 1, 2026-12-06); the Go companion removed (D9,
+   decision 4; done 2026-12-23). It builds and signs the
    release; **the first release that reaches friends waits for piece 8**.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
 7. **Updates**: the owner said yes (D9, decision 2); a decision entry with the design and the
@@ -271,7 +273,7 @@ code (`hub.rs`, `link.rs`).
   Windows; the Windows runner found one real parser defect (CRLF), fixed.
 - **Not proved anywhere:** anything in the real game, and anything on a real PC. Two lists say
   exactly what to check: "Verify in client" in `addons/ForeverFriends/README.md` (8 items) and
-  "Verify on the PC" in `companion/README.md` (15 items).
+  "Verify on the PC" in `companion-app/README.md`.
 
 ### What has to happen before anyone can use it
 
