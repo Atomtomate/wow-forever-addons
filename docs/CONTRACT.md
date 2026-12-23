@@ -584,22 +584,27 @@ already linked refuses every link.
 Observable rules, so the addon's and the companion's tests can state them; how they are
 implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
 
-- A character is matched to the member's existing characters by name, ignoring case. Found:
-  class, race, level and professions are replaced by the game's; when two of the member's
-  characters match, the one created first is updated. Not found: it is added. The role, the
+- An entry matches the member's character whose name equals the entry's `name`, or its `name` and
+  `realm` joined by one space, ignoring case; the plain name wins when both exist (2026-12-23:
+  `realm` carries the surname, §1, and a member may have typed both on the site). When two characters
+  match in the same form, the one created first is updated. Found: class, race, level and
+  professions are replaced by the game's, and a name that differs from the game's only in case
+  takes the game's spelling; a character matched through the joined form keeps its name as typed.
+  Not found: it is added. The role, the
   note and which character is the main stay what the member chose on the site, with one
   exception: a role the game's class cannot have is cleared, as the site's own form does, since
   the hub never stores a role its class table forbids. When the matched character is the main,
   the profile's main class and race follow it, as they do on the site; the profile's main
-  role is the member's and a sync leaves it.
+  role is the member's and a sync leaves it, unless the game's class cannot have it, in which
+  case it is cleared (2026-12-23).
 - **An older file never overwrites a newer one.** The hub keeps, for each character, the `seen`
   of the newest entry it stored, and ignores an entry whose `seen` is older, with the reason
   `older`. A member's second PC holding last week's file therefore changes nothing. An entry
   with the same `seen` is applied (the addon moves `seen` only on a read that named the
   character, so a level may change under one `seen`). The hub never shows this number.
-- `realm` is read and not stored, so two characters of one name on two realms are one
-  character on the hub: of several entries with one name in one upload, the one with the
-  newest `seen` is used and the others are ignored with the reason `same name`.
+- `realm` is read for the match and not stored. Of several entries with one name in one upload,
+  whatever their realms, the one with the newest `seen` is used and the others are ignored with
+  the reason `same name`.
 - A member holds at most 60 characters; a new one beyond that is ignored with the reason
   `too many characters`.
 - A character missing from an upload is left alone. Nothing is ever deleted by a sync.
@@ -611,9 +616,13 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
   from the game allows that race; if not, it has none, since the hub never stores a pair its
   table forbids.
 - A skill line is a profession when its `id` is in the table below; other lines are dropped. A
-  `rank` outside 1 to 300 is stored without a rank. An entry that carries `skills` has its
-  professions replaced by what that list holds, even when it holds none; an entry without
-  `skills` leaves the professions as they are, and so does one without `level` for the level.
+  `rank` outside 1 to 300 is stored without a rank. An entry replaces the
+  character's professions only when its `skills` names at least one profession of the table. An
+  entry without `skills`, with an empty list, or with a list that names none leaves the
+  professions as they are (2026-12-23: every list carries weapon skills and languages, and the
+  game may report a profession under an id the table lacks, so such a list does not prove that
+  the character has none). A character that drops its last profession therefore keeps it on the
+  site until the member edits it there. An entry without `level` leaves the level as it is.
   The companion leaves `skills` out when the addon's entry has none.
 
 | `class` token | hub | | `race_id` | `race` token | hub |
