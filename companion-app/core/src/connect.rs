@@ -372,8 +372,9 @@ pub fn redeem(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device_name: &
     }
 }
 
-/// That's me: the member's name goes in, the pending mark goes, the game folder stays only when
-/// it is still a game folder, and the addon is installed when there is one. `Ok(false)` means the
+/// That's me: the addon is installed when there is a game folder, and only then the member's name
+/// goes in and the pending mark goes, so that a failed install leaves the link unfinished for
+/// [`forget`]. The game folder stays only when it is still a game folder. `Ok(false)` means the
 /// folder is still to be asked for. Nothing before this call syncs or installs.
 pub fn confirm(dir: &ConfigDir, member: &str, game: &str) -> Result<bool, String> {
     let unread = |e: crate::config::ConfigError| format!("The saved settings cannot be read: {e}");
@@ -383,14 +384,14 @@ pub fn confirm(dir: &ConfigDir, member: &str, game: &str) -> Result<bool, String
     }
     let is_dir = |p: &str| pathx::is_dir_ci(Path::new(p));
     cfg.game = gamefind::normalize(Style::host(), game, &is_dir).unwrap_or_default();
+    let found = !cfg.game.is_empty();
+    if found {
+        service::install_addons(Path::new(&cfg.game))?;
+    }
     cfg.member = member.to_owned();
     cfg.pending = None;
-    let game = cfg.game.clone();
     dir.save(cfg).map_err(|e| format!("Cannot save the settings: {e}"))?;
-    if game.is_empty() {
-        return Ok(false);
-    }
-    service::install_addons(Path::new(&game)).map(|_| true)
+    Ok(found)
 }
 
 #[cfg(test)]

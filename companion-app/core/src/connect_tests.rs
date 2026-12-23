@@ -516,3 +516,17 @@ fn confirm_keeps_only_a_game_folder() {
     assert_eq!(confirm(&rig.dir, "Anna", "/no/such/folder"), Ok(false));
     assert!(rig.dir.load().expect("config").game.is_empty());
 }
+
+#[test]
+fn a_failed_install_leaves_the_link_unfinished_and_undo_undoes_it() {
+    let rig = Rig::new();
+    assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
+    let game = rig.game();
+    std::fs::write(Path::new(&game).join("Interface/AddOns"), "a file, not a folder").expect("blocker");
+    let text = confirm(&rig.dir, "Anna", &game).expect_err("blocked");
+    assert!(text.starts_with("Cannot create the AddOns folder"), "{text}");
+    let cfg = rig.dir.load().expect("config");
+    assert!(unfinished(&cfg) && cfg.member.is_empty(), "still unfinished");
+    assert!(forget(&rig.env(), &rig.dir));
+    assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
+}
