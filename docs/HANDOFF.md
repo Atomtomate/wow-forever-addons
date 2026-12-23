@@ -3,8 +3,8 @@
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
 **Last (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
-decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which released
-nothing else and never ran. The golden files stay, frozen. What is left of its README's list for
+decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
+nothing else and never published anything. The golden files stay, frozen. What is left of its README's list for
 the PC is at the end of "Verify on the PC" in `companion-app/README.md`. Below, "Go" is history.
 
 **Before it (2026-12-23, `claude/connect-this-pc-app`, PR #25): the app's half of "Connect this

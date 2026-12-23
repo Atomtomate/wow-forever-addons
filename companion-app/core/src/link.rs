@@ -4,7 +4,7 @@
 //! An [`Env`] is made per call from borrowed seams (see the crate docs): the transport, the
 //! clock, the sleeper that waits between polls and the source of new keys.
 //!
-//! Differences from `docs/CONTRACT.md` that are listed for the owner:
+//! Differences from `docs/CONTRACT.md` kept from its first version and listed for the owner:
 //! - contract: §3.1 step 4 says every answer other than 200, 400 and 401 is asked again; [`wait`]
 //!   also stops on 413 (the hub's [`Outcome::Rejected`] is 400 or 413).
 //! - contract: §3.1 says the PC's name is cut to 40 characters; [`start`] counts code points and

@@ -9,7 +9,7 @@
 //! The reachability and outage report is not here: [`wire::Outage`] is its shape, and the sync
 //! loop of a later piece fills it.
 //!
-//! Differences from `docs/CONTRACT.md` that are listed for the owner:
+//! Differences from `docs/CONTRACT.md` kept from its first version and listed for the owner:
 //! - contract: §3.2 limits `X-FF-Seq` to 15 digits; the client never caps it.
 //! - contract: §3.2 says to continue from the returned number plus one; the client adopts the
 //!   number the hub names even when it is lower than its own, then reserves the next one.

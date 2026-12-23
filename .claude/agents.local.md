@@ -87,7 +87,7 @@ The authority is `CLAUDE.md` ("Facts that do not move") and `docs/DECISIONS.md` 
 - Read, never act: no protected call, nothing that spends, moves or automates (D5).
 - SavedVariables is an addon's only output. Inside the game folder the companion reads one
   SavedVariables file per account and writes only inside the two ForeverFriends addon folders;
-  outside it, it keeps its own config folder, program copy and autostart entry and nothing
+  outside it, it keeps its own config folder and autostart entry and nothing
   else (D7, `docs/CONTRACT.md` §5; the app's installer folder and data folder are
   added to §5 before a release reaches members, D9).
 - Nothing non-free in this repository or a release, no hub address and no instance data (D9).
@@ -103,5 +103,5 @@ The authority is `CLAUDE.md` ("Facts that do not move") and `docs/DECISIONS.md` 
 - Lua: `make lint test` (luacheck and busted, the same as CI and the pre-commit hook).
 - Rust (`companion-app/`): `make rslint rstest` (cargo fmt check, clippy with warnings denied,
   cargo test, all `--locked`; see the `Makefile`).
-- CI is `.github/workflows/ci.yml`. There is no running stack for `ops` and no rig for `qa`:
+- CI is `.github/workflows/ci.yml` (Lua) and `companion-app.yml` (Rust). There is no running stack for `ops` and no rig for `qa`:
   the game runs only on the owner's PC.

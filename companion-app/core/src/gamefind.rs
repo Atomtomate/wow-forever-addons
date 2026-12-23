@@ -1,7 +1,7 @@
 //! Which folder is the game, and is the game running. Nothing here looks at the disk or the
 //! process list: the caller passes in what exists (`is_dir`) and what runs ([`ProcessFacts`]).
 //!
-//! [`valid`], [`normalize`], [`first`] and the native rule of [`running`] are pinned by golden
+//! [`valid`], [`normalize`] and the native rule of [`running`] are pinned by golden
 //! vectors. The other rules of [`running`] recognise the game under
 //! Wine and Proton (the Steam Deck). **Expected, not yet observed on a device**: they are written from how Wine is documented to behave, so [`GAME_EXE_NAMES`], [`WINE_LOADERS`], the
 //! rules and the Proton fixtures below are all the places to correct after the owner has run

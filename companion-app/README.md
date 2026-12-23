@@ -38,7 +38,7 @@ No hub address is in this repository: the site's link carries it, or the member 
 Not here yet: updates, code signing, an installer and the `foreverfriends://` link for macOS and
 Linux (the Steam Deck uses the headless program, D10). To unlink this PC, remove it on your
 profile on the site. Uninstalling leaves the two addon folders in `Interface\AddOns` and the settings in
-`%LOCALAPPDATA%\ForeverFriends` (the key is there): delete them by hand. The characters stay on
+`%LOCALAPPDATA%\ForeverFriends` (the key is there): delete them by hand (what else stays: `docs/CONTRACT.md` §5.2). The characters stay on
 the site until you delete them on your profile.
 
 ## For testers
@@ -103,11 +103,14 @@ deep-link plugin is loaded, `app/src/link_in.rs` reads the link from the program
 | `connect` | The site's `foreverfriends://` link (`docs/CONTRACT.md` §3.4): reads it, sends its code, undoes or confirms. The window's half, which question is open and what a second link may do, is `app/src/desk.rs`. |
 | `service` | `run` (lock, addon, loop, what the hub said) and `set_up` (check, install, link): the one copy both programs call. |
 
+The other modules are described at the top of their own files.
+
 Things to know:
 
 - **Golden vectors**, in `core/tests/golden/` and `core/tests/golden-coreb/`, are frozen fixtures:
   the companion's first version, a Go program removed on 2026-12-23, wrote them, and nothing
-  regenerates them (their `_about` lines name a generator that is gone), so never edit one.
+  regenerates them (their `_about` lines name a generator that is gone), so change one
+  only together with `docs/CONTRACT.md`.
 - **Case and process rules** are explained in the module docs of `pathx` and `gamefind`. The
   Wine and Proton rules are expected, not yet observed on a device: see the Steam Deck section.
   No test reads the real process list or home folder; the `/proc` reader takes a root and the
@@ -177,6 +180,7 @@ Also open, for the same PC:
 - The game's own `ForeverFriends.lua` is read: your characters are on the site, and
   `%LOCALAPPDATA%\ForeverFriends\companion.log` names no problem with the file.
 - After a change to the member list on the site and a `/reload`, `/ff members` shows it.
+- The game is seen as running also when it was started as administrator.
 - After the PC slept and woke with the network down, the log shows no outage report.
 
 ## Verify Connect this PC on the PC
