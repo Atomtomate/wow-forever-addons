@@ -12,7 +12,7 @@ use forever_friends_core::gamefind;
 use forever_friends_core::link::LinkError;
 use forever_friends_core::pathx::{self, Style};
 use forever_friends_core::platform::{default_dir, game_candidates, host_name, host_process_source};
-use forever_friends_core::service::{self, Event, SetUpError};
+use forever_friends_core::service::{self, Event, SetUpError, Stopped};
 use forever_friends_core::transport::ureq::UreqTransport;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -64,7 +64,8 @@ pub fn form(dir: &ConfigDir) -> Form {
     }
 }
 
-/// Start the loop on a thread of its own; Quit sets the [`CancelFlag`] and the thread ends.
+/// Start the loop on a thread of its own, for as long as the app runs. A link that arrives on a linked
+/// PC sets the [`CancelFlag`]: the run ends and the next one asks this PC's own site at once.
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     let flag = app.state::<CancelFlag>().inner().clone();
@@ -74,7 +75,7 @@ pub fn start(app: &AppHandle) {
         };
         let transport = UreqTransport::new(Duration::from_secs(20));
         let procs = host_process_source();
-        let sleeper = SystemSleeper::new(flag);
+        let sleeper = SystemSleeper::new(flag.clone());
         let run_env = service::Env {
             dir: &dir,
             transport: &transport,
@@ -83,14 +84,19 @@ pub fn start(app: &AppHandle) {
             procs: &*procs,
         };
         loop {
+            flag.reset();
             let stopped = service::run(&run_env, &mut |e| {
                 if let Event::Synced { roster, in_game } = e {
                     publish(&app, view::rows(roster, in_game));
                 }
             });
             let Some((next, note, wait)) = view::after(&stopped) else {
-                return;
+                continue;
             };
+            if stopped == Stopped::Removed {
+                link_in::desk(&app, |d| d.notice = None);
+                tray::set_autostart(&app, false);
+            }
             link_in::tick(&app);
             // The form and a link in progress are the member's to finish; this never replaces them.
             let shown = state(&app);
@@ -104,9 +110,7 @@ pub fn start(app: &AppHandle) {
                     },
                 );
             }
-            if sleeper.sleep(Duration::from_secs(wait)).is_err() {
-                return;
-            }
+            let _ = sleeper.sleep(Duration::from_secs(wait));
         }
     });
 }

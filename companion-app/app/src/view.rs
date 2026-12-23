@@ -68,7 +68,7 @@ impl View {
 const UNLINKED: &str = "This PC is no longer linked to the site. Connect it again.";
 
 /// What the window shows once the loop stopped, and how many seconds until it looks again: the
-/// state, a note for the form, the wait. `None` when the app is quitting.
+/// state, a note for the form, the wait. `None` when it was only told to start over.
 pub fn after(stopped: &Stopped) -> Option<(&'static str, Option<String>, u64)> {
     Some(match stopped {
         Stopped::Cancelled => return None,

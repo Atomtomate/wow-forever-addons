@@ -83,7 +83,7 @@ impl Desk {
     }
 
     /// A link arrived (`linked` is the rule-6 text when this PC is linked). True when the window
-    /// should come forward; a dropped link brings nothing.
+    /// should come forward.
     pub fn intake(&mut self, parsed: Parsed, linked: Option<String>, now: i64) -> bool {
         self.expire(now);
         let free = matches!(self.step, Step::Idle);
@@ -95,12 +95,12 @@ impl Desk {
                 {
                     (*link, *arrived) = (new, now);
                 } else if !free {
-                    return false;
+                    // Dropped, but "Is that you?" comes forward: it is what the member has to answer.
+                    return matches!(self.step, Step::Mine { .. });
                 } else if linked.is_some() {
                     self.notice = linked;
                 } else {
-                    // What an earlier link came to is over, except a device the member has to remove.
-                    self.notice.take_if(|n| !n.ends_with(connect::NOT_FORGOTTEN));
+                    self.notice = None;
                     self.to(Step::Asking {
                         link: new,
                         arrived: now,
@@ -164,16 +164,13 @@ impl Desk {
                 return false;
             }
         };
+        // After a success this includes a PC left on the site: it replaced that one with this one.
+        self.notice = None;
         match result {
             Ok(member) => self.to(Step::Mine { origin, member }),
             Err(Failure::Final(text)) => {
                 self.to(Step::Idle);
-                // A device an earlier link left on the site is still the member's to remove.
-                let said = |t: &str| t.ends_with(connect::NOT_FORGOTTEN);
-                self.notice = Some(match self.notice.take() {
-                    Some(old) if said(&old) && !said(&text) => format!("{text} {}", connect::NOT_FORGOTTEN),
-                    _ => text,
-                });
+                self.notice = Some(text);
             }
             Err(Failure::Cancelled) => self.to(Step::Idle),
         }
@@ -336,7 +333,6 @@ mod tests {
         const ASK: &str = "question";
         const EXPIRED: &str = connect::EXPIRED;
         const FORGET: &str = connect::NOT_FORGOTTEN;
-        let gone = format!("Gone. {FORGET}");
         let rows = [
             // a link asks; another site, or one that is not ours, is dropped
             (&[Link("one")][..], true, ASK, ONE, ""),
@@ -345,7 +341,8 @@ mod tests {
             // the same site again restarts the ten minutes; they end one second after the 600th
             (&[Link("one"), Newer("one", 500), Expire(1100)], false, ASK, ONE, ""),
             (&[Link("one"), Newer("one", 500), Expire(1101)], false, "", "", EXPIRED),
-            // during a connection and before That's me every link is dropped, and nothing runs out
+            // during a connection and before That's me every link is dropped, and nothing runs out;
+            // at Is that you the window comes forward
             (
                 &[Link("one"), Connect, Linked("one"), Link("two")],
                 false,
@@ -355,13 +352,7 @@ mod tests {
             ),
             (&[Link("one"), Connect, Invalid, NeedsNewer], false, "busy", ONE, ""),
             (&[Link("one"), Connect, Expire(9999)], false, "busy", ONE, ""),
-            (
-                &[Link("one"), Connect, Won("Anna"), Link("one")],
-                false,
-                "mine",
-                ONE,
-                "",
-            ),
+            (&[Link("one"), Connect, Won("Anna"), Link("two")], true, "mine", ONE, ""),
             (
                 &[Link("one"), Connect, Won("Anna"), Expire(9999)],
                 false,
@@ -385,11 +376,17 @@ mod tests {
                 TWO,
                 "",
             ),
-            // an old notice goes with a new question, except a device left on the site
+            // an old notice goes with a new question, one that comes during it with the attempt's end:
+            // a PC left on the site is replaced by the one that is linked now
             (&[Say(EXPIRED), Link("one")], true, ASK, ONE, ""),
-            (&[Say(FORGET), Link("one")], true, ASK, ONE, FORGET),
-            (&[Say(FORGET), Link("one"), Connect, Fail(FORGET)], true, "", "", FORGET),
-            (&[Say(FORGET), Link("one"), Connect, Fail("Gone.")], true, "", "", &gone),
+            (
+                &[Link("one"), Say(FORGET), Connect, Fail("Gone.")],
+                true,
+                "",
+                "",
+                "Gone.",
+            ),
+            (&[Link("one"), Say(FORGET), Connect, Won("Anna")], true, "mine", ONE, ""),
             // success asks Is that you; That's me ends the question
             (&[Link("one"), Connect, Won("Anna")], true, "mine", ONE, ""),
             (&[Link("one"), Connect, Won("Anna"), Mine], true, "", "", ""),

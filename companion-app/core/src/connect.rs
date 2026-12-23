@@ -174,7 +174,11 @@ pub fn already_linked(cfg: &Config, store: &Store, origin: &str) -> Option<Strin
     }
     let stored = hub_origin(&cfg.hub).unwrap_or_else(|| cfg.hub.clone());
     Some(if stored == origin {
-        format!("This PC is already connected to {stored} as {}.", cfg.member)
+        format!(
+            "This PC is already connected to {stored} as {0}. To connect it to another account, \
+             remove this PC on {0}'s profile first.",
+            cfg.member
+        )
     } else {
         format!(
             "This PC is connected to {stored}. The link was for {origin}. To connect it to another site, \

@@ -81,11 +81,12 @@ pub fn carried() -> install::Toc {
 /// D7 job 1: put the carried addon and an empty member list in place, or update them. The line
 /// is for the member.
 pub fn install_addons(game: &Path) -> Result<String, String> {
-    let addons = install::ensure_addons_dir(game).map_err(|e| format!("Cannot create the AddOns folder: {e}"))?;
+    let folder = install::addons_dir(game).display().to_string();
+    let addons = install::ensure_addons_dir(game).map_err(|e| format!("Cannot create the folder {folder}: {e}"))?;
     let rep = install::install(&Embedded, &addons, platform::host_rules().fold_case, None)
-        .map_err(|e| format!("The addon could not be installed: {e}"))?;
+        .map_err(|e| format!("The addon could not be installed in {folder}: {e}"))?;
     let created = dataaddon::ensure_empty(&dataaddon::data_dir(&addons), &carried().interface)
-        .map_err(|e| format!("The member list folder could not be written: {e}"))?;
+        .map_err(|e| format!("The member list could not be written in {folder}: {e}"))?;
     let mut line = format!("Addon ForeverFriends {}: {}.", rep.version, rep.action);
     if created
         || matches!(

@@ -10,7 +10,9 @@ the glue (`app/src/link_in.rs`) and the page. While no site is linked the window
 §3.4 gained a sentence wherever it was silent, and two of its rules went to keep the code small (the
 organizing session, 2026-12-23): there is no Try again (the member presses the button on the site
 once more), and quitting before That's me undoes nothing at once, the next start does. The first one
-changes the hub's half: no answer to a second redemption with the same key.
+changes the hub's half: no answer to a second redemption with the same key. After the joint run of
+both halves (47 runs, the same day) six places that told the member the wrong thing were put right,
+and the hub took a rule of its own: a member has one PC per name (§3.1).
 
 - **The owner:** the sheet "Verify Connect this PC on the PC" (C1 to C13) in
   `companion-app/README.md`, once the hub has its button. CI starts the installed app by a link and
@@ -18,8 +20,11 @@ changes the hub's half: no answer to a second redemption with the same key.
   coming to the front, the one-second rule, or Defender when That's me switches the autostart on.
 - **Decided by the owner (2026-12-23):** That's me keeps switching "Start with Windows" on, as
   §3.4 says.
-- **Next:** the two halves against each other (the hub's `claude/connect-this-pc`), which the
-  organizing session runs.
+- **For the owner to see, decided by the organizing session (2026-12-23):** when the site says that
+  this PC was removed, the app switches "Start with Windows" off, also for a PC set up by hand;
+  the next That's me switches it on again.
+- **Next:** the organizing session runs both halves (the hub's `claude/connect-this-pc`) against
+  each other once more, with the six fixes, before the merge.
 - **Still so:** the window has no way to cancel a link set up by hand while it waits for the code
   (a link from the site does end it). A PC is removed on the member's profile; the app has no
   button for it, on purpose.

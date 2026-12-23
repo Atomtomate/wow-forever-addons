@@ -345,7 +345,9 @@ answer follows its item; only 5 stays open.
    risk §3.4 names is accepted. Later that day the organizing session changed two rules of §3.4 to
    keep the app small: no "Try again", and a quit before That's me is undone at the next start.
    The owner reads both in pull request 25. Asked there whether That's me should keep switching
-   "Start with Windows" on, the owner answered "Keep autostart".
+   "Start with Windows" on, the owner answered "Keep autostart". After the joint run the organizing
+   session added two rules: a member has one PC per name (§3.1, the hub's side), and a PC that was
+   removed on the profile stops starting with the computer until the next That's me.
 7. **The Windows installer and WebView2.** Tauri's NSIS installer has a
    `webviewInstallMode` (Tauri's "Windows Installer" guide, read 2026-11-14 from
    `tauri-apps/tauri-docs`):

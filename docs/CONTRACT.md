@@ -197,8 +197,11 @@ the hub for a short code, and a member who is logged in on the hub approves that
    expiry. Closed and reopened before the expiry, the companion shows the same code and goes on asking;
    after it, it starts over. It registers its autostart only once `linked` is true.
 
-A member can link several PCs. Each appears on their hub profile by name and can be removed
-there, which makes the hub answer that device with 401 from then on.
+A member can link several PCs, **one per name** (2026-12-23): in the step that links a PC, here or
+by §3.4's code, the hub deletes that member's other device of the same `device_name`. So a PC that
+is linked again replaces itself, and a member with two PCs of the same name has to rename one. Each
+appears on their hub profile by name and can be removed there, which makes the hub answer that
+device with 401 from then on.
 
 `POST /api/companion/unlink` (signed, body `{ "v": 1 }`) removes the calling device, linked or
 still pending; the companion's own "remove" uses it before it deletes its key. Answer
@@ -423,8 +426,8 @@ The key is new for this link, as in §3.1 step 1. The hub checks, in this order:
 3. the code: its SHA-256 names a code that is unexpired and unused (else 410);
 4. the key is not held by any other device (else 400, as in §3.1);
 5. then, in one transaction, it deletes the code and creates the device **already linked** to the
-   member who minted the code. It never answers a request that carries `connect_code` with a
-   `user_code`.
+   member who minted the code, and that member's other device of the same name goes (§3.1). It
+   never answers a request that carries `connect_code` with a `user_code`.
 
 Answer, 200:
 
@@ -456,14 +459,18 @@ answer: "Connected to <hub> as **<member>**. Is that you?" with **That's me** an
 Until That's me is pressed the app sends no sync, installs nothing and registers no autostart.
 Undo (and closing the window) sends §3.1's `unlink` for the device and deletes its key and
 config, as the companion's own "remove" does; when the hub does not answer the `unlink`, the app
-deletes them all the same and says to remove the PC on the member's profile.
+deletes them all the same and says to remove the PC on the member's profile. That sentence goes with
+the next link: once a new one has succeeded the hub has replaced that PC (one per name, §3.1).
 Until That's me the link is stored unfinished, without the member's name: after a quit, a crash or
 a power cut the PC does not sync, and the app's next start does the Undo. A PC that the hub linked
-without the app ever hearing of it stays on the member's profile until the member removes it. On
+without the app ever hearing of it stays on the member's profile until this PC is linked again, which
+replaces it, or the member removes it. On
 That's me the app installs the addon (when that fails it says why and does the Undo), registers its
 autostart, starts syncing, and shows "Restart the game once."
 The autostart is this flow's alone (setting up by hand leaves it as it is); the same message says
-that the app now starts with the computer and that Settings switches it off. The link carries no
+that the app now starts with the computer and that Settings switches it off. When the hub answers a
+sync with 401 (the PC was removed on the profile) the app switches the autostart off, whoever
+switched it on, and takes down whatever message stands above its first screen. The link carries no
 game folder: the app takes the one it has saved or finds in the usual place, and when there is
 none it asks for that folder, and installs and syncs once it has it.
 
@@ -508,13 +515,17 @@ argument.
    earlier code on the hub, so the newest is the live one). A link for another origin while a
    question is open, and any link while a connection is in progress ("Is that you?" included),
    is dropped; the open question stays as it was, so a second link cannot change the origin under
-   the member's cursor.
+   the member's cursor. One dropped at "Is that you?" still brings the window to the front, because
+   that question is what the member has to answer.
 6. **A PC that is already linked** does not act on a link and asks nothing. Linked means what
    the core's `is_linked` says: configured and not revoked, so a PC the member removed on the
    site, which the hub now answers with 401, takes the link like a fresh one. To the same hub:
-   "This PC is already connected to <hub> as <member>." To another hub: "This PC is connected to
+   "This PC is already connected to <hub> as <member>. To connect it to another account, remove
+   this PC on <member>'s profile first." To another hub: "This PC is connected to
    <hub A>. The link was for <hub B>. To connect it to another site, remove this PC on your
-   profile on <hub A> first." In both the code is never sent and expires on the hub.
+   profile on <hub A> first." In both the code is never sent and expires on the hub, and the app
+   sends its own hub a sync at once (nothing to the address in the link): when the PC was removed
+   there, it knows at once and the next link is taken.
 7. **A PC with a link in progress** from "Set up by hand" (§3.1, a pending code shown): the
    question is asked as above, and Connect forgets the pending link; its pending device expires
    on the hub.
@@ -568,6 +579,8 @@ already linked refuses every link.
 - [ ] `POST /api/companion/link` with `connect_code`: the order of checks 1 to 5, the start
   counted against the address, no pending cap, the device created linked in one transaction
   with the code's deletion, 410 for every bad code.
+- [ ] One PC per name (§3.1): linking, by the code or by hand, deletes the member's other device of
+  the same name in the same transaction.
 - [ ] Tests: a code used twice (410), a code past 600 s (410), two concurrent
   redemptions (one wins), a second mint killing the first, a malformed code (400), 429 after five
   starts.
@@ -770,7 +783,7 @@ From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, 
 | Program | `%LOCALAPPDATA%\Forever Friends` | removes |
 | Apps entry, install path | `HKCU\...\Uninstall\Forever Friends`, `HKCU\Software\Forever Friends` | removes the first; the second only with "Delete the application data" |
 | Shortcuts | Start menu; desktop (ticked by default) | removes |
-| Autostart (from That's me in §3.4, or when switched on) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
+| Autostart (from That's me in §3.4, or when switched on; off again when the PC was removed on the profile) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
 | App data, web view cache | `%APPDATA%\` and `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (`EBWebView`, verify on the PC) | only with "Delete the application data" (unticked) |
 | Config (key, link) | `%LOCALAPPDATA%\ForeverFriends` | never |
 | WebView2 runtime, if it was missing | Microsoft's, its own Apps entry | never |

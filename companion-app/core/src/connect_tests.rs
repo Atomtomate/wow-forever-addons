@@ -418,7 +418,8 @@ fn a_linked_pc_asks_nothing_and_a_removed_one_takes_the_link() {
     assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
     assert_eq!(confirm(&rig.dir, "Anna", ""), Ok(false));
     let sent = rig.hub.count(LINK);
-    let same = "This PC is already connected to https://friends.example.org as Anna.";
+    let same = "This PC is already connected to https://friends.example.org as Anna. \
+                To connect it to another account, remove this PC on Anna's profile first.";
     assert_eq!(rig.redeem(), Err(Failure::Final(same.into())));
     let other = attempt("https://other.example", 3);
     let want = "This PC is connected to https://friends.example.org. The link was for https://other.example. \
@@ -479,15 +480,20 @@ fn confirm_keeps_only_a_game_folder() {
 }
 
 #[test]
-fn a_failed_install_leaves_the_link_unfinished_and_undo_undoes_it() {
-    let rig = Rig::new();
-    assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
-    let game = rig.game();
-    std::fs::write(Path::new(&game).join("Interface/AddOns"), "a file, not a folder").expect("blocker");
-    let text = confirm(&rig.dir, "Anna", &game).expect_err("blocked");
-    assert!(text.starts_with("Cannot create the AddOns folder"), "{text}");
-    let cfg = rig.dir.load().expect("config");
-    assert!(unfinished(&cfg) && cfg.member.is_empty(), "still unfinished");
-    assert!(forget(&rig.env(), &rig.dir));
-    assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
+fn a_failed_install_names_the_folder_and_leaves_the_link_unfinished_for_undo() {
+    // a file where the folder for the addons goes, and where the addon's own goes
+    for blocked in ["Interface/AddOns", "Interface/AddOns/ForeverFriends"] {
+        let rig = Rig::new();
+        assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
+        let game = rig.game();
+        let file = Path::new(&game).join(blocked);
+        std::fs::create_dir_all(file.parent().expect("parent")).expect("folder");
+        std::fs::write(file, "a file, not a folder").expect("blocker");
+        let text = confirm(&rig.dir, "Anna", &game).expect_err("blocked");
+        assert!(text.contains("_forever_") && text.contains("AddOns: "), "{text}");
+        let cfg = rig.dir.load().expect("config");
+        assert!(unfinished(&cfg) && cfg.member.is_empty(), "still unfinished");
+        assert!(forget(&rig.env(), &rig.dir));
+        assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
+    }
 }

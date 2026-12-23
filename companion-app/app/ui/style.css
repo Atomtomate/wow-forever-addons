@@ -243,6 +243,7 @@ label.row { cursor: pointer; }
   padding: 10px 12px;
   border-radius: var(--radius-s);
   color: var(--text);
+  overflow-wrap: anywhere;
   background: var(--danger-soft);
   user-select: text;
   -webkit-user-select: text;
@@ -327,7 +328,7 @@ h1.ask { margin-bottom: 12px; line-height: 28px; }
 
 .notice[hidden] { display: none; }
 
-.notice .grow { user-select: text; -webkit-user-select: text; }
+.notice .grow { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 /* A switch, built on a real checkbox so keyboard and screen readers know it. */
 .switch {

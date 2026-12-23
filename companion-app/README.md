@@ -193,13 +193,13 @@ over at any point: remove this PC on your profile, quit the app, rename `%LOCALA
 | C8 | Press **Connect**. At "Is that you?" press nothing yet: look at Task Manager, Startup apps, and at `Interface\AddOns` in the game folder. | "Connected to `https://...` as **<your name>**. Is that you?" No startup entry for Forever Friends, no new folders. |
 | C9 | Press **Undo**. Repeat C7 and C8 and close the window there. Repeat once more, Quit from the tray there and start the app again. | Each time this PC is gone from your profile within a few seconds (after the quit: once the app has started again), and the app starts over with "Go back to the site...". |
 | C10 | Connect once more and press **That's me**. | The list, and above it "Restart the game once. Forever Friends now starts with the computer; “Start with Windows” in Settings turns that off." **Settings** shows the switch on. **Did Defender say anything at that moment?** (Exact words.) Sign out and in: the tray icon is back. |
-| C11 | Press **Connect this PC** on the site again. | "This PC is already connected to `https://...` as <your name>." and no question. |
-| C12 | Remove this PC on your profile, wait up to five minutes, press **Connect this PC**. At "Is that you?" switch the network off and press **Undo**; then the network on again. | The question comes as on a fresh PC. After Undo: "The site could not be asked to forget this PC: remove it on your profile there." The PC is still on your profile; remove it. |
+| C11 | Press **Connect this PC** on the site again. | "This PC is already connected to `https://...` as <your name>. To connect it to another account, remove this PC on <your name>'s profile first." and no question. |
+| C12 | Remove this PC on your profile and press **Connect this PC** at once, then once more. At "Is that you?" press the site's button again, from the browser. Then switch the network off and press **Undo**; the network on again; **Connect this PC**, **Connect**, **That's me**. | The first press says "already connected" for a moment, then the window says "This PC is no longer linked to the site. Connect it again." and nothing above it; Task Manager, Startup apps: off or gone. The second press asks as on a fresh PC. The button pressed at "Is that you?" brings that window to the front. After Undo: "The site could not be asked to forget this PC: remove it on your profile there."; the last connect takes that sentence away and your profile lists this PC once. |
 | C13 | Optional, no game in the usual place (rename the game folder): connect, **That's me**. | The window asks only for the game folder; after **Continue** the list comes. |
 
-One thing stays as it is: when the site links this PC and its answer never reaches the app (the app
-quit first, or the network went), the PC is on your profile and the app does not know it. Remove it
-there and press **Connect this PC** again.
+When the site links this PC and its answer never reaches the app (the app quit first, or the network
+went), the PC is on your profile and the app does not know it. Press **Connect this PC** again: the
+site keeps one PC per name, so the new link replaces it.
 
 ## Verify the look on the PC
 

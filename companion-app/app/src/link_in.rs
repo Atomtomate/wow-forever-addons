@@ -77,6 +77,9 @@ pub fn intake(app: &AppHandle, args: &[String]) -> bool {
         (Parsed::Link(l), Some((cfg, store))) => connect::already_linked(&cfg, &store, &l.origin),
         _ => None,
     };
+    if linked.is_some() {
+        app.state::<CancelFlag>().cancel(); // the loop asks the site whether that is still so
+    }
     if desk(app, |d| d.intake(parsed, linked, SystemClock.now_unix())) {
         window::open_main(app);
     }
@@ -237,9 +240,8 @@ pub fn start(app: &AppHandle) {
     }
 }
 
-/// Quit is like switching the PC off: the loop is told to stop and the app exits at once. A link
-/// or an attempt left half done stays on disk, and the next start undoes it (`start`).
+/// Quit is like switching the PC off: the app exits at once. A link or an attempt left half done
+/// stays on disk, and the next start undoes it (`start`).
 pub fn quit(app: &AppHandle) {
-    app.state::<CancelFlag>().cancel();
     app.exit(0);
 }
