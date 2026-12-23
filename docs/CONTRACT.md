@@ -441,15 +441,24 @@ After the 200 the app stores the hub's origin, the device id and the key in its 
 (§3.1 step 4). Only `"linked": true` from it counts: that proves the hub holds the key the app
 signs with. 401 means the link failed ("The site did not accept this PC; press Connect this PC
 again."); other answers are asked again every 5 seconds for up to 10 minutes, as in §3.1
-step 4.
+step 4. When those ten minutes pass without a usable answer the app says "Could not reach <hub>.",
+without Try again, and undoes the device as Undo below does. Closing the window or quitting while
+the app is connecting cancels the attempt, and a device the hub has linked by then is undone the
+same way.
 
 **"Is that you?"** Then, before anything else, the app shows the member's name from that
 answer: "Connected to <hub> as **<member>**. Is that you?" with **That's me** and **Undo**.
 Until That's me is pressed the app sends no sync, installs nothing and registers no autostart.
 Undo (and closing the window, or quitting) sends §3.1's `unlink` for the device and deletes
-its key and config, as the app's own "remove" does. On That's me the app does what it does at
-the end of §3.1 today: it registers its autostart, installs the addon, starts syncing, and
-shows "Restart the game once."
+its key and config, as the companion's own "remove" does; when the hub does not answer the
+`unlink`, the app deletes them all the same and says to remove the PC on the member's profile.
+Until That's me the link is stored unfinished, without the member's name, so a PC that is switched
+off in between does not sync, and the app's next start does the Undo. On That's me the app
+registers its autostart, installs the addon, starts syncing, and shows "Restart the game once."
+The autostart is this flow's alone (setting up by hand leaves it as it is); the same message says
+that the app now starts with the computer and that Settings switches it off. The link carries no
+game folder: the app takes the one it has saved or finds in the usual place, and when there is
+none it asks for that folder, and installs and syncs once it has it.
 
 **What the app checks before it acts.** The link is untrusted input: anyone can write one,
 any web page can ask the browser to open one, and on Windows it arrives as a command-line
@@ -490,15 +499,17 @@ argument.
 5. **One at a time.** A link for the same origin that arrives while the question is open
    replaces the code it holds and nothing else (pressing Connect this PC again kills the
    earlier code on the hub, so the newest is the live one). A link for another origin while a
-   question is open, and any link while a connection is in progress, is dropped; the open
-   question stays as it was, so a second link cannot change the origin under the member's
-   cursor.
+   question is open, and any link while a connection is in progress ("Is that you?" included),
+   is dropped; the open question stays as it was, so a second link cannot change the origin under
+   the member's cursor. While "Could not reach <hub>." is shown nothing is in progress: a new
+   link asks afresh.
 6. **A PC that is already linked** does not act on a link and asks nothing. Linked means what
    the core's `is_linked` says: configured and not revoked, so a PC the member removed on the
    site, which the hub now answers with 401, takes the link like a fresh one. To the same hub:
    "This PC is already connected to <hub> as <member>." To another hub: "This PC is connected to
-   <hub A>. The link was for <hub B>. To connect it to another site, remove it first in
-   Settings." In both the code is never sent and expires on the hub.
+   <hub A>. The link was for <hub B>. To connect it to another site, remove this PC on your
+   profile on <hub A> first." (The app has no remove of its own yet.) In both the code is never
+   sent and expires on the hub.
 7. **A PC with a link in progress** from "Set up by hand" (§3.1, a pending code shown): the
    question is asked as above, and Connect forgets the pending link; its pending device expires
    on the hub.
@@ -739,7 +750,7 @@ From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, 
 | Program | `%LOCALAPPDATA%\Forever Friends` | removes |
 | Apps entry, install path | `HKCU\...\Uninstall\Forever Friends`, `HKCU\Software\Forever Friends` | removes the first; the second only with "Delete the application data" |
 | Shortcuts | Start menu; desktop (ticked by default) | removes |
-| Autostart (only when switched on) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
+| Autostart (from That's me in §3.4, or when switched on) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
 | App data, web view cache | `%APPDATA%\` and `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (`EBWebView`, verify on the PC) | only with "Delete the application data" (unticked) |
 | Config (key, link) | `%LOCALAPPDATA%\ForeverFriends` | never |
 | WebView2 runtime, if it was missing | Microsoft's, its own Apps entry | never |

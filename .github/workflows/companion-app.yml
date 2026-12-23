@@ -129,5 +129,12 @@ jobs:
             if ($got -cne $want[$k]) { throw "$k is '$got', not '$($want[$k])'" }
           }
           if ((Get-Item $key).GetValue('URL Protocol') -cne '') { throw 'URL Protocol is missing' }
+          if (Test-Path 'HKLM:\Software\Classes\foreverfriends') { throw 'a key was written for the whole machine' }
           Start-Process "$dir\uninstall.exe" '/S' -Wait
           if (Test-Path $key) { throw 'the uninstaller left the key' }
+          # A key that names another install's program is not this uninstaller's to delete.
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+          Set-Item "$key\shell\open\command" '"C:\elsewhere\forever-friends.exe" "%1"'
+          Start-Process "$dir\uninstall.exe" '/S' -Wait
+          if (Test-Path $exe) { throw 'the second uninstall did not run' }
+          if (-not (Test-Path $key)) { throw 'the uninstaller deleted a key another install wrote' }
