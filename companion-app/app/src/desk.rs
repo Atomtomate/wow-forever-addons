@@ -123,6 +123,8 @@ impl Desk {
                 } else if linked.is_some() {
                     self.notice = linked;
                 } else {
+                    // What an earlier link came to is over, except a device the member has to remove.
+                    self.notice.take_if(|n| !n.ends_with(connect::NOT_FORGOTTEN));
                     self.to(Step::Asking {
                         link: new,
                         arrived: now,
@@ -144,11 +146,9 @@ impl Desk {
     /// Connect: the question becomes an attempt.
     pub fn connect(&mut self, id: u64, now: i64, keys: &dyn KeySource) -> Option<Go> {
         self.expire(now);
-        if id != self.id || !matches!(self.step, Step::Asking { .. }) {
-            return None;
-        }
-        let Step::Asking { link, arrived } = std::mem::take(&mut self.step) else {
-            return None;
+        let (link, arrived) = match &self.step {
+            Step::Asking { link, arrived } if id == self.id => (link.clone(), *arrived),
+            _ => return None,
         };
         match Attempt::new(keys, link, arrived) {
             Ok(attempt) => Some(self.go(Arc::new(attempt))),
@@ -173,15 +173,19 @@ impl Desk {
     }
 
     /// The attempt's thread is done. False when the attempt was left meanwhile: the caller undoes
-    /// whatever it stored.
+    /// whatever it stored. Of a left attempt only a device it could not undo is still said.
     pub fn finished(&mut self, id: u64, result: Result<String, Failure>) -> bool {
-        let Step::Busy { attempt, .. } = &self.step else {
-            return false;
+        let attempt = match &self.step {
+            Step::Busy { attempt, .. } if id == self.id => attempt.clone(),
+            _ => {
+                if let Err(Failure::Retry(text) | Failure::Final(text)) = result
+                    && text.ends_with(connect::NOT_FORGOTTEN)
+                {
+                    self.say(connect::NOT_FORGOTTEN);
+                }
+                return false;
+            }
         };
-        if id != self.id {
-            return false;
-        }
-        let attempt = attempt.clone();
         match result {
             Ok(member) => self.to(Step::Mine {
                 origin: attempt.origin().into(),
@@ -199,13 +203,10 @@ impl Desk {
 
     /// That's me: the member's name, once, and the question is over.
     pub fn mine(&mut self, id: u64) -> Option<String> {
-        let Step::Mine { member, .. } = &self.step else {
-            return None;
+        let member = match &self.step {
+            Step::Mine { member, .. } if id == self.id => member.clone(),
+            _ => return None,
         };
-        if id != self.id {
-            return None;
-        }
-        let member = member.clone();
         self.to(Step::Idle);
         Some(member)
     }
@@ -477,6 +478,19 @@ mod tests {
             "the old answer is not this attempt's"
         );
         assert_eq!((step(&d), d.id, d.notice.as_deref()), ("busy", next.id, None));
+        // a device the left attempt could not undo is the member's to remove: that is said
+        assert!(!d.finished(go.id, Err(Failure::Final(connect::NOT_FORGOTTEN.into()))));
+        assert_eq!((step(&d), d.notice.as_deref()), ("busy", Some(connect::NOT_FORGOTTEN)));
+    }
+
+    #[test]
+    fn a_new_question_takes_down_what_the_last_link_came_to() {
+        for (old, stays) in [(connect::EXPIRED, false), (connect::NOT_FORGOTTEN, true)] {
+            let mut d = Desk::default();
+            d.say(old);
+            assert!(d.intake(link("one.example"), None, 100));
+            assert_eq!((step(&d), d.notice.is_some()), ("question", stays), "{old}");
+        }
     }
 
     #[test]

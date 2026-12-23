@@ -40,7 +40,7 @@ const shots = {
     "is-that-you": [setup, null, { ...none, id: 4, step: "mine", origin: site, member: "Anna" }],
     "is-that-you-long": [setup, null, { ...none, id: 4, step: "mine", origin: longHost, member: "Ｗ".repeat(40) }],
     "folder": [{ ...setup, form: { hub: site, game: "", linked: true } }],
-    "notice": [{ ...base, state: "list", count: 2, rows }, null, { ...none, notice: "Restart the game once. Forever Friends now starts with Windows; you can turn that off in Settings." }],
+    "notice": [{ ...base, state: "list", count: 2, rows }, null, { ...none, notice: "Restart the game once. Forever Friends now starts with the computer; “Start with Windows” in Settings turns that off." }],
     "setup-error": [{
         ...base, state: "not_set_up", form: { hub: "https://friends.example.org", game: "D:\\Games\\WoW" },
         note: "That is not the game's _forever_ folder (it holds Interface and WTF). Pick the folder named _forever_ inside World of Warcraft.",
