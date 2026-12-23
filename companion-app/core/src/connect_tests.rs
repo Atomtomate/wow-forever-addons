@@ -428,6 +428,7 @@ fn forget_asks_the_hub_and_deletes_the_files() {
     assert!(forget(&rig.env(), &rig.dir), "nothing to forget is done");
     assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
     assert!(forget(&rig.env(), &rig.dir));
+    assert_eq!(rig.hub.count(UNLINK), 1, "a number the hub has not seen, so no 409");
     assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
     // the hub already lost it: 401 counts as done
     let rig = Rig::new();

@@ -215,8 +215,8 @@ pub fn unfinished(cfg: &Config) -> bool {
     cfg.pending.as_ref().is_some_and(|p| p.code.is_empty())
 }
 
-/// Sequence numbers in memory: undoing must work when the disk is what failed. A 409 from the
-/// hub is answered by [`Client::post`] adopting the number it names.
+/// Sequence numbers in memory: undoing must work when the disk is what failed. It starts far above
+/// what ten minutes of status checks use, because §3.2 wants a new number for every request.
 struct Counter(AtomicU64);
 
 impl SeqStore for Counter {
@@ -235,7 +235,7 @@ fn undo(env: &link::Env<'_>, origin: &str, device: &str, key: &DeviceKey) -> boo
         origin,
         device,
         key,
-        seq: &Counter(AtomicU64::new(0)),
+        seq: &Counter(AtomicU64::new(1000)),
         transport: env.transport,
         user_agent: env.user_agent,
     };

@@ -261,8 +261,8 @@ pub fn start(app: &AppHandle) {
 }
 
 /// Quit: everything that waits is told to stop; what an attempt or a link left is undone if the
-/// config's lock comes free within six seconds, and the app exits either way (the next start undoes
-/// what is left).
+/// config's lock comes free within six seconds, and the app exits either way. The next start undoes
+/// what is stored; a device whose answer had not come by then is known to the hub alone.
 pub fn quit(app: &AppHandle) {
     app.state::<CancelFlag>().cancel();
     let waiting = desk(app, |d| d.quit());
