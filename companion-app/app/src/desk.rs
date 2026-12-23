@@ -2,8 +2,6 @@
 //! one step at a time, and every answer from the page names the step it was given, so an answer
 //! meant for an earlier step does nothing. No Tauri here, so it is tested alone.
 
-use std::sync::Arc;
-
 use forever_friends_core::clock::CancelFlag;
 use forever_friends_core::connect::{self, Attempt, Failure, Link, Parsed};
 use forever_friends_core::key::KeySource;
@@ -18,9 +16,7 @@ enum Step {
     /// The question is open.
     Asking { link: Link, arrived: i64 },
     /// Connect was pressed; `stop` ends the attempt's wait.
-    Busy { attempt: Arc<Attempt>, stop: CancelFlag },
-    /// The hub could not be reached; Try again sends the same attempt.
-    Retry { attempt: Arc<Attempt>, text: String },
+    Busy { origin: String, stop: CancelFlag },
     /// Linked, not yet confirmed: "Is that you?"
     Mine { origin: String, member: String },
 }
@@ -36,20 +32,19 @@ pub struct Desk {
 }
 
 /// What the page is told. It never carries the code (check 8).
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Overlay {
     id: u64,
     step: &'static str,
     origin: String,
     member: String,
-    note: Option<String>,
     notice: Option<String>,
 }
 
 /// What a thread that talks to the hub is handed; `id` goes back with its answer.
 pub struct Go {
     pub id: u64,
-    pub attempt: Arc<Attempt>,
+    pub attempt: Attempt,
     pub stop: CancelFlag,
 }
 
@@ -59,45 +54,26 @@ impl Desk {
         self.id += 1;
     }
 
-    fn go(&mut self, attempt: Arc<Attempt>) -> Go {
-        if let Some(hand) = self.hand.take() {
-            hand.cancel();
-        }
-        let stop = CancelFlag::new();
-        self.to(Step::Busy {
-            attempt: attempt.clone(),
-            stop: stop.clone(),
-        });
-        Go {
-            id: self.id,
-            attempt,
-            stop,
-        }
-    }
-
     pub fn overlay(&self) -> Overlay {
-        let (step, origin, member, note) = match &self.step {
-            Step::Idle => ("", "", "", None),
-            Step::Asking { link, .. } => ("question", link.origin.as_str(), "", None),
-            Step::Busy { attempt, .. } => ("busy", attempt.origin(), "", None),
-            Step::Retry { attempt, text } => ("retry", attempt.origin(), "", Some(text.clone())),
-            Step::Mine { origin, member } => ("mine", origin.as_str(), member.as_str(), None),
+        let (step, origin, member) = match &self.step {
+            Step::Idle => ("", "", ""),
+            Step::Asking { link, .. } => ("question", link.origin.as_str(), ""),
+            Step::Busy { origin, .. } => ("busy", origin.as_str(), ""),
+            Step::Mine { origin, member } => ("mine", origin.as_str(), member.as_str()),
         };
         Overlay {
             id: self.id,
             step,
             origin: origin.into(),
             member: member.into(),
-            note,
             notice: self.notice.clone(),
         }
     }
 
-    /// Check 4's ten minutes: a question or a Try again older than the code's life goes.
+    /// Check 4's ten minutes: a question older than the code's life goes.
     pub fn expire(&mut self, now: i64) {
         let arrived = match &self.step {
             Step::Asking { arrived, .. } => *arrived,
-            Step::Retry { attempt, .. } => attempt.arrived,
             _ => return,
         };
         if now.saturating_sub(arrived) > connect::LIFETIME_SECS {
@@ -110,7 +86,7 @@ impl Desk {
     /// should come forward; a dropped link brings nothing.
     pub fn intake(&mut self, parsed: Parsed, linked: Option<String>, now: i64) -> bool {
         self.expire(now);
-        let free = matches!(self.step, Step::Idle | Step::Retry { .. });
+        let free = matches!(self.step, Step::Idle);
         match parsed {
             Parsed::NotALink => false,
             Parsed::Link(new) => {
@@ -146,12 +122,26 @@ impl Desk {
     /// Connect: the question becomes an attempt.
     pub fn connect(&mut self, id: u64, now: i64, keys: &dyn KeySource) -> Option<Go> {
         self.expire(now);
-        let (link, arrived) = match &self.step {
-            Step::Asking { link, arrived } if id == self.id => (link.clone(), *arrived),
+        let link = match &self.step {
+            Step::Asking { link, .. } if id == self.id => link.clone(),
             _ => return None,
         };
-        match Attempt::new(keys, link, arrived) {
-            Ok(attempt) => Some(self.go(Arc::new(attempt))),
+        match Attempt::new(keys, link) {
+            Ok(attempt) => {
+                if let Some(hand) = self.hand.take() {
+                    hand.cancel();
+                }
+                let stop = CancelFlag::new();
+                self.to(Step::Busy {
+                    origin: attempt.origin().into(),
+                    stop: stop.clone(),
+                });
+                Some(Go {
+                    id: self.id,
+                    attempt,
+                    stop,
+                })
+            }
             Err(e) => {
                 self.to(Step::Idle);
                 self.notice = Some(format!("This PC could not make a key for the link: {e}"));
@@ -160,25 +150,13 @@ impl Desk {
         }
     }
 
-    /// Try again: the same attempt, so the same key and code.
-    pub fn try_again(&mut self, id: u64, now: i64) -> Option<Go> {
-        self.expire(now);
-        match &self.step {
-            Step::Retry { attempt, .. } if id == self.id => {
-                let attempt = attempt.clone();
-                Some(self.go(attempt))
-            }
-            _ => None,
-        }
-    }
-
     /// The attempt's thread is done. False when the attempt was left meanwhile: the caller undoes
     /// whatever it stored. Of a left attempt only a device it could not undo is still said.
     pub fn finished(&mut self, id: u64, result: Result<String, Failure>) -> bool {
-        let attempt = match &self.step {
-            Step::Busy { attempt, .. } if id == self.id => attempt.clone(),
+        let origin = match &self.step {
+            Step::Busy { origin, .. } if id == self.id => origin.clone(),
             _ => {
-                if let Err(Failure::Retry(text) | Failure::Final(text)) = result
+                if let Err(Failure::Final(text)) = result
                     && text.ends_with(connect::NOT_FORGOTTEN)
                 {
                     self.say(connect::NOT_FORGOTTEN);
@@ -187,14 +165,15 @@ impl Desk {
             }
         };
         match result {
-            Ok(member) => self.to(Step::Mine {
-                origin: attempt.origin().into(),
-                member,
-            }),
-            Err(Failure::Retry(text)) => self.to(Step::Retry { attempt, text }),
+            Ok(member) => self.to(Step::Mine { origin, member }),
             Err(Failure::Final(text)) => {
                 self.to(Step::Idle);
-                self.notice = Some(text);
+                // A device an earlier link left on the site is still the member's to remove.
+                let said = |t: &str| t.ends_with(connect::NOT_FORGOTTEN);
+                self.notice = Some(match self.notice.take() {
+                    Some(old) if said(&old) && !said(&text) => format!("{text} {}", connect::NOT_FORGOTTEN),
+                    _ => text,
+                });
             }
             Err(Failure::Cancelled) => self.to(Step::Idle),
         }
@@ -217,8 +196,8 @@ impl Desk {
         }
     }
 
-    /// Cancel, Undo, Escape (`Some(id)`), the window going or the app quitting (`None`). True when
-    /// an attempt was running or a link awaits its Undo: the caller cleans up.
+    /// Cancel, Undo, Escape (`Some(id)`) or the window going (`None`). True when an attempt was
+    /// running or a link awaits its Undo: the caller cleans up.
     pub fn leave(&mut self, id: Option<u64>) -> bool {
         if id.is_some_and(|i| i != self.id) {
             return false;
@@ -233,17 +212,11 @@ impl Desk {
         held
     }
 
-    /// Quit: everything that waits is told to stop. True when something may still be writing.
-    pub fn quit(&mut self) -> bool {
-        let hand = self.hand.take().map(|h| h.cancel()).is_some();
-        self.leave(None) | hand
-    }
-
     /// A link set up by hand ended. On success a linked PC asks nothing, so an open question goes.
     pub fn hand_done(&mut self, ok: bool) {
         self.hand = None;
         if ok {
-            if matches!(self.step, Step::Asking { .. } | Step::Retry { .. }) {
+            if matches!(self.step, Step::Asking { .. }) {
                 self.to(Step::Idle);
             }
             self.notice = Some(RESTART.into());
@@ -258,6 +231,9 @@ mod tests {
 
     const CODE: &str = "0123456789abcdef0123456789abcdef";
     const LATER: &str = "fedcba9876543210fedcba9876543210";
+    const ONE: &str = "https://one.example";
+    const TWO: &str = "https://two.example";
+    const LINKED: &str = "This PC is already connected.";
 
     struct Keys;
     impl KeySource for Keys {
@@ -268,7 +244,7 @@ mod tests {
 
     fn link_with(host: &str, code: &str) -> Parsed {
         connect::parse(&[format!(
-            "foreverfriends://connect?v=1&hub=https%3A%2F%2F{host}&code={code}"
+            "foreverfriends://connect?v=1&hub=https%3A%2F%2F{host}.example&code={code}"
         )])
     }
 
@@ -286,192 +262,205 @@ mod tests {
         d.connect(d.id, 100, &Keys).expect("Connect starts an attempt")
     }
 
-    /// A fresh desk whose attempt found the site unreachable.
-    fn retrying(d: &mut Desk) -> Go {
-        assert!(d.intake(link("one.example"), None, 100));
-        let go = connected(d);
-        assert!(d.finished(go.id, Err(Failure::Retry("Could not reach it.".into()))));
-        go
-    }
-
     fn step(d: &Desk) -> &'static str {
         d.overlay().step
     }
 
-    #[test]
-    fn a_link_asks_and_another_for_the_same_site_moves_the_clock_only() {
-        let mut d = asking("one.example");
-        let id = d.id;
-        assert_eq!(
-            (step(&d), d.overlay().origin.as_str()),
-            ("question", "https://one.example")
-        );
-        assert!(d.intake(link_with("one.example", LATER), None, 500));
-        assert_eq!((d.id, step(&d)), (id, "question"));
-        d.expire(1000);
-        assert_eq!(step(&d), "question", "the newer link restarted the ten minutes");
-        d.expire(1101);
-        assert_eq!(step(&d), "");
+    fn json(d: &Desk) -> String {
+        serde_json::to_string(&d.overlay()).expect("serialises")
     }
 
-    #[test]
-    fn a_link_for_another_site_or_during_a_connection_is_dropped_whole() {
-        let mut d = asking("one.example");
-        let id = d.id;
-        assert!(!d.intake(link("two.example"), None, 101));
-        assert!(!d.intake(connect::parse(&["foreverfriends://x".into()]), None, 101));
-        assert_eq!(
-            (d.id, d.overlay().origin.as_str(), d.notice.as_deref()),
-            (id, "https://one.example", None)
-        );
-        let go = connected(&mut d);
-        for parsed in [
-            link("one.example"),
-            link("two.example"),
-            Parsed::Invalid,
-            Parsed::NeedsNewer,
-        ] {
-            assert!(!d.intake(parsed, Some("linked".into()), 101));
+    /// What happens to a desk, in order; at second 100 unless it says otherwise.
+    #[derive(Clone)]
+    enum Ev {
+        Link(&'static str),
+        /// A link for the same site with another code, at this second.
+        Newer(&'static str, i64),
+        /// A link for a PC that is linked already (rule 6's text goes with it).
+        Linked(&'static str),
+        Invalid,
+        NeedsNewer,
+        /// Something that is not a link of ours.
+        Other,
+        Connect,
+        /// The attempt's answer: the member's name, a text that ends it, or its being cancelled.
+        Won(&'static str),
+        Fail(&'static str),
+        Cancelled,
+        Mine,
+        Expire(i64),
+        Hand(bool),
+        Say(&'static str),
+    }
+    use Ev::*;
+
+    /// The desk after the events, and what the last one answered.
+    fn play(events: &[Ev]) -> (Desk, bool) {
+        let (mut d, mut go, mut last) = (Desk::default(), None::<Go>, false);
+        for ev in events.iter().cloned() {
+            let id = go.as_ref().map_or(0, |g| g.id);
+            last = match ev {
+                Link(host) => d.intake(link(host), None, 100),
+                Newer(host, at) => d.intake(link_with(host, LATER), None, at),
+                Linked(host) => d.intake(link(host), Some(LINKED.into()), 100),
+                Invalid => d.intake(Parsed::Invalid, None, 100),
+                NeedsNewer => d.intake(Parsed::NeedsNewer, None, 100),
+                Other => d.intake(connect::parse(&["foreverfriends://x".into()]), None, 100),
+                Connect => {
+                    go = d.connect(d.id, 100, &Keys);
+                    go.is_some()
+                }
+                Won(member) => d.finished(id, Ok(member.into())),
+                Fail(text) => d.finished(id, Err(Failure::Final(text.into()))),
+                Cancelled => d.finished(id, Err(Failure::Cancelled)),
+                Mine => d.mine(d.id).is_some(),
+                Expire(now) => {
+                    d.expire(now);
+                    false
+                }
+                Hand(ok) => {
+                    d.hand_done(ok);
+                    false
+                }
+                Say(text) => d.say(text),
+            };
         }
-        assert_eq!((step(&d), d.id, d.notice.as_deref()), ("busy", go.id, None));
-        assert!(d.finished(go.id, Ok("Anna".into())));
-        assert!(!d.intake(link("one.example"), None, 101));
-        assert_eq!((step(&d), d.id, d.notice.as_deref()), ("mine", go.id + 1, None));
+        (d, last)
     }
 
     #[test]
-    fn a_linked_pc_asks_nothing_and_says_why() {
-        let mut d = Desk::default();
-        assert!(d.intake(link("one.example"), Some("This PC is already connected.".into()), 100));
-        assert_eq!(
-            (step(&d), d.notice.as_deref()),
-            ("", Some("This PC is already connected."))
-        );
-        let mut d = Desk::default();
-        retrying(&mut d);
-        let id = d.id;
-        assert!(d.intake(link("one.example"), Some("Linked.".into()), 100));
-        assert_eq!((step(&d), d.id, d.notice.as_deref()), ("retry", id, Some("Linked.")));
-    }
-
-    #[test]
-    fn refused_links_say_so_only_when_nothing_is_in_progress() {
-        for (parsed, text) in [
-            (Parsed::Invalid, connect::INVALID),
-            (Parsed::NeedsNewer, connect::NEEDS_NEWER),
-        ] {
-            let mut d = Desk::default();
-            assert!(d.intake(parsed.clone(), None, 100));
-            assert_eq!(d.notice.as_deref(), Some(text));
-            let mut d = Desk::default();
-            retrying(&mut d);
-            assert!(d.intake(parsed.clone(), None, 100));
-            assert_eq!((step(&d), d.notice.as_deref()), ("retry", Some(text)));
-            let mut d = asking("one.example");
-            assert!(!d.intake(parsed, None, 100));
-            assert_eq!(d.notice, None);
+    fn events_leave_the_desk_in_the_step_the_rules_name() {
+        const ASK: &str = "question";
+        const EXPIRED: &str = connect::EXPIRED;
+        const FORGET: &str = connect::NOT_FORGOTTEN;
+        let gone = format!("Gone. {FORGET}");
+        let rows = [
+            // a link asks; another site, or one that is not ours, is dropped
+            (&[Link("one")][..], true, ASK, ONE, ""),
+            (&[Link("one"), Link("two")], false, ASK, ONE, ""),
+            (&[Link("one"), Other], false, ASK, ONE, ""),
+            // the same site again restarts the ten minutes; they end one second after the 600th
+            (&[Link("one"), Newer("one", 500), Expire(1100)], false, ASK, ONE, ""),
+            (&[Link("one"), Newer("one", 500), Expire(1101)], false, "", "", EXPIRED),
+            // during a connection and before That's me every link is dropped, and nothing runs out
+            (
+                &[Link("one"), Connect, Linked("one"), Link("two")],
+                false,
+                "busy",
+                ONE,
+                "",
+            ),
+            (&[Link("one"), Connect, Invalid, NeedsNewer], false, "busy", ONE, ""),
+            (&[Link("one"), Connect, Expire(9999)], false, "busy", ONE, ""),
+            (
+                &[Link("one"), Connect, Won("Anna"), Link("one")],
+                false,
+                "mine",
+                ONE,
+                "",
+            ),
+            (
+                &[Link("one"), Connect, Won("Anna"), Expire(9999)],
+                false,
+                "mine",
+                ONE,
+                "",
+            ),
+            // a linked PC asks nothing and says why; a link nobody can read says so, but not while asking
+            (&[Linked("one")], true, "", "", LINKED),
+            (&[Invalid], true, "", "", connect::INVALID),
+            (&[NeedsNewer], true, "", "", connect::NEEDS_NEWER),
+            (&[Link("one"), Invalid], false, ASK, ONE, ""),
+            (&[Link("one"), NeedsNewer], false, ASK, ONE, ""),
+            // a failed attempt ends with its text, a cancelled one without a word; the next link asks afresh
+            (&[Link("one"), Connect, Fail("Too many.")], true, "", "", "Too many."),
+            (&[Link("one"), Connect, Cancelled], true, "", "", ""),
+            (
+                &[Link("one"), Connect, Fail("Too many."), Link("two")],
+                true,
+                ASK,
+                TWO,
+                "",
+            ),
+            // an old notice goes with a new question, except a device left on the site
+            (&[Say(EXPIRED), Link("one")], true, ASK, ONE, ""),
+            (&[Say(FORGET), Link("one")], true, ASK, ONE, FORGET),
+            (&[Say(FORGET), Link("one"), Connect, Fail(FORGET)], true, "", "", FORGET),
+            (&[Say(FORGET), Link("one"), Connect, Fail("Gone.")], true, "", "", &gone),
+            // success asks Is that you; That's me ends the question
+            (&[Link("one"), Connect, Won("Anna")], true, "mine", ONE, ""),
+            (&[Link("one"), Connect, Won("Anna"), Mine], true, "", "", ""),
+            // a link by hand that worked ends the question, one that failed leaves it
+            (&[Link("one"), Hand(true)], false, "", "", RESTART),
+            (&[Link("one"), Hand(false)], false, ASK, ONE, ""),
+        ];
+        for (n, (events, last, step, origin, notice)) in rows.into_iter().enumerate() {
+            let (d, got) = play(events);
+            let seen = (got, d.overlay().step, d.overlay().origin, d.notice.unwrap_or_default());
+            assert_eq!(seen, (last, step, origin.into(), notice.into()), "row {n}");
         }
     }
 
     #[test]
-    fn a_new_link_asks_afresh_after_could_not_reach() {
-        let mut d = Desk::default();
-        retrying(&mut d);
-        assert!(d.intake(link("two.example"), None, 100));
-        assert_eq!(
-            (step(&d), d.overlay().origin.as_str()),
-            ("question", "https://two.example")
-        );
-    }
-
-    #[test]
-    fn connect_ends_a_link_by_hand_and_a_by_hand_success_ends_the_question() {
-        let mut d = asking("one.example");
+    fn connect_ends_a_link_by_hand() {
+        let mut d = asking("one");
         let hand = CancelFlag::new();
         d.hand = Some(hand.clone());
         connected(&mut d);
         assert!(hand.is_cancelled() && d.hand.is_none());
-        let mut d = asking("one.example");
-        d.hand = Some(CancelFlag::new());
-        d.hand_done(true);
-        assert_eq!((step(&d), d.notice.as_deref()), ("", Some(RESTART)));
-        let mut d = asking("one.example");
-        d.hand_done(false);
-        assert_eq!((step(&d), d.notice.as_deref()), ("question", None));
     }
 
     #[test]
     fn an_answer_for_an_earlier_step_does_nothing() {
-        let mut d = Desk::default();
-        let old = retrying(&mut d).id + 1;
-        assert!(d.intake(link("two.example"), None, 100));
-        assert!(d.try_again(old, 100).is_none() && d.connect(old, 100, &Keys).is_none());
-        assert!(d.mine(old).is_none() && !d.leave(Some(old)));
-        assert_eq!(
-            (step(&d), d.overlay().origin.as_str()),
-            ("question", "https://two.example")
+        let mut d = asking("one");
+        let left = d.id;
+        d.leave(Some(left));
+        assert!(d.intake(link("two"), None, 100));
+        assert!(
+            d.connect(left, 100, &Keys).is_none(),
+            "a Connect for the question that was left"
         );
+        assert_eq!((step(&d), d.overlay().origin.as_str()), ("question", TWO));
+        let mut d = asking("one");
+        let question = d.id;
+        assert!(
+            d.intake(link_with("one", LATER), None, 101) && d.id == question,
+            "the same question"
+        );
+        assert!(d.mine(question).is_none(), "That's me is for Is that you");
         let go = connected(&mut d);
-        assert!(d.finished(go.id, Err(Failure::Retry("Could not reach.".into()))));
-        assert!(d.try_again(old, 100).is_none(), "the Retry on screen is another one");
-        assert!(d.try_again(d.id, 100).is_some());
+        assert!(d.connect(question, 100, &Keys).is_none() && d.connect(go.id, 100, &Keys).is_none());
+        assert!(d.finished(go.id, Ok("Anna".into())));
+        let me = d.id;
+        assert!(d.mine(question).is_none() && d.mine(go.id).is_none() && !d.leave(Some(question)));
         d.notice = Some("x".into());
-        d.dismiss(old);
-        assert!(d.notice.is_some());
+        d.dismiss(question);
+        assert_eq!((step(&d), d.notice.as_deref()), ("mine", Some("x")));
+        d.dismiss(me);
+        assert_eq!(d.notice, None);
+        assert_eq!(d.mine(me).as_deref(), Some("Anna"));
+        assert!(d.mine(me).is_none(), "once");
     }
 
     #[test]
-    fn each_answer_acts_on_its_own_step_only() {
-        let mut d = asking("one.example");
-        let id = d.id;
-        assert!(d.try_again(id, 100).is_none() && d.mine(id).is_none());
+    fn leaving_says_whether_something_must_be_undone() {
+        let mut d = asking("one");
+        assert!(!d.leave(None) && step(&d).is_empty());
+        let mut d = asking("one");
         let go = connected(&mut d);
-        assert!(d.connect(go.id, 100, &Keys).is_none() && d.try_again(go.id, 100).is_none());
-        assert!(d.mine(go.id).is_none());
         assert!(d.finished(go.id, Ok("Anna".into())));
-        assert!(d.mine(go.id).is_none(), "the id of the step before");
-        assert_eq!(d.mine(d.id).as_deref(), Some("Anna"));
-    }
-
-    #[test]
-    fn try_again_sends_the_same_attempt() {
-        let mut d = asking("one.example");
-        let first = connected(&mut d);
-        assert!(d.finished(first.id, Err(Failure::Retry("Could not reach one.example.".into()))));
-        assert_eq!(d.overlay().note.as_deref(), Some("Could not reach one.example."));
-        let again = d.try_again(d.id, 100).expect("Retry goes again");
-        assert!(Arc::ptr_eq(&first.attempt, &again.attempt) && again.id > first.id);
-    }
-
-    #[test]
-    fn a_question_and_a_try_again_expire_ten_minutes_after_the_link_came() {
-        let mut d = asking("one.example");
-        d.expire(700);
-        assert_eq!(step(&d), "question");
-        d.expire(701);
-        assert_eq!((step(&d), d.notice.as_deref()), ("", Some(connect::EXPIRED)));
-        let mut d = Desk::default();
-        retrying(&mut d);
-        assert!(d.try_again(d.id, 701).is_none());
-        assert_eq!((step(&d), d.notice.as_deref()), ("", Some(connect::EXPIRED)));
-        let mut d = asking("one.example");
-        let go = connected(&mut d);
-        d.expire(9999);
-        assert_eq!(step(&d), "busy");
-        assert!(d.finished(go.id, Ok("Anna".into())));
-        d.expire(9999);
-        assert_eq!(step(&d), "mine");
+        assert!(d.leave(Some(d.id)) && step(&d).is_empty());
     }
 
     #[test]
     fn leaving_a_running_attempt_stops_it_and_its_answer_is_known_as_left() {
-        let mut d = asking("one.example");
+        let mut d = asking("one");
         let go = connected(&mut d);
         assert!(d.leave(Some(go.id)));
         assert!(go.stop.is_cancelled());
         assert!(!d.finished(go.id, Ok("Anna".into())));
         assert_eq!(step(&d), "");
-        assert!(d.intake(link("one.example"), None, 100));
+        assert!(d.intake(link("one"), None, 100));
         let next = connected(&mut d);
         assert!(
             !d.finished(go.id, Err(Failure::Final("old".into()))),
@@ -484,59 +473,17 @@ mod tests {
     }
 
     #[test]
-    fn a_new_question_takes_down_what_the_last_link_came_to() {
-        for (old, stays) in [(connect::EXPIRED, false), (connect::NOT_FORGOTTEN, true)] {
-            let mut d = Desk::default();
-            d.say(old);
-            assert!(d.intake(link("one.example"), None, 100));
-            assert_eq!((step(&d), d.notice.is_some()), ("question", stays), "{old}");
-        }
-    }
-
-    #[test]
-    fn what_ends_an_attempt_decides_what_comes_next() {
-        let mut d = asking("one.example");
-        let go = connected(&mut d);
-        assert!(d.finished(go.id, Err(Failure::Final("Too many tries.".into()))));
-        assert_eq!((step(&d), d.notice.as_deref()), ("", Some("Too many tries.")));
-        let mut d = asking("one.example");
-        let go = connected(&mut d);
-        assert!(d.finished(go.id, Ok("Anna".into())));
-        assert_eq!(
-            (d.overlay().member.as_str(), d.mine(d.id).as_deref()),
-            ("Anna", Some("Anna"))
-        );
-        assert_eq!(step(&d), "");
-    }
-
-    #[test]
-    fn leaving_or_quitting_says_whether_something_must_be_undone() {
-        let mut d = asking("one.example");
-        assert!(!d.leave(None));
-        let mut d = asking("one.example");
-        let go = connected(&mut d);
-        assert!(d.finished(go.id, Ok("Anna".into())));
-        assert!(d.leave(Some(d.id)));
-        assert!(!d.quit());
-        d.hand = Some(CancelFlag::new());
-        assert!(d.quit() && d.hand.is_none());
-    }
-
-    #[test]
     fn the_overlay_never_holds_the_code() {
-        let mut d = asking("one.example");
-        let mut seen = vec![serde_json::to_string(&d.overlay()).expect("serialises")];
-        assert!(d.intake(link_with("one.example", LATER), None, 101));
+        let mut d = asking("one");
+        let mut seen = vec![json(&d)];
+        assert!(d.intake(link_with("one", LATER), None, 101));
         let go = connected(&mut d);
-        seen.push(serde_json::to_string(&d.overlay()).expect("serialises"));
-        assert!(d.finished(go.id, Err(Failure::Retry("Could not reach.".into()))));
-        seen.push(serde_json::to_string(&d.overlay()).expect("serialises"));
-        let go = d.try_again(d.id, 101).expect("again");
+        seen.push(json(&d));
         assert!(d.finished(go.id, Ok("Anna".into())));
-        seen.push(serde_json::to_string(&d.overlay()).expect("serialises"));
+        seen.push(json(&d));
         d.leave(None);
-        seen.push(serde_json::to_string(&d.overlay()).expect("serialises"));
-        assert!(seen[0].contains("question") && seen[3].contains("Anna"));
+        seen.push(json(&d));
+        assert!(seen[0].contains("question") && seen[2].contains("Anna"));
         for json in seen {
             assert!(!json.contains(CODE) && !json.contains(LATER), "{json}");
         }

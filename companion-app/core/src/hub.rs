@@ -292,65 +292,35 @@ fn read_sync(body: &[u8]) -> Result<SyncResponse, Option<String>> {
     })
 }
 
-/// Ask the hub for a short code. It is the one request that is not signed (sequence 0, no
-/// device headers). `device_name` goes out as given; [`crate::link::start`] cuts it first.
+/// Ask the hub for a link: the unsigned request, the only one that is not signed (sequence 0, no
+/// device headers). With an empty `connect_code` it is a link by hand and the answer must carry a
+/// `user_code`; with one (`docs/CONTRACT.md` §3.4) it is a redemption and the answer must say
+/// `"linked": true`, and the caller decides on the status, since 413 and 400 share one [`Outcome`].
+/// `device_name` goes out as given; [`crate::link::start`] cuts it first.
 pub fn start_link(
     transport: &dyn Transport,
     origin: &str,
     user_agent: &str,
     device_name: &str,
     public_b64: &str,
+    connect_code: &str,
 ) -> (LinkResponse, Answer) {
     let body = match wire::to_body(&LinkRequest {
         v: wire::VERSION,
         device_name: device_name.to_owned(),
         public_key: public_b64.to_owned(),
-        connect_code: String::new(),
+        connect_code: connect_code.to_owned(),
     }) {
         Ok(b) => b,
         Err(e) => return (LinkResponse::default(), Answer::unreachable(e.to_string())),
     };
     match send(transport, origin, user_agent, "/api/companion/link", &body, None) {
-        Ok(res) => decode(res, |b| read_link(b).ok_or(None)),
+        Ok(res) => decode(res, |b| read_link(b, !connect_code.is_empty()).ok_or(None)),
         Err(e) => (LinkResponse::default(), Answer::unreachable(e)),
     }
 }
 
-/// Redeem a connect code (`docs/CONTRACT.md` §3.4): the unsigned link request with one more field.
-/// The device id is empty unless the answer is a 200 with `"linked": true`; the caller decides on
-/// the status, never on [`Outcome`], because 413 and 400 share one outcome there.
-pub fn redeem_code(
-    transport: &dyn Transport,
-    origin: &str,
-    user_agent: &str,
-    device_name: &str,
-    public_b64: &str,
-    code: &str,
-) -> (String, Answer) {
-    let body = match wire::to_body(&LinkRequest {
-        v: wire::VERSION,
-        device_name: device_name.to_owned(),
-        public_key: public_b64.to_owned(),
-        connect_code: code.to_owned(),
-    }) {
-        Ok(b) => b,
-        Err(e) => return (String::new(), Answer::unreachable(e.to_string())),
-    };
-    match send(transport, origin, user_agent, "/api/companion/link", &body, None) {
-        Ok(res) => decode(res, |b| read_redeemed(b).ok_or(None)),
-        Err(e) => (String::new(), Answer::unreachable(e)),
-    }
-}
-
-fn read_redeemed(body: &[u8]) -> Option<String> {
-    let n = jsonio::parse(body).ok()?;
-    let e = jsonio::object(&n).ok()?;
-    let device = jsonio::str_field(e, "device").ok()?.unwrap_or("");
-    let linked = jsonio::bool_field(e, "linked").ok()?.unwrap_or(false);
-    (linked && !device.is_empty()).then(|| device.to_owned())
-}
-
-fn read_link(body: &[u8]) -> Option<LinkResponse> {
+fn read_link(body: &[u8], redeemed: bool) -> Option<LinkResponse> {
     let n = jsonio::parse(body).ok()?;
     let e = jsonio::object(&n).ok()?;
     let out = LinkResponse {
@@ -359,5 +329,10 @@ fn read_link(body: &[u8]) -> Option<LinkResponse> {
         expires_in: jsonio::i64_field(e, "expires_in").ok()?.unwrap_or(0),
         interval: jsonio::i64_field(e, "interval").ok()?.unwrap_or(0),
     };
-    (!out.device.is_empty() && !out.user_code.is_empty()).then_some(out)
+    let answered = if redeemed {
+        jsonio::bool_field(e, "linked").ok()?.unwrap_or(false)
+    } else {
+        !out.user_code.is_empty()
+    };
+    (answered && !out.device.is_empty()).then_some(out)
 }

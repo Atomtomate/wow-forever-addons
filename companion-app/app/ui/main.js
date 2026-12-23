@@ -265,14 +265,6 @@
     choice(add(panel, "div", "actions left", ""), "Cancel", "leave", true).focus();
   }
 
-  function retry(panel, ov) {
-    note(panel, ov.note || "Could not reach the site.");
-    var actions = add(panel, "div", "actions left", "");
-    var again = choice(actions, "Try again", "try_again", false);
-    choice(actions, "Cancel", "leave", true);
-    again.focus();
-  }
-
   function mine(panel, ov) {
     var says = add(panel, "p", "ask", "Connected to ");
     add(says, "bdi", "origin", ov.origin);
@@ -286,7 +278,7 @@
     undo.focus();
   }
 
-  var covers = { question: question, busy: busy, retry: retry, mine: mine };
+  var covers = { question: question, busy: busy, mine: mine };
 
   function showNotice(text) {
     var strip = $("notice");

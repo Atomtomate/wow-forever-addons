@@ -32,7 +32,3 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 # Integration tests reach `fake_hub` through this self dependency.
 forever-friends-core = { path = ".", features = ["fake-hub"] }
 tempfile = "3"
-
-[[example]]
-name = "connect"
-required-features = ["http"]

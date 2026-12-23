@@ -24,7 +24,7 @@ const rows = [
 const away = rows.map((r) => ({ ...r, in_game: false }));
 const base = { count: null, rows: [], note: null, form: null, code: null, url: null };
 
-const none = { id: 1, step: "", origin: "", member: "", note: null, notice: null };
+const none = { id: 1, step: "", origin: "", member: "", notice: null };
 const site = "https://friends.example.org";
 const ask = (more) => ({ ...none, id: 2, step: "question", origin: site, ...more });
 const setup = { ...base, state: "not_set_up", form: { hub: "", game: "C:\\Program Files (x86)\\World of Warcraft\\_forever_" } };
@@ -36,7 +36,6 @@ const shots = {
     "setup": [setup, (p) => p.click("text=Set up by hand")],
     "question": [setup, null, ask()],
     "question-long": [setup, null, ask({ origin: longHost })],
-    "retry": [setup, null, { ...none, id: 3, step: "retry", origin: site, note: "Could not reach " + site + "." }],
     "is-that-you": [setup, null, { ...none, id: 4, step: "mine", origin: site, member: "Anna" }],
     "is-that-you-long": [setup, null, { ...none, id: 4, step: "mine", origin: longHost, member: "Ｗ".repeat(40) }],
     "folder": [{ ...setup, form: { hub: site, game: "", linked: true } }],
@@ -104,7 +103,7 @@ async function rules(browser) {
     check(await off(), "blur did not start the second again");
     await sleep(600);
     check(!(await off()), "Connect stayed disabled after a second");
-    await p.evaluate(() => { document.querySelector("#link .quiet").dataset.drawn = "yes"; window.__on.link({ payload: { id: 2, step: "question", origin: "", member: "", note: null, notice: null } }); });
+    await p.evaluate(() => { document.querySelector("#link .quiet").dataset.drawn = "yes"; window.__on.link({ payload: { id: 2, step: "question", origin: "", member: "", notice: null } }); });
     check(await p.$eval("#link .quiet", (b) => b.dataset.drawn === "yes"), "the same id was drawn again");
     await p.focus("#link .button:not(.quiet)");
     await p.keyboard.press("Enter");
