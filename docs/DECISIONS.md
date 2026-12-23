@@ -416,3 +416,68 @@ as "in game, last on <character>", never as who is being played. The limit stays
 recently recorded character, wrong for one session after a switch. Removing it from the window is
 one line in `companion-app/app/ui/main.js`; the contract field is optional, so the hub can stop
 sending it.
+
+## D11 — The companion app updates itself (2026-12-23)
+
+The owner agreed to the idea on 2026-11-14 (D9, decision 2) and on 2026-12-23 said "start on the
+self-update". **Decided** the same day, on this design: "yes, accept the design with one Approve per
+release". It has to be in `app-v0.0.1`: a version without it can only be replaced by hand.
+
+**What a member is told.** "Forever Friends updates itself while you are not playing: the sign by
+the clock goes away for a few seconds and comes back. You do nothing, and if an update fails you
+keep the version you have."
+
+**What it changes.** D7's "never ... run anything it downloaded, or update itself" becomes: the app
+runs nothing it downloaded **except its own installer, signed with the owner's key and newer than
+itself**. The rest of D7's list stands. What it asks, stores and runs: `docs/CONTRACT.md` §5.3.
+
+1. **When.** It asks a minute after the start and then every six hours, only while the game is not
+   running, its window is closed and no link is in progress; otherwise it looks again a minute
+   later, and once more before installing. No question, no progress bar, no notification, and after
+   an update no window opens by itself, also on a PC that is not linked. There is no switch to turn
+   it off. *Reason:* the restart would cut "in game" or a question short, and nothing may nag.
+2. **When it fails.** No network, a wrong signature or a blocked installer: the running version
+   goes on. One version is installed at most once a day, so a failing install cannot restart the
+   app in a loop. One gap: the app has to end before its files are replaced, so an installer that
+   dies midway leaves no icon until the next start of the app.
+3. **Files come from the public GitHub release marked latest**, where the first install comes from
+   (§6). *Not the hub:* one more thing to serve and keep up, and an app that is not linked knows no
+   hub.
+4. **Tauri's updater plugin (2.14.1), not own code.** Read in its source, with tauri-cli 2.12.4 and
+   tauri-bundler 2.10.4: every install checks the signature and no setting turns that off; only a
+   higher version counts. The list that names the version is unsigned, so an old signed installer
+   could be offered under a high number; `requireSignedVersion` (off by default) closes that and is
+   **on** here. With `installMode: "quiet"` our per-user installer shows no window, needs no
+   administrator and keeps autostart and shortcuts. Without the plugin's `zip` feature it adds 28
+   crates to the Windows build: rustls with `ring` and Windows' own certificates, no `aws-lc-rs`, no
+   new C toolchain. The page gets no permission: Rust alone calls it. *Own code* would be fewer
+   crates, but a signature check and an installer hand-over that only we maintain.
+5. **The key.** The owner makes the pair on their PC. The public half goes into
+   `companion-app/app/tauri.conf.json`; while it is empty there, the app does not look for updates
+   and the release job fails. The private half goes into a password manager and into a GitHub
+   **environment** named `release`, which only `app-v*` tags may use and only after the owner's
+   approval, given only for a tag the owner has just asked for. *Reason:* a workflow on any pushed
+   branch can read a plain repository secret, and sessions push branches. The key has no password:
+   it would lie beside the key in both places.
+   - **Lost:** installed apps accept nothing more. A new pair, and every member installs one
+     version by hand, with the Windows warning. Hence the backup.
+   - **Leaked:** the key alone reaches nobody; the thief must also publish here or answer as
+     GitHub. Make a new pair, release one version that carries the new public half and is still
+     signed with the old key (its pull request lifts point 6's comparison for that release), then
+     replace the secret. Whoever misses that version installs by hand once.
+6. **The release job** splits in two. The first builds and tests as today and never sees the key.
+   The second, in the environment `release`, installs Tauri's pinned tool itself, not from the
+   first one's cache, signs the installer with its version, writes `latest.json` and publishes all
+   at once. It fails before publishing when the secret is missing or is not the partner of the
+   public half in the app.
+7. **Proof without the owner's PC.** A CI job on the Windows runner builds two versions with a
+   throwaway key and serves the list itself. It installs the lower one, closes its window (while it
+   is open, nothing may be asked) and offers in turn: the higher one signed with another key; the
+   lower installer under a high number (both fetched and refused, the app still running); the real
+   higher one, which must be running afterwards; the lower one, where the list must be asked for
+   and the installer not.
+
+**Not covered.** A release that cannot start cannot repair itself; the way back from a bad one is a
+higher number. The signature does not help against someone who controls the owner's GitHub account.
+The Steam Deck's program, macOS and Linux do not update themselves by this; `latest.json` has room
+for them, each in a piece of its own (D10 stands).

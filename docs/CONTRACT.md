@@ -729,7 +729,8 @@ loader process or a name match, the first command-line argument (it reads at mos
 after it, since later arguments may carry launcher tokens) and the working folder; nothing of it
 is stored, logged or sent. Outside the game folder it keeps its own config folder
 (the key, the hub's address, its state and a small log), its own program folder, and its
-autostart entry.
+autostart entry. The one address it asks besides the hub's, and the one file it downloads and
+runs, are §5.3.
 
 The headless program for Linux and the Steam Deck (`companion-app/headless`, D10) keeps that
 config folder at `$XDG_CONFIG_HOME/forever-friends`, normally `~/.config/forever-friends`, or
@@ -791,6 +792,53 @@ From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, 
 | Config (key, link) | `%LOCALAPPDATA%\ForeverFriends` | never |
 | WebView2 runtime, if it was missing | Microsoft's, its own Apps entry | never |
 
+### 5.3 How the Windows app updates itself
+
+**Decided 2026-12-23 (`docs/DECISIONS.md` D11); not built yet.**
+Additive; nothing changes for the hub or the addon. Only the tray app on Windows does this; the
+headless program asks nobody but the hub.
+
+**What it asks.** A minute after its start and then every six hours, while the game is not running,
+its window is closed and no link is in progress (on a PC without a saved game folder the game is
+looked for in the usual places, as the setup form does):
+
+```
+GET https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/latest.json
+```
+
+```json
+{
+  "version": "0.0.2",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://github.com/Atomtomate/wow-forever-addons/releases/download/app-v0.0.2/ForeverFriends-Setup-windows-x64.exe",
+      "signature": "<the content of the .sig file: base64, minisign, naming the version>"
+    }
+  }
+}
+```
+
+**What that tells the other side.** GitHub, and the file host it redirects to, see the PC's internet
+address, the time and `User-Agent: tauri-plugin-updater/<its version>`. Not sent: the app's version,
+the member, the hub's address, any id or cookie. GitHub counts downloads per file, publicly. The
+hub learns nothing of it.
+
+**What it downloads.** Only when `version` is higher than its own: the installer at `url` (about
+3 MB), held in memory. It is thrown away unless `signature` verifies against the public key built
+into the app **and** names the same version as `version`. `latest.json` itself is not signed and is
+trusted for nothing else.
+
+**Where it puts it.** The verified installer goes to
+`%TEMP%\Forever Friends-<version>-updater-<random>\Forever Friends-<version>-installer.exe`. The app
+does not delete it; Windows' own clean-up of `%TEMP%` may. The config folder gains `update.json`:
+when it last asked, how that ended in words, and which version it last started to install and when
+(the same version is not tried again for a day). Nothing in it is sent.
+
+**What it runs.** That file, once, as the member's own user, with
+`/S /UPDATE /R /ARGS --updated`: silent, keep the autostart entry and the shortcuts, start the app
+afterwards and tell it so, so that it opens no window. The app then ends. The installer writes what
+§5.1 and §5.2 list and nothing else. The new app installs the addon it carries at its start, as always.
+
 ## 6. The download the hub links to
 
 Added 2026-12-07; additive. The hub's Companion page links to one fixed address that names no
@@ -811,6 +859,8 @@ https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/Foreve
   it Latest as soon as it is created, `releases/latest` moves to a release without the
   installer, and the hub's Download answers 404.
 - A test build that friends should not get yet is a pre-release; it does not move the address.
+- *(D11, §5.3; not built yet.)* Every release of the Windows app also carries `latest.json`, under
+  exactly that name; its `url` names the release by its tag, never `latest`.
 - The address is public and needs no login: this repository and its releases are public, the
   hub is not (D9). The hub shows the button only to logged-in members because the page is
   theirs, not because the file is secret.
