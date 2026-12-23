@@ -12,6 +12,11 @@ pub fn apply_activation_policy(app: &mut App) {
 #[cfg(not(target_os = "macos"))]
 pub fn apply_activation_policy(_app: &mut App) {}
 
+/// Whether the app updates itself on this system (D11): only Windows has an installer that does it.
+pub fn updates_itself() -> bool {
+    cfg!(target_os = "windows")
+}
+
 /// What the autostart toggle in the tray menu is called on this system.
 pub fn autostart_label() -> &'static str {
     if cfg!(target_os = "windows") {

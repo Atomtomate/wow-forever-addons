@@ -28,6 +28,13 @@ pub fn set_line(app: &AppHandle, text: &str) {
     }
 }
 
+/// Take the icon away while an update is installed, or put it back.
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_visible(visible);
+    }
+}
+
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, ID_OPEN, "Open Forever Friends", true, None::<&str>)?;
     let status = MenuItem::with_id(app, "status", "Forever Friends", false, None::<&str>)?;

@@ -70,6 +70,11 @@ impl Desk {
         }
     }
 
+    /// Whether a link is in progress, from the site or by hand.
+    pub fn in_progress(&self) -> bool {
+        !matches!(self.step, Step::Idle) || self.hand.is_some()
+    }
+
     /// Check 4's ten minutes: a question older than the code's life goes.
     pub fn expire(&mut self, now: i64) {
         let arrived = match &self.step {
@@ -425,6 +430,15 @@ mod tests {
         d.hand = Some(hand.clone());
         connected(&mut d);
         assert!(hand.is_cancelled() && d.hand.is_none());
+    }
+
+    #[test]
+    fn a_question_and_a_link_by_hand_are_both_in_progress() {
+        let mut d = Desk::default();
+        assert!(!d.in_progress());
+        d.hand = Some(CancelFlag::new());
+        assert!(d.in_progress());
+        assert!(asking("one").in_progress());
     }
 
     #[test]

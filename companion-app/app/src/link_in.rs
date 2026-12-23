@@ -22,6 +22,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::desk::{Desk, Go, RESTART};
 use crate::sync::{self, config_dir};
+use crate::update::UPDATED;
 use crate::view::View;
 use crate::window;
 
@@ -218,7 +219,7 @@ pub fn hand_done(app: &AppHandle, ok: bool) {
 }
 
 /// The app starts: a link in its arguments is asked about; otherwise the window opens when the PC
-/// is not linked or its folder is missing. A link left unfinished by a crash, or by a quit, is
+/// is not linked or its folder is missing, unless an update started the app. A link left unfinished by a crash, or by a quit, is
 /// undone. The question is up before the undo starts; a Connect pressed meanwhile waits for the
 /// undo on the config's lock, and a device the site could not be asked to forget stays said.
 pub fn start(app: &AppHandle) {
@@ -229,6 +230,7 @@ pub fn start(app: &AppHandle) {
         .collect();
     let saved = config_dir().and_then(|d| read(&d));
     if !intake(app, &args)
+        && !args.iter().any(|a| a == UPDATED)
         && saved
             .as_ref()
             .is_none_or(|(cfg, store)| !service::is_linked(cfg, store) || cfg.game.is_empty())

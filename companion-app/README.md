@@ -35,7 +35,12 @@ No hub address is in this repository: the site's link carries it, or the member 
 - macOS: tray only, no dock icon; the game's process cannot be listed there, so it syncs at the
   idle pace and never shows anyone in game from this PC.
 
-Not here yet: updates, code signing, an installer and the `foreverfriends://` link for macOS and
+**Updates (Windows):** the app updates itself while nobody uses it: the icon goes away for a few
+seconds and comes back, no window opens, and if it fails the running version goes on. When it asks,
+and whom, is `docs/CONTRACT.md` §5.3; the last answer is in `update.json` in the config folder. While
+`pubkey` in `app/tauri.conf.json` is empty it asks nobody.
+
+Not here yet: code signing, an installer and the `foreverfriends://` link for macOS and
 Linux (the Steam Deck uses the headless program, D10). To unlink this PC, remove it on your
 profile on the site. Uninstalling leaves the two addon folders in `Interface\AddOns` and the settings in
 `%LOCALAPPDATA%\ForeverFriends` (the key is there): delete them by hand (what else stays: `docs/CONTRACT.md` §5.2). The characters stay on
@@ -44,7 +49,7 @@ the site until you delete them on your profile.
 ## For testers
 
 Download <https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe>;
-the latest release's notes (written in the `app` job of `.github/workflows/release.yml`) walk
+the latest release's notes (written in the `publish` job of `.github/workflows/release.yml`) walk
 through the warnings and the setup.
 
 ## The look
@@ -142,7 +147,7 @@ network.
 - Locally: `cargo install tauri-cli --version 2.12.4 --locked`, then `cargo tauri build --bundles
   nsis` in `companion-app/app`.
 - **A release (the owner):** raise `[workspace.package] version` in `Cargo.toml`, merge, then push
-  the tag `app-v<version>`. **Run workflow** on "Release" builds it without publishing.
+  the tag `app-v<version>` and approve the job `publish` on GitHub (D11). **Run workflow** on "Release" builds it without publishing.
 
 ## Verify on the PC
 
@@ -165,6 +170,17 @@ here are the way by hand.
 | 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then press Connect again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
 | 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." on the first screen. |
 | 11 | The published installer, signed out of GitHub, in Edge: follow the release notes; afterwards check `docs/CONTRACT.md` §5.2 with `dir` and `reg query`, before and after uninstalling. | The warnings and buttons as the notes name them; **Run Forever Friends** ticked; the tray note after Finish. Write down each §5.2 line that differs. |
+
+The update, once `app-v0.0.1` is installed and `app-v0.0.2` is published. CI installs one with a
+throwaway key from its own machine; it cannot show GitHub's real address, what Defender, SmartScreen
+or Smart App Control say to a file the app downloaded, or what the screen looks like meanwhile.
+
+| # | Do this | You should see |
+|---|---------|----------------|
+| U1 | Leave the app in the tray with the game closed, its window too. Wait up to six hours, or two minutes after starting it again (close its window if one opens). | The icon goes and comes back; Settings in the app shows 0.0.2. No window at all: write down every one, Defender's included. |
+| U2 | The same with the game running, then close the game. | Nothing until the game is closed; then as in U1. |
+| U3 | Before U1, switch **Start with Windows** on (or off) and delete the desktop shortcut; look again afterwards. | Both are as you left them. |
+| U4 | In a command prompt: `type "%LOCALAPPDATA%\ForeverFriends\update.json"`. | When it last asked, the answer in words, and `tried_version` 0.0.2 with its time. |
 
 Write down anything that differs, with the exact words on screen. Not checked by anyone yet: the
 window on a real display (the build starts under a virtual display only), the dialog, the tray

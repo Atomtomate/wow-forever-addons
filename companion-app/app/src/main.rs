@@ -12,6 +12,7 @@ mod link_in;
 mod platform;
 mod sync;
 mod tray;
+mod update;
 mod view;
 mod window;
 
@@ -46,6 +47,7 @@ fn main() {
         )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(CancelFlag::new())
         .manage(link_in::Linking::default())
         .manage(sync::Current(Mutex::new(view::View::of("starting"))))
@@ -65,6 +67,7 @@ fn main() {
             first_start::run(handle);
             sync::start(handle);
             link_in::start(handle);
+            update::start(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
