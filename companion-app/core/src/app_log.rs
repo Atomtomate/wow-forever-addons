@@ -1,5 +1,5 @@
 //! The companion's small log: one file, one rotation. It records what happened and why, never
-//! keys, signatures, link codes or character names. The port of Go's `applog`.
+//! keys, signatures, link codes or character names.
 //!
 //! The logger holds an `Arc<dyn Clock>` (long-lived holders share their seams through `Arc`) and
 //! the path it is given; it touches nothing else. A line is `2006-01-02T15:04:05Z message`.

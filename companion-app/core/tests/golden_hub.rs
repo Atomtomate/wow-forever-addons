@@ -1,5 +1,5 @@
-//! `hub`: signing, origin rules, answer reduction and recorded exchanges against the vectors
-//! from the Go program.
+//! `hub`: signing, origin rules, answer reduction and recorded exchanges against the golden
+//! vectors.
 mod common;
 
 use base64::Engine as _;

@@ -1,4 +1,4 @@
-//! `dataaddon` against the Go vectors.
+//! `dataaddon` against the golden vectors.
 
 use super::{read, same, sorted, vectors};
 use forever_friends_core::dataaddon;

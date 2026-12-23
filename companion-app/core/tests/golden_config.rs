@@ -1,4 +1,4 @@
-//! `config`, the key file and `app_log` against the files the Go program wrote.
+//! `config`, the key file and `app_log` against the golden files.
 mod common;
 
 use base64::Engine as _;
@@ -82,8 +82,7 @@ fn loading_odd_files_matches_go() {
 
 #[test]
 fn key_file_is_what_go_writes_and_what_go_reads() {
-    // docs: the Go generator checks that Go loads the committed `device.key` with this seed; this
-    // test checks that Rust writes exactly those bytes, so Go reads what Rust writes.
+    // The golden `device.key` was written and read back by Go's own library with this seed.
     let (_t, d) = dir();
     d.save_key(&contract_key()).expect("saves");
     assert_eq!(

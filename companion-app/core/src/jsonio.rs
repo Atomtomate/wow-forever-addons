@@ -1,5 +1,5 @@
 //! JSON the way Go's `encoding/json` writes and reads it, so that what this crate sends and
-//! stores is byte for byte what the Go program produced (the golden vectors prove it).
+//! stores is byte for byte what the golden vectors hold.
 //!
 //! Writing: `<`, `>`, `&`, U+2028 and U+2029 are written as `<` and so on, as Go does by
 //! default (serde_json does not); the hub hashes the bytes it receives, so both are valid on the

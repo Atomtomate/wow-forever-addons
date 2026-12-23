@@ -264,7 +264,7 @@ superseded_by: []           # mirror of supersedes, set on the older decision
 superseded_by_part: []      # mirror of supersedes_part
 depends_on: [D6]            # decision ids this one assumes
 relates_to: []              # decision ids related without dependence
-code: [companion/]          # repository paths (files or directories) this decision governs
+code: [companion-app/]      # repository paths (files or directories) this decision governs
 docs: [docs/CONTRACT.md#5]  # document paths, with an optional #anchor
 prs: [4]                    # pull request numbers in this repository
 open_questions: []          # one string each, short

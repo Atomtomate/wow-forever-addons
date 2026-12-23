@@ -1,4 +1,4 @@
-//! `wire`: bodies, the worst case and roster parsing against the vectors from the Go program.
+//! `wire`: bodies, the worst case and roster parsing against the golden vectors.
 mod common;
 
 use common::{cases, s, strip_nulls, table};

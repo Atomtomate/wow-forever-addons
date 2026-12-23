@@ -1,6 +1,5 @@
-//! Byte-for-byte comparison with the Go program, on the vectors under `tests/golden-coreb`
-//! (written by `companion/cmd/golden-coreb`, see `make golden-coreb`). Every test reproduces
-//! the output of the Go package with the Rust code and compares bytes.
+//! Byte-for-byte comparison with the frozen vectors under `tests/golden-coreb` (where they come
+//! from: `companion-app/README.md`, "Golden vectors").
 
 #[path = "golden_coreb/canon.rs"]
 mod canon;

@@ -1,5 +1,4 @@
-//! Tests of the parser that the Go package had as unit tests; the byte-for-byte comparison with
-//! the Go output is `tests/golden_coreb.rs`.
+//! Unit tests of the parser; the byte-for-byte comparison with the golden vectors is `tests/golden_coreb.rs`.
 
 use super::parse::{Value, parse};
 
@@ -86,7 +85,7 @@ fn every_prefix_of_the_sample_is_an_error_or_whole() {
     }
 }
 
-/// The Go fuzz target, made deterministic: seeded mutations of the sample must never panic.
+/// A deterministic fuzz test: seeded mutations of the sample must never panic.
 #[test]
 fn mutated_inputs_never_panic() {
     let mut state: u64 = 0x9e37_79b9_7f4a_7c15;

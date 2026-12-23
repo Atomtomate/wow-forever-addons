@@ -1,5 +1,5 @@
-//! `link`: the files a link run leaves behind match what the Go program left, and the device name
-//! is kept the way Go keeps it.
+//! `link`: the files a link run leaves behind match the golden files, and so does the device
+//! name.
 mod common;
 
 use common::{Fixture, ORIGIN, USER_AGENT, cases, golden, s};

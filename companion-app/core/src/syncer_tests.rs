@@ -1,4 +1,4 @@
-//! The Go `syncer` tests, ported: the clock is a number the test moves.
+//! Tests of `syncer`: the clock is a number the test moves.
 use super::*;
 use crate::config::ConfigDir;
 use crate::savedvars::{File, Problem};

@@ -1,6 +1,4 @@
-//! Tests of `install` that the Go package had, plus the ones it did not (a junction, a folder
-//! that cannot be written, a tree in other casing). The comparison with Go's decisions is
-//! `tests/golden_coreb.rs`.
+//! Unit tests of `install`. The comparison with the golden vectors is `tests/golden_coreb.rs`.
 
 use super::*;
 use std::cmp::Ordering;
@@ -167,7 +165,7 @@ fn link_left_alone() {
     assert!(checkout.path().exists(), "checkout gone");
 }
 
-/// New: Go skipped this one. `mklink /J` needs no privilege, so it runs on the Windows runner;
+/// `mklink /J` needs no privilege, so it runs on the Windows runner;
 /// the same check on a member's PC is in `companion-app/README.md`.
 #[cfg(windows)]
 #[test]
@@ -262,7 +260,7 @@ fn remove_only_named_folders() {
 
 #[test]
 fn subfolders_are_kept_by_the_stale_sweep() {
-    // Faithful to Go: only the folder's own entries are swept, so a stale file in a subfolder
+    // Only the folder's own entries are swept, so a stale file in a subfolder
     // stays, and an entry at the top is compared by name with the listed paths.
     let t = tempfile::tempdir().unwrap();
     go(&addon("0.1.0", &[("sub/Pack.lua", "p"), ("Core.lua", "c")]), t.path()).unwrap();

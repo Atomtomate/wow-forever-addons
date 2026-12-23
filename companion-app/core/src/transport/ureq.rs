@@ -28,7 +28,7 @@ pub struct UreqTransport {
 
 impl UreqTransport {
     /// A transport that gives up on a request after `timeout` in all, and uses the proxy the
-    /// environment names exactly as Go's `http.ProxyFromEnvironment` did: see the `proxy` module.
+    /// environment names exactly as Go's `http.ProxyFromEnvironment` does: see the `proxy` module.
     pub fn new(timeout: Duration) -> Self {
         Self::build(timeout, ProxyEnv::from_env())
     }

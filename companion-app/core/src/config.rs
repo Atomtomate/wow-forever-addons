@@ -1,10 +1,10 @@
 //! What the companion remembers between runs, in one folder it is given: the link (`config.json`),
-//! the moving parts (`state.json`) and the private key (`device.key`). The port of Go's `config`.
+//! the moving parts (`state.json`) and the private key (`device.key`).
 //!
 //! The folder is a parameter ([`ConfigDir`]): where it lives on each system is the platform
 //! module's business, not this one's, and tests pass a temporary folder. Files are written
 //! atomically ([`crate::atomic_file`]) with mode 0700 for folders and 0600 for files on Unix, as
-//! JSON indented by one space with no trailing newline, exactly as the Go program wrote them.
+//! JSON indented by one space with no trailing newline.
 //! A missing file reads as empty; a truncated or mistyped one is an error, so the caller never
 //! carries on from half a link.
 //!
@@ -161,7 +161,7 @@ pub struct State {
     /// Whether the hub revoked this device.
     #[serde(skip_serializing_if = "is_false")]
     pub revoked: bool,
-    /// Unix seconds of the last answer from the hub, for `status`; not in the Go program.
+    /// Unix seconds of the last answer from the hub, for `status`.
     #[serde(skip_serializing_if = "is_zero")]
     pub heard: i64,
 }

@@ -1,5 +1,5 @@
 name: Companion app
-# The Rust + Tauri tray app in companion-app/. Separate from ci.yml so the Lua and Go checks do
+# The Rust + Tauri tray app in companion-app/. Separate from ci.yml so the Lua checks do
 # not wait for it. Only first-party actions: checkout, cache, upload-artifact.
 on:
   pull_request:

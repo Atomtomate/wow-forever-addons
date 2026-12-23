@@ -1,6 +1,5 @@
 //! The only code that sends anything to the hub: it signs requests as `docs/CONTRACT.md` §3.2
-//! says, spends sequence numbers and reduces every answer to one [`Outcome`]. The port of Go's
-//! `hubapi`.
+//! says, spends sequence numbers and reduces every answer to one [`Outcome`].
 //!
 //! A [`Client`] is made per call from borrowed parts: the origin and device from the config, the
 //! [`DeviceKey`], a [`SeqStore`] and a [`Transport`] that the caller keeps alive (long-lived
@@ -10,7 +9,7 @@
 //! The reachability and outage report is not here: [`wire::Outage`] is its shape, and the sync
 //! loop of a later piece fills it.
 //!
-//! Differences from `docs/CONTRACT.md` that follow Go and are listed for the owner:
+//! Differences from `docs/CONTRACT.md` that are listed for the owner:
 //! - contract: §3.2 limits `X-FF-Seq` to 15 digits; the client never caps it.
 //! - contract: §3.2 says to continue from the returned number plus one; the client adopts the
 //!   number the hub names even when it is lower than its own, then reserves the next one.

@@ -1,11 +1,10 @@
-//! Tests of `dataaddon` that the Go package had, plus failure and edge cases it did not have.
-//! The byte-for-byte comparison with Go's output is `tests/golden_coreb.rs`.
+//! Unit tests of `dataaddon`. The byte-for-byte comparison with the golden vectors is `tests/golden_coreb.rs`.
 
 use super::*;
 use crate::wire::{RosterChar, RosterMember};
 use std::process::Command;
 
-/// The Lua 5.1 interpreter, or `None` (the Lua tests are then skipped, as in the Go package).
+/// The Lua 5.1 interpreter, or `None` (the Lua tests are then skipped).
 fn lua() -> Option<&'static str> {
     Command::new("lua5.1").arg("-v").output().ok().map(|_| "lua5.1")
 }

@@ -101,14 +101,12 @@ struct Entry {
 /// Reads `WTF/Account/*/SavedVariables/ForeverFriends.lua` below the game folder `game_root`.
 ///
 /// Each path component is found case-insensitively (the exact name first, else the first match
-/// in sorted order), because under Wine or Proton the folders may be spelled `wtf/account`. This
-/// is a deliberate widening of the Go program's case-sensitive glob: the two differ only where
-/// Go finds nothing. `*` matches any entry of `Account`, dot-folders included; one that is a
-/// plain file is skipped silently, as Go did.
+/// in sorted order), because under Wine or Proton the folders may be spelled `wtf/account`. `*`
+/// matches any entry of `Account`, dot-folders included; a plain file is skipped silently.
 ///
 /// A character present in several files comes from the file where its `seen` is strictly
-/// greatest, the earlier path winning a tie. Ties in the final order, which Go left to map
-/// order, are broken by the character's key in the file.
+/// greatest, the earlier path winning a tie. Ties in the final order are broken by the
+/// character's key in the file.
 pub fn read(game_root: &Path) -> Snapshot {
     let mut snap = Snapshot::default();
     let mut merged: BTreeMap<Vec<u8>, Entry> = BTreeMap::new();

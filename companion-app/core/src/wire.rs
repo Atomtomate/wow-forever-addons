@@ -1,6 +1,6 @@
 //! The JSON shapes and numeric limits of `docs/CONTRACT.md` §3, so that the code which sends, the
 //! code which reads the game's file and the code which writes the data addon cannot disagree about
-//! them. The port of Go's `wire` package.
+//! them.
 //!
 //! Bodies are written by [`to_body`], which reproduces Go's `json.Marshal` byte for byte: field
 //! order as declared here, every `omitempty` field left out when it is zero, empty or absent, and

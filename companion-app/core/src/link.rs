@@ -1,11 +1,10 @@
 //! `docs/CONTRACT.md` §3.1: start a link with a new key pair, remember it so a closed window can
-//! resume, and poll until the member has approved the code in the browser. The port of Go's
-//! `linkflow`.
+//! resume, and poll until the member has approved the code in the browser.
 //!
 //! An [`Env`] is made per call from borrowed seams (see the crate docs): the transport, the
 //! clock, the sleeper that waits between polls and the source of new keys.
 //!
-//! Differences from `docs/CONTRACT.md` that follow Go and are listed for the owner:
+//! Differences from `docs/CONTRACT.md` that are listed for the owner:
 //! - contract: §3.1 step 4 says every answer other than 200, 400 and 401 is asked again; [`wait`]
 //!   also stops on 413 (the hub's [`Outcome::Rejected`] is 400 or 413).
 //! - contract: §3.1 says the PC's name is cut to 40 characters; [`start`] counts code points and

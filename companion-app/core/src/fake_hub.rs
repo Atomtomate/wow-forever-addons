@@ -1,14 +1,14 @@
 //! An in-process hub that checks requests the way `docs/CONTRACT.md` §3.2 says, for tests of this
-//! crate and of later ones (enable the `fake-hub` feature as a dev-dependency). The port of Go's
-//! `hubfake`, except that it is a [`Transport`] instead of a socket server: no ports, no threads,
+//! crate and of later ones (enable the `fake-hub` feature as a dev-dependency). It is a
+//! [`Transport`], not a socket server: no ports, no threads,
 //! the same ids and codes on every run. The fakes of the other seams (clock, sleeper, key source,
 //! sequence store) are re-exported from here.
 //!
 //! It imports nothing from [`crate::hub`] or [`crate::key`], so its check of a signature is
 //! independent of the code it tests; the one thing it shares is the signing string of
 //! [`crate::wire::signing_string`], which `hub/signing.json` pins byte for byte. Read the `use`
-//! lines to confirm. Answers are written out as text, field order and spacing as the Go
-//! fake wrote them, because the link-flow golden files depend on what the client stores from them.
+//! lines to confirm. Answers are written out as text, field order and spacing
+//! included, because the link-flow golden files depend on what the client stores from them.
 #![deny(missing_docs, clippy::unwrap_used, clippy::expect_used)]
 
 mod seams;

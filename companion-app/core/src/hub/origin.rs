@@ -1,6 +1,6 @@
 //! The hub's address: checked and normalised the way Go's `url.Parse` plus the companion's rules
-//! did, because the golden table `hub/origin.json` is the specification and it was written from
-//! Go's answers. The address is `https://host[:port]`, or `http` for this computer, with no user,
+//! do, because the golden table `hub/origin.json`, written from Go's answers, is the
+//! specification. The address is `https://host[:port]`, or `http` for this computer, with no user,
 //! path, query or fragment. The `url` crate is not used: it lowercases the host and drops default
 //! ports, which Go's parser does not.
 //!

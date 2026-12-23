@@ -1,4 +1,4 @@
-//! `gamefind`'s folder normalisation and native running rule against the Go vectors.
+//! `gamefind`'s folder normalisation and native running rule against the golden vectors.
 
 use super::{read, vectors};
 use forever_friends_core::gamefind::{self, ProcessFacts, Rules};

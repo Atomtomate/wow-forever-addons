@@ -31,7 +31,7 @@ impl ProcessSource for NoProcesses {
 /// The rules of [`gamefind::running`] for the system this build runs on. The one place that says
 /// whether this system's paths ignore case: Windows does (macOS volumes usually do too; the
 /// value only matters for process images, and `pathx`'s case-insensitive lookups cover game
-/// folders there), as in the Go program. `install` takes the same fact as its `fold_case`.
+/// folders there). `install` takes the same fact as its `fold_case`.
 pub fn host_rules() -> Rules {
     Rules {
         style: Style::host(),

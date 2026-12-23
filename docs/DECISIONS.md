@@ -305,6 +305,7 @@ answer follows its item; only 5 stays open.
    **Decided:** the owner: "yes". `companion/`, its release workflow and `go.mod` are removed
    once the app reaches parity (piece 5); v0.1.0 is never tagged; the Tauri app is the first
    release.
+   **2026-12-23: done** in pull request 27.
 5. **A licence file.** Whether this repository gets one; it bears on decision 1 and on what
    anyone may do with public code. No recommendation recorded.
    **Deferred:** the owner: "let's see later". Stays open.

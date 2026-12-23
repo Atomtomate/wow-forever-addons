@@ -1,6 +1,4 @@
-//! Tests of `read` that the Go package had (merge, caps, partial files, fingerprint) and the
-//! ones it did not (a file replaced while it is read, an unreadable file, a file over the cap,
-//! a tree in other casing). The comparison with Go's output is `tests/golden_coreb.rs`.
+//! Unit tests of `read`. The comparison with the golden vectors is `tests/golden_coreb.rs`.
 
 use super::*;
 use std::time::{Duration, SystemTime};
