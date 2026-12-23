@@ -73,9 +73,17 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME is not app-v$v (the version in companion-app/Cargo.toml)"
             exit 1
           fi
-          # One line of base64 and no line end behind it, or no installed app could read it.
-          if [ "$GITHUB_REF_TYPE" = tag ] && ! node -e "process.exit(/^[A-Za-z0-9+\/]+=*$/.test(require('./app/tauri.conf.json').plugins.updater.pubkey) ? 0 : 1)"; then
-            echo "::error::pubkey in companion-app/app/tauri.conf.json is empty or not one line of base64: installed apps could never update themselves"
+          # The app decodes the whole line strictly: whatever is damaged in it, no installed app could read it.
+          key=$(node - <<'EOF'
+          const key = require('./app/tauri.conf.json').plugins.updater.pubkey;
+          const text = Buffer.from(key, 'base64');
+          const good = text.toString('base64') === key && /^untrusted comment: [ -~]*\n[A-Za-z0-9+/]{56}\n?$/.test(text);
+          console.log(key === '' ? 'empty' : good ? 'good' : 'damaged');
+          EOF
+          )
+          echo "pubkey in companion-app/app/tauri.conf.json: $key"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$key" != good ]; then
+            echo "::error::pubkey in companion-app/app/tauri.conf.json is $key: installed apps could never update themselves"
             exit 1
           fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
