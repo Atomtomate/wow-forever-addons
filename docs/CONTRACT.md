@@ -602,10 +602,9 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
   `older`. A member's second PC holding last week's file therefore changes nothing. An entry
   with the same `seen` is applied (the addon moves `seen` only on a read that named the
   character, so a level may change under one `seen`). The hub never shows this number.
-- `realm` is read for the match and not stored, so two characters of one name on two realms are
-  one character on the hub, unless the member typed them there with their realms: of several
-  entries with one name in one upload, the one with the newest `seen` is used and the others are
-  ignored with the reason `same name`.
+- `realm` is read for the match and not stored. Of several entries with one name in one upload,
+  whatever their realms, the one with the newest `seen` is used and the others are ignored with
+  the reason `same name`.
 - A member holds at most 60 characters; a new one beyond that is ignored with the reason
   `too many characters`.
 - A character missing from an upload is left alone. Nothing is ever deleted by a sync.
@@ -619,10 +618,10 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
 - A skill line is a profession when its `id` is in the table below; other lines are dropped. A
   `rank` outside 1 to 300 is stored without a rank. A `skills` list replaces the
   character's professions only when it names at least one profession of the table; a list that
-  names none leaves the professions on the site as they are (2026-12-23: the addon
-  always records weapon skills and languages, so a list without a profession is no sign that the
-  character has none). A character that drops its last profession therefore keeps it on the site
-  until the member edits it there. An entry without
+  names none leaves the professions on the site as they are (2026-12-23: every list carries
+  weapon skills and languages, and the game may report a profession under an id the table lacks,
+  so such a list does not prove that the character has none). A character that drops its last
+  profession therefore keeps it on the site until the member edits it there. An entry without
   `skills` leaves the professions as they are, and so does one without `level` for the level.
   The companion leaves `skills` out when the addon's entry has none.
 
