@@ -2,6 +2,15 @@
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
+**Also 2026-12-23 (`claude/verify-race-skill-ids`): §4's tables checked against Blizzard's data,
+no code.** The Battle.net Game Data API (`static-forever-eu`) and the client's UI source confirm
+the nine profession skill ids, the nine class tokens and the eight race tokens. The Skyborne
+token is `Skyborne`, one for both races (ids 95 and 96), so it cannot be mapped to one of the
+hub's two Skyborne races and stays unmapped. The detail and the sources: `docs/CONTRACT.md` §4.
+Left for the game: items 2 and 4 of "Verify in client" in `addons/ForeverFriends/README.md`
+(`UnitRace` on a Skyborne of each kind; whether a profession's rank sits on the table's id or
+on a tier's).
+
 **Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
 at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
 default), but the app opens no window until the tray icon is clicked: open it on start while
@@ -269,9 +278,10 @@ the hub update still stand.
    item 12: the owner sees it before any friend does), then the addon's "Verify in client" list.
    Record what the client and the PC actually did in `docs/RESEARCH.md` as a dated "Observed"
    section, and change `CLAUDE.md`'s facts if the client disagreed.
-3. From that run, fix the tables in `docs/CONTRACT.md` §4 and the hub's `src/companion.js`: the
-   two Skyborne race tokens are unknown, and the profession skill ids are the ones Classic and
-   retail share, unverified for Forever.
+3. From that run, fix the tables in `docs/CONTRACT.md` §4 and the hub's `src/companion.js` if
+   the game disagrees. Since 2026-12-23 both are checked against Blizzard's data (the note at the
+   top): the skill ids are confirmed, the Skyborne token is `Skyborne` for both races. What the
+   run still has to show is items 2 and 4 of the addon's "Verify in client".
 4. Then the next work, both marked next in `docs/IDEAS.md`; the owner says which first:
    **macOS and Linux** (the group has Mac and Linux players; in version one they link and upload
    but never show as in game) and **the addon list per member**. Since D10 (2026-12-06) the

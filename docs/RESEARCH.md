@@ -189,12 +189,15 @@ in the client; a flag in a documentation file is not proof of behaviour (§4.1).
 - **Locale-independent tokens exist.** `UnitClass` returns `className, classFilename, classID`
   and `UnitRace` returns `localizedRaceName, englishRaceName, raceID`. The group plays in
   German, so anything sent to the hub uses `classFilename` and `englishRaceName`. The tokens of
-  the two Skyborne races are not in the documentation.
+  the two Skyborne races are not in the documentation. (2026-12-23: the client's UI source has
+  one, `Skyborne`, for both; `docs/CONTRACT.md` §4.)
 - **Skills come from `C_SkillInfo`** (`SkillInfoDocumentation.lua`): `GetNumSkillLines()` and
   `GetSkillLineInfo(index)`, which returns a `SkillLineAttributes` table with `skillID`, `name`
   (localized), `isHeader`, `rank`, `maxRank`, `parentSkillLineID`, `skillLineCategoryID` and
   more; the event is `SKILL_LINES_CHANGED`. Which `skillID` is which profession is not in the
   file; `docs/CONTRACT.md` §4 uses the ids Classic and retail share, unverified for Forever.
+  (2026-12-23: confirmed by the Battle.net Game Data API's profession index for
+  `static-forever-eu`; `docs/CONTRACT.md` §4.)
 - **The addon list is readable** (`AddOnsDocumentation.lua`, namespace `C_AddOns`):
   `GetNumAddOns`, `GetAddOnName(index)`, `GetAddOnInfo` (name, title, notes, loadable, reason,
   security), `GetAddOnMetadata(name, variable)`, `GetAddOnEnableState(name, character)`,

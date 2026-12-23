@@ -41,13 +41,17 @@ realm is `UnitName`'s second return; class and race tokens are as documented.
 1. After `/reload`: `/ff status` counts 1 or more, `/dump ForeverFriendsDB.characters` shows the
    realm, and the last log line ends `login: <Name>-<Realm> level <n>`. A realm of `Unknown` means the
    client gave none: report it.
-2. What are the two Skyborne race tokens? (`/dump UnitRace("player")`; the hub's table lacks them.)
+2. `/dump UnitRace("player")` on a character of each Skyborne race. Blizzard's own data
+   (checked 2026-12-23, `docs/CONTRACT.md` §4) says the second return is `Skyborne` for both and
+   the third 95 (High Order) or 96 (Windshaper); the game has not been asked.
 3. `/dump C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret("player")` in town, in combat and in
    an instance; `/run local n=UnitName("player") print(pcall(function() return (n.."")==n end))`;
    `/dump issecretvalue`.
-4. `/run for i=1,C_SkillInfo.GetNumSkillLines() do local s=C_SkillInfo.GetSkillLineInfo(i) print(i,s.skillID,s.name,s.isHeader,s.rank,s.maxRank) end`:
-   are the profession ids those of the hub's table, are there more than 40 lines, do professions
-   come before weapon skills, and are the lines readable at login?
+4. `/run for i=1,C_SkillInfo.GetNumSkillLines() do local s=C_SkillInfo.GetSkillLineInfo(i) print(i,s.skillID,s.parentSkillLineID,s.name,s.isHeader,s.rank,s.maxRank) end`:
+   does the line with a profession's rank carry the id of the hub's table (the ids themselves are
+   confirmed by Blizzard's data, 2026-12-23, `docs/CONTRACT.md` §4) or a tier's id (2937 to 2948,
+   second number not 0), are there more than 40 lines, do professions come before weapon skills,
+   and are the lines readable at login?
 5. After `/reload`: `/dump ForeverFriendsDB.characters` has the §1 fields; the file changes at
    `/reload` and logout only. After a full relog: `/dump ForeverFriendsDB and #ForeverFriendsDB.log`
    (does the client load the file back, `docs/RESEARCH.md` §1.3?).
