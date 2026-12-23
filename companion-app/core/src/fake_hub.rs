@@ -46,12 +46,19 @@ pub struct Device {
     pub code: String,
 }
 
+/// A connect code (`docs/CONTRACT.md` §3.4): the member who minted it and the device it made.
+struct Minted {
+    member: String,
+    used_by: Option<String>,
+}
+
 struct Inner {
     roster: String,
     etag: String,
     in_game: String,
     override_fn: Option<Override>,
     devices: BTreeMap<String, Device>,
+    codes: BTreeMap<String, Minted>,
     syncs: Vec<Value>,
     requests: BTreeMap<String, usize>,
     next_id: usize,
@@ -84,6 +91,7 @@ impl FakeHub {
                 in_game: "[]".to_owned(),
                 override_fn: None,
                 devices: BTreeMap::new(),
+                codes: BTreeMap::new(),
                 syncs: Vec::new(),
                 requests: BTreeMap::new(),
                 next_id: 0,
@@ -126,6 +134,18 @@ impl FakeHub {
             }
         }
         false
+    }
+
+    /// Mint a connect code for `member`, as the site's Connect this PC button does. It lives until
+    /// the test ends (the fake has no ten minutes) and is used up by the first device that holds it.
+    pub fn mint_code(&self, code: &str, member: &str) {
+        self.lock().codes.insert(
+            code.to_owned(),
+            Minted {
+                member: member.to_owned(),
+                used_by: None,
+            },
+        );
     }
 
     /// Delete a device, as the member's Remove on the profile does.
@@ -223,27 +243,71 @@ impl Inner {
             Some(k) => k,
             None => return reply(400, r#"{"ok":false,"error":"bad key"}"#),
         };
+        let connect = match jsonio::str_field(e, "connect_code") {
+            Ok(c) => c,
+            Err(_) => return bad_body(),
+        };
+        if let Some(c) = connect {
+            if c.len() != 32 || !c.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+                return bad_body();
+            }
+            return self.redeem(c, key);
+        }
         if self.devices.values().any(|d| d.key == key) {
             return reply(400, r#"{"ok":false,"error":"key already known"}"#);
         }
+        let (id, code) = self.add_device(key, "");
+        reply(
+            200,
+            format!(r#"{{"ok":true,"device":"{id}","user_code":"{code}","expires_in":600,"interval":1}}"#),
+        )
+    }
+
+    fn add_device(&mut self, key: [u8; 32], member: &str) -> (String, String) {
         self.next_id += 1;
         let id = format!("00000000000000{}", 10 + self.next_id);
         let letter = char::from(b"GHJKLMNPQRSTVWXZ"[self.next_id % 16]);
         let code = format!("BCDF-{letter}BCD");
-        self.devices.insert(
-            id.clone(),
-            Device {
-                id: id.clone(),
-                key,
-                last_seq: 0,
-                linked: false,
-                member: String::new(),
-                code: code.clone(),
-            },
-        );
+        let device = Device {
+            id: id.clone(),
+            key,
+            last_seq: 0,
+            linked: !member.is_empty(),
+            member: member.to_owned(),
+            code: code.clone(),
+        };
+        self.devices.insert(id.clone(), device);
+        (id, code)
+    }
+
+    /// §3.4's checks 3 to 5: an unused code makes a linked device; a used one answers the device it
+    /// made again when the same key asks; any other is 410.
+    fn redeem(&mut self, code: &str, key: [u8; 32]) -> Response {
+        let gone = || reply(410, r#"{"ok":false,"error":"gone"}"#);
+        let Some(m) = self.codes.get(code) else {
+            return gone();
+        };
+        let (member, used_by) = (m.member.clone(), m.used_by.clone());
+        let id = match used_by {
+            Some(id) if self.devices.get(&id).is_some_and(|d| d.key == key) => id,
+            Some(_) => return gone(),
+            None if self.devices.values().any(|d| d.key == key) => {
+                return reply(400, r#"{"ok":false,"error":"key already known"}"#);
+            }
+            None => {
+                let (id, _) = self.add_device(key, &member);
+                if let Some(m) = self.codes.get_mut(code) {
+                    m.used_by = Some(id.clone());
+                }
+                id
+            }
+        };
         reply(
             200,
-            format!(r#"{{"ok":true,"device":"{id}","user_code":"{code}","expires_in":600,"interval":1}}"#),
+            format!(
+                r#"{{"ok":true,"device":"{id}","linked":true,"member":{}}}"#,
+                jsonio::quote(&member)
+            ),
         )
     }
 

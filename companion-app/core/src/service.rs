@@ -280,7 +280,9 @@ impl World for Live<'_> {
 pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
     // A missing file reads as empty, so any error here is a file that exists and cannot be used.
     let (cfg, store) = match (env.dir.load(), env.dir.open_store()) {
-        (Ok(cfg), Ok(store)) if cfg.linked() => (cfg, store),
+        // A PC linked from the site whose game folder is still to be asked for must not sync: the
+        // addon folder would be made under the working folder.
+        (Ok(cfg), Ok(store)) if cfg.linked() && !cfg.game.is_empty() => (cfg, store),
         (Ok(_), Ok(_)) => return Stopped::NotLinked,
         (Err(e), _) | (_, Err(e)) => return Stopped::Unusable(format!("The saved settings cannot be read: {e}")),
     };

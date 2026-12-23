@@ -22,6 +22,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 thiserror = "2"
+url = "2"
 ureq = { version = "3.6", optional = true, default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -31,3 +32,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 # Integration tests reach `fake_hub` through this self dependency.
 forever-friends-core = { path = ".", features = ["fake-hub"] }
 tempfile = "3"
+
+[[example]]
+name = "connect"
+required-features = ["http"]

@@ -20,6 +20,7 @@ pub mod app_log;
 pub mod atomic_file;
 pub mod clock;
 pub mod config;
+pub mod connect;
 #[cfg(any(test, feature = "fake-hub"))]
 pub mod fake_hub;
 pub mod hub;

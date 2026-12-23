@@ -305,6 +305,7 @@ pub fn start_link(
         v: wire::VERSION,
         device_name: device_name.to_owned(),
         public_key: public_b64.to_owned(),
+        connect_code: String::new(),
     }) {
         Ok(b) => b,
         Err(e) => return (LinkResponse::default(), Answer::unreachable(e.to_string())),
@@ -313,6 +314,40 @@ pub fn start_link(
         Ok(res) => decode(res, |b| read_link(b).ok_or(None)),
         Err(e) => (LinkResponse::default(), Answer::unreachable(e)),
     }
+}
+
+/// Redeem a connect code (`docs/CONTRACT.md` §3.4): the unsigned link request with one more field.
+/// The device id is empty unless the answer is a 200 with `"linked": true`; the caller decides on
+/// the status, never on [`Outcome`], because 413 and 400 share one outcome there.
+pub fn redeem_code(
+    transport: &dyn Transport,
+    origin: &str,
+    user_agent: &str,
+    device_name: &str,
+    public_b64: &str,
+    code: &str,
+) -> (String, Answer) {
+    let body = match wire::to_body(&LinkRequest {
+        v: wire::VERSION,
+        device_name: device_name.to_owned(),
+        public_key: public_b64.to_owned(),
+        connect_code: code.to_owned(),
+    }) {
+        Ok(b) => b,
+        Err(e) => return (String::new(), Answer::unreachable(e.to_string())),
+    };
+    match send(transport, origin, user_agent, "/api/companion/link", &body, None) {
+        Ok(res) => decode(res, |b| read_redeemed(b).ok_or(None)),
+        Err(e) => (String::new(), Answer::unreachable(e)),
+    }
+}
+
+fn read_redeemed(body: &[u8]) -> Option<String> {
+    let n = jsonio::parse(body).ok()?;
+    let e = jsonio::object(&n).ok()?;
+    let device = jsonio::str_field(e, "device").ok()?.unwrap_or("");
+    let linked = jsonio::bool_field(e, "linked").ok()?.unwrap_or(false);
+    (linked && !device.is_empty()).then(|| device.to_owned())
 }
 
 fn read_link(body: &[u8]) -> Option<LinkResponse> {
