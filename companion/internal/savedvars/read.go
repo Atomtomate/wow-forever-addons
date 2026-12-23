@@ -138,6 +138,9 @@ func characters(top map[string]Value) (map[string]wire.Character, error) {
 		if r, ok := t.Get("race").(string); ok && len(r) <= wire.MaxFieldBytes {
 			c.Race = r
 		}
+		if n, ok := asInt(t.Get("race_id")); ok {
+			c.RaceID = n
+		}
 		if n, ok := asInt(t.Get("level")); ok {
 			c.Level = n
 		}

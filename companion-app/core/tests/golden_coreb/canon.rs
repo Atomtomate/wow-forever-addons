@@ -54,7 +54,7 @@ pub fn value(v: &Value) -> String {
 }
 
 /// What `read` found, without fingerprints:
-/// `{"files":[[path,ok,kind],...],"characters":[[name,realm,class,race,level,seen,[[id,rank,max],...]],...]}`.
+/// `{"files":[[path,ok,kind],...],"characters":[[name,realm,class,race,race_id,level,seen,[[id,rank,max],...]],...]}`.
 pub fn snapshot(s: &Snapshot) -> String {
     let files: Vec<String> = s
         .files
@@ -74,11 +74,12 @@ pub fn snapshot(s: &Snapshot) -> String {
                 .map(|k| format!("[{},{},{}]", k.id, k.rank, k.max))
                 .collect();
             format!(
-                "[{},{},{},{},{},{},[{}]]",
+                "[{},{},{},{},{},{},{},[{}]]",
                 qs(c.name.as_bytes()),
                 qs(c.realm.as_bytes()),
                 qs(c.class.as_bytes()),
                 qs(c.race.as_bytes()),
+                c.race_id,
                 c.level,
                 c.seen,
                 skills.join(",")

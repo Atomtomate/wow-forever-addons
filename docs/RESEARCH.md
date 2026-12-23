@@ -190,7 +190,8 @@ in the client; a flag in a documentation file is not proof of behaviour (§4.1).
   and `UnitRace` returns `localizedRaceName, englishRaceName, raceID`. The group plays in
   German, so anything sent to the hub uses `classFilename` and `englishRaceName`. The tokens of
   the two Skyborne races are not in the documentation. (2026-12-23: the client's UI source has
-  one, `Skyborne`, for both; `docs/CONTRACT.md` §4.)
+  one, `Skyborne`, for both; `raceID` tells them apart and goes to the hub too;
+  `docs/CONTRACT.md` §4.)
 - **Skills come from `C_SkillInfo`** (`SkillInfoDocumentation.lua`): `GetNumSkillLines()` and
   `GetSkillLineInfo(index)`, which returns a `SkillLineAttributes` table with `skillID`, `name`
   (localized), `isHeader`, `rank`, `maxRank`, `parentSkillLineID`, `skillLineCategoryID` and

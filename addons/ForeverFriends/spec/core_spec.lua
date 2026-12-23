@@ -32,7 +32,7 @@ describe("ForeverFriends Core (simulated client)", function()
     it("records the contract's entry at login and says nothing in chat", function()
         wow.fire("PLAYER_LOGIN")
         assert.are.same({
-            name = "Thrallina", realm = "TestRealm", class = "SHAMAN", race = "Orc", level = 23,
+            name = "Thrallina", realm = "TestRealm", class = "SHAMAN", race = "Orc", race_id = 2, level = 23,
             skills = { { id = 171, name = "Skill", rank = 145, max = 150 } }, seen = wow.time,
         }, ForeverFriendsDB.characters["Thrallina-TestRealm"])
         assert.is_truthy(lastLog():match("login: Thrallina%-TestRealm level 23$"))
@@ -104,6 +104,13 @@ describe("ForeverFriends Core (simulated client)", function()
         assert.are.equal(1, wow.tick())
     end)
 
+    it("adds the race's id to an entry an older addon wrote", function()
+        ForeverFriendsDB.characters["Thrallina-TestRealm"] =
+            { name = "Thrallina", realm = "TestRealm", class = "SHAMAN", race = "Orc", level = 23, seen = 5 }
+        wow.fire("PLAYER_LOGIN")
+        assert.are.equal(2, ForeverFriendsDB.characters["Thrallina-TestRealm"].race_id)
+    end)
+
     it("refreshes everything at logout", function()
         wow.fire("PLAYER_LOGIN")
         wow.skills = { wow.skill(164, 5, 75) }
@@ -125,6 +132,7 @@ describe("ForeverFriends Core (simulated client)", function()
         local entry = ForeverFriendsDB.characters["Thrallina-TestRealm"]
         assert.are.equal("SHAMAN", entry.class)
         assert.are.equal("Orc", entry.race)
+        assert.are.equal(2, entry.race_id)
         assert.are.equal(24, entry.level) -- level is not identity; the session still knows who this is
         assert.are.equal(before.seen, entry.seen)
         assert.are.equal(1, #entry.skills)

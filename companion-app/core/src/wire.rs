@@ -74,6 +74,9 @@ pub struct Character {
     /// Race, left out when empty.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub race: String,
+    /// The race's id, which tells apart two races with one token; left out when 0.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub race_id: i64,
     /// Level, left out when 0.
     #[serde(skip_serializing_if = "is_zero")]
     pub level: i64,
@@ -338,6 +341,7 @@ mod tests {
             realm: s.clone(),
             class: s.clone(),
             race: s,
+            race_id: 1 << 31,
             level: 60,
             skills,
             seen: 1_763_000_000,

@@ -58,6 +58,7 @@ fn worst_case_has_the_length_go_measured() {
         realm: x.clone(),
         class: x.clone(),
         race: x,
+        race_id: 1 << 31,
         level: 60,
         skills,
         seen: 1_763_000_000,

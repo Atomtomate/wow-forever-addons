@@ -5,8 +5,12 @@ Read this after `CLAUDE.md`. Replace it when the next session closes.
 **Also 2026-12-23 (`claude/verify-race-skill-ids`): §4's tables checked against Blizzard's data,
 no code.** The Battle.net Game Data API (`static-forever-eu`) and the client's UI source confirm
 the nine profession skill ids, the nine class tokens and the eight race tokens. The Skyborne
-token is `Skyborne`, one for both races (ids 95 and 96), so it cannot be mapped to one of the
-hub's two Skyborne races and stays unmapped. The detail and the sources: `docs/CONTRACT.md` §4.
+token is `Skyborne`, one for both races (ids 95 and 96), so the token alone maps to neither of
+the hub's two Skyborne races. The detail and the sources: `docs/CONTRACT.md` §4.
+**Then `claude/race-id`, the same day:** an entry carries `race_id`, `UnitRace`'s third return,
+from the addon through both companions (`docs/CONTRACT.md` §1, §3.3, §4). The hub's half (the id
+decides, else the token) is a session of its own there; until it is deployed the hub ignores the
+field. It must be in the first release friends install.
 Left for the game: items 2 and 4 of "Verify in client" in `addons/ForeverFriends/README.md`
 (`UnitRace` on a Skyborne of each kind; whether a profession's rank sits on the table's id or
 on a tier's).

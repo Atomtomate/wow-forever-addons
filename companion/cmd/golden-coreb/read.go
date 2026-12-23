@@ -40,14 +40,14 @@ func canonChar(c wire.Character) string {
 	for _, s := range c.Skills {
 		sk = append(sk, fmt.Sprintf("[%d,%d,%d]", s.ID, s.Rank, s.Max))
 	}
-	return fmt.Sprintf("[%s,%s,%s,%s,%d,%d,[%s]]", qs(lossy(c.Name)), qs(lossy(c.Realm)), qs(lossy(c.Class)),
-		qs(lossy(c.Race)), c.Level, c.Seen, strings.Join(sk, ","))
+	return fmt.Sprintf("[%s,%s,%s,%s,%d,%d,%d,[%s]]", qs(lossy(c.Name)), qs(lossy(c.Realm)), qs(lossy(c.Class)),
+		qs(lossy(c.Race)), c.RaceID, c.Level, c.Seen, strings.Join(sk, ","))
 }
 
 // canonSnapshot is the canonical form of what Read found, without the fingerprints (they hold
 // modification times):
 //
-//	{"files":[[path,ok,kind],...],"characters":[[name,realm,class,race,level,seen,[[id,rank,max],...]],...]}
+//	{"files":[[path,ok,kind],...],"characters":[[name,realm,class,race,race_id,level,seen,[[id,rank,max],...]],...]}
 func canonSnapshot(s savedvars.Snapshot) string {
 	var files, chars []string
 	for _, f := range s.Files {
@@ -167,6 +167,11 @@ func genRead(out files) error {
 		}},
 		{"unrelated-files-only", map[string]string{"WTF/Config.wtf": "x", "Interface/AddOns/x.lua": "y"}},
 		{"nothing", map[string]string{".keep": ""}},
+		{"race-id", map[string]string{acct("A"): dbText(
+			chEntry("With", "R", 9, `race = "Skyborne", race_id = 95`) + chEntry("Without", "R", 8, `race = "Orc"`) +
+				chEntry("Text", "R", 7, `race = "Orc", race_id = "2"`) + chEntry("Fraction", "R", 6, `race_id = 2.5`) +
+				chEntry("Negative", "R", 5, `race_id = -2`) + chEntry("Zero", "R", 4, `race_id = 0`) +
+				chEntry("Largest", "R", 3, `race_id = 2147483648`) + chEntry("TooLarge", "R", 2, `race_id = 2147483649`))}},
 	}
 	g := newGroup("savedvars/read")
 	for _, c := range cases {

@@ -41,9 +41,11 @@ realm is `UnitName`'s second return; class and race tokens are as documented.
 1. After `/reload`: `/ff status` counts 1 or more, `/dump ForeverFriendsDB.characters` shows the
    realm, and the last log line ends `login: <Name>-<Realm> level <n>`. A realm of `Unknown` means the
    client gave none: report it.
-2. `/dump UnitRace("player")` on a character of each Skyborne race. Blizzard's own data
-   (checked 2026-12-23, `docs/CONTRACT.md` §4) says the second return is `Skyborne` for both and
-   the third 95 (High Order) or 96 (Windshaper); the game has not been asked.
+2. `/dump UnitRace("player")` on a character of each Skyborne race: note the second return **and
+   the third**. Blizzard's own data (checked 2026-12-23, `docs/CONTRACT.md` §4) says the second is
+   `Skyborne` for both and the third 95 (High Order) or 96 (Windshaper); the game has not been
+   asked. The third is what the addon records as `race_id`, and all that tells the two apart:
+   after a `/reload`, `/dump ForeverFriendsDB.characters` shows it beside `race`.
 3. `/dump C_Secrets and C_Secrets.ShouldUnitIdentityBeSecret("player")` in town, in combat and in
    an instance; `/run local n=UnitName("player") print(pcall(function() return (n.."")==n end))`;
    `/dump issecretvalue`.
