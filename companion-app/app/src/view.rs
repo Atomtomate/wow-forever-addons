@@ -85,7 +85,7 @@ pub fn plain(e: &SetUpError) -> String {
             format!("The site address does not look right ({why}). Copy it from the site's Companion page.")
         }
         SetUpError::Expired => "The code expired or was declined. Press Connect for a new one.".into(),
-        SetUpError::Link(LinkError::Busy) => "The site is busy. Try again in a few minutes.".into(),
+        SetUpError::Link(LinkError::Busy) => "Too many tries from this network; try again in a few minutes.".into(),
         SetUpError::Link(LinkError::Unreachable(why)) => format!(
             "Could not reach the site ({why}). Check the address and the internet connection, then press Connect again."
         ),

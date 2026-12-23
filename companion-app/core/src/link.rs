@@ -39,7 +39,7 @@ pub struct Env<'a> {
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
     /// 429 from the hub or something in front of it.
-    #[error("the site is busy; try again in a few minutes")]
+    #[error("too many tries from this network; try again in a few minutes")]
     Busy,
     /// The code ran out or was declined.
     #[error("the link expired or was declined")]

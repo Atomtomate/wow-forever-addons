@@ -246,8 +246,9 @@
 
   function question(panel, ov) {
     var ask = add(panel, "h1", "ask", "Connect this PC to ");
-    add(ask, "bdi", "origin", ov.origin);
-    ask.appendChild(document.createTextNode("?"));
+    var line = add(ask, "span", "line", "");
+    add(line, "bdi", "origin", ov.origin);
+    line.appendChild(document.createTextNode("?"));
     add(panel, "p", "lead", "Forever Friends will link this PC to your account on that site and send it what the site’s "
       + "Companion page lists. Only press Connect if you just pressed “Connect this PC” on that site yourself.");
     var actions = add(panel, "div", "actions left", "");

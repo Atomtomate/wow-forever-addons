@@ -198,7 +198,7 @@ pub fn set_up(
     on_code(&Code {
         url: format!("{hub}/companion/link?code={code}"),
         code,
-        minutes: (p.expires_unix - env.clock.now_unix()) / 60 + 1,
+        minutes: (p.expires_unix - env.clock.now_unix() + 59) / 60,
     });
     let (cfg, key) = match (dir.load(), dir.load_key()) {
         (Ok(cfg), Ok(key)) => (cfg, key),

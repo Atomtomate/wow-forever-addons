@@ -317,6 +317,8 @@ p.ask { margin: 0 0 20px; font-size: 18px; line-height: 26px; }
 
 h1.ask { margin-bottom: 12px; line-height: 28px; }
 
+.ask .line { display: block; }
+
 .origin { font: 15px/1.5 var(--mono); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 .member { overflow-wrap: anywhere; }
