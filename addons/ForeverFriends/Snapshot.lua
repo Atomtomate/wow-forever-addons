@@ -7,7 +7,8 @@ ns.MAX_SKILLS = 40
 ns.MAX_LOG = 50
 ns.NO_REALM = "Unknown" -- the realm of an entry when no client source gave one (contract §1)
 
--- Returns v when it is a usable value of the kind ("string", "level" >= 1, "count" >= 0), else nil.
+-- Returns v when it is a usable value of the kind ("string", "level" >= 1, "id" >= 1, "count" >= 0),
+-- else nil.
 -- A client value is never compared outside a pcall: comparing a secret raises, nil included, and
 -- nil needs no test of its own because the probe raises on it too. The probe runs before type()
 -- because a secret string reports the type "string". Concatenating a secret may be allowed and
@@ -25,15 +26,15 @@ function ns.usable(v, kind)
     if not (ok and same and type(v) == "number" and v ~= math.huge and v ~= -math.huge) then
         return nil
     end
-    if v ~= math.floor(v) or v < (kind == "level" and 1 or 0) then
+    if v ~= math.floor(v) or v < (kind == "count" and 0 or 1) then
         return nil
     end
     return v
 end
 
 -- Merges one read into the character's entry in `characters` and returns key, entry, or nil when
--- there is nothing to write. `read` holds the raw client values (name, realm, class, race, level)
--- and `skills`, a list from collectSkills or nil. `remembered` ({ name, realm } or nil) names the
+-- there is nothing to write. `read` holds the raw client values (name, realm, class, race, raceID,
+-- level) and `skills`, a list from collectSkills or nil. `remembered` ({ name, realm } or nil) names the
 -- character the session already knew, for a read in which the client would not give the name now.
 -- This is the only place the key is spelled and the old entry is found. `seen` moves only on a read
 -- in which the client gave name and class (contract §1); a read with no realm uses ns.NO_REALM.
@@ -60,6 +61,7 @@ function ns.buildEntry(characters, read, now, remembered)
     entry.name, entry.realm = name, realm
     entry.class = class or entry.class
     entry.race = ns.usable(read.race, "string") or entry.race
+    entry.race_id = ns.usable(read.raceID, "id") or entry.race_id
     entry.level = ns.usable(read.level, "level") or entry.level
     entry.skills = read.skills or entry.skills
     if not entry.class then

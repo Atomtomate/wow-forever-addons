@@ -36,6 +36,7 @@ ForeverFriendsDB = {
             realm = "Everlook",             -- "realm" slot: UnitName's 2nd return, else GetRealmName(), else "Unknown"
             class = "SHAMAN",               -- classFilename from UnitClass: the same in every locale
             race = "Orc",                   -- englishRaceName from UnitRace: the same in every locale
+            race_id = 2,                    -- raceID, UnitRace's third return; optional, added 2026-12-23
             level = 23,
             skills = {                      -- non-header lines of C_SkillInfo in the client's order, the first 40
                 { id = 171, name = "Alchimie", rank = 145, max = 150 },
@@ -56,6 +57,10 @@ ForeverFriendsDB = {
   read in which the client gave name and class. A read of the skill lines that is empty
   (a client that is not ready yet), or in which any line could not be used, keeps the old
   list: a list with one line missing would make the hub drop that profession.
+- `race_id` is a whole number, 1 or more. It is there because two races can share one token (§4).
+  An addon from before 2026-12-23 writes none, and an entry without it is complete. The companion
+  sends it unchanged; a value that is not a whole number from 1 to 2147483648 it leaves out, and
+  sends the entry.
 - **The `realm` field** is an opaque string that disambiguates a name; on Forever it carries the
   character's surname, not a realm (owner, 2026-12-06, `docs/RESEARCH.md` §8), and the field keeps
   its name until a rename of all three parties is planned.
@@ -260,8 +265,8 @@ signature          /ugHnkaZUd3KLobU7MuwmJfVZHMDdseFQ0WO5IjfJh0xvHvEWIB8dSWXhpVvP
   "v": 1,
   "game_running": true,
   "characters": [
-    { "name": "Thrallina", "realm": "Everlook", "class": "SHAMAN", "race": "Orc", "level": 23,
-      "skills": [ { "id": 171, "rank": 145, "max": 150 } ],
+    { "name": "Thrallina", "realm": "Everlook", "class": "SHAMAN", "race": "Orc", "race_id": 2,
+      "level": 23, "skills": [ { "id": 171, "rank": 145, "max": 150 } ],
       "seen": 1763000000 }
   ],
   "outage": { "from": "2026-11-13T19:14:00Z", "to": "2026-11-13T19:31:00Z" },
@@ -323,6 +328,9 @@ Other answers:
 | 413 | body over 128 KiB | as 400 |
 | 429 | something in front of the hub asks for less; the hub itself sets no limit on a signed request | waits 300 s; neither a failed request nor a success, so it does not start or end an outage |
 | 5xx, no answer, TLS failure, anything else | the hub is not reachable | counts a failed request, keeps the upload for the next try |
+
+`race_id` in a character is optional: missing, or anything but a whole number of 1 or more, means
+no id, and neither the request nor the character is refused for it.
 
 What does not make a request fail: a character that breaks a limit (a string over 64 bytes, a
 name over 24 characters, a level outside 1 to 60, more than 40 skills) goes to `ignored` with a
@@ -607,27 +615,30 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
   `too many characters`.
 - A character missing from an upload is left alone. Nothing is ever deleted by a sync.
 - `class` is mapped from the client's token; an unknown token means the character is ignored
-  with a reason. `race` is mapped likewise; an unknown token, or one whose class the hub's
-  race and class table does not allow, does not set a race: a new character gets none, and a
-  matched one keeps its own as long as the class from the game allows that race; if not, it
-  has none, since the hub never stores a pair its table forbids.
+  with a reason. **The race: a `race_id` in the table below decides it, whatever `race` says;
+  otherwise the `race` token decides; when neither is known the entry sets no race.** Nor does
+  it when the hub's race and class table does not allow the race so decided for the class. With
+  no race set, a new character gets none, and a matched one keeps its own as long as the class
+  from the game allows that race; if not, it has none, since the hub never stores a pair its
+  table forbids.
 - A skill line is a profession when its `id` is in the table below; other lines are dropped. A
   `rank` outside 1 to 300 is stored without a rank. An entry that carries `skills` has its
   professions replaced by what that list holds, even when it holds none; an entry without
   `skills` leaves the professions as they are, and so does one without `level` for the level.
   The companion leaves `skills` out when the addon's entry has none.
 
-| `class` token | hub | | `race` token | hub |
-|---|---|---|---|---|
-| `WARRIOR` | Warrior | | `Human` | Human |
-| `PALADIN` | Paladin | | `Dwarf` | Dwarf |
-| `HUNTER` | Hunter | | `NightElf` | Night Elf |
-| `ROGUE` | Rogue | | `Gnome` | Gnome |
-| `PRIEST` | Priest | | `Orc` | Orc |
-| `SHAMAN` | Shaman | | `Scourge` | Undead |
-| `MAGE` | Mage | | `Tauren` | Tauren |
-| `WARLOCK` | Warlock | | `Troll` | Troll |
-| `DRUID` | Druid | | `Skyborne` | none: one token for both Skyborne races, see below |
+| `class` token | hub | | `race_id` | `race` token | hub |
+|---|---|---|---|---|---|
+| `WARRIOR` | Warrior | | 1 | `Human` | Human |
+| `PALADIN` | Paladin | | 3 | `Dwarf` | Dwarf |
+| `HUNTER` | Hunter | | 4 | `NightElf` | Night Elf |
+| `ROGUE` | Rogue | | 7 | `Gnome` | Gnome |
+| `PRIEST` | Priest | | 2 | `Orc` | Orc |
+| `SHAMAN` | Shaman | | 5 | `Scourge` | Undead |
+| `MAGE` | Mage | | 6 | `Tauren` | Tauren |
+| `WARLOCK` | Warlock | | 8 | `Troll` | Troll |
+| `DRUID` | Druid | | 95 | `Skyborne`: names no race, see below | Skyborne (High Order) |
+| | | | 96 | `Skyborne`: names no race, see below | Skyborne (Windshaper) |
 
 | Skill line `id` | Profession | | Skill line `id` | Profession |
 |---|---|---|---|---|
@@ -657,9 +668,11 @@ Game Data API (`eu.api.blizzard.com`, `static-forever-eu`, which resolved to
 - **One token, two races.** The API has two Skyborne races, 95 High Order Skyborne (Alliance)
   and 96 Windshaper Skyborne (Horde); the client's source has the one key, and
   `Blizzard_GlueParent/Camelot/GlueScreenTags.lua` has nine race tags for the ten races. The
-  token therefore does not say which of the hub's two Skyborne races a character is, and an
-  entry carries nothing else that does (the id is `UnitRace`'s third return). The hub leaves
-  `Skyborne` unmapped, so the rule above for an unknown token applies to it.
+  token therefore does not say which of the hub's two Skyborne races a character is; `race_id`
+  does (approved by the owner on 2026-12-23). The hub leaves the token `Skyborne` unmapped, so an
+  entry that has it without a known id sets no race.
+- **The ten race ids are confirmed**: the API's race index gives these ids these names. That
+  `UnitRace`'s third return is this id is what the client's documentation says (`raceID`).
 
 Only the game can still show (`addons/ForeverFriends/README.md`, "Verify in client", items 2
 and 4): what `UnitRace` returns on a character of each Skyborne race, and whether the line
@@ -670,9 +683,9 @@ is 0, so the list may hold child lines too.
 
 ## 5. What crosses, and what never does
 
-To the hub: each character with its name, realm, class, race, level, skill lines and `seen`
-(the game's time of the last read that named it); whether the game is running; after a stretch
-in which the hub could not be reached, when that stretch began and ended; and, once, when a PC
+To the hub: each character with its name, realm, class, race (token and id), level, skill lines
+and `seen` (the game's time of the last read that named it); whether the game is running; after a
+stretch in which the hub could not be reached, when that stretch began and ended; and, once, when a PC
 is linked, the PC's name and its public key, and with them the one-time code of §3.4 when it is
 connected from the site. To the game: members' display names and their
 characters with class and level.
