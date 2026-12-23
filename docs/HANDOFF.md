@@ -7,7 +7,10 @@ PC".** `docs/CONTRACT.md` §3.4 and §5.1 are built in `companion-app/`: the lin
 installer, from `tauri.conf.json`, no plugin), the reading of the link and the redemption
 (`core/src/connect.rs`), which question is open and what a second link may do (`app/src/desk.rs`),
 the glue (`app/src/link_in.rs`) and the page. While no site is linked the window opens by itself.
-§3.4 gained a sentence wherever it was silent; none touches the hub.
+§3.4 gained a sentence wherever it was silent, and two of its rules went to keep the code small (the
+organizing session, 2026-12-23): there is no Try again (the member presses the button on the site
+once more), and quitting before That's me undoes nothing at once, the next start does. The first one
+changes the hub's half: no answer to a second redemption with the same key.
 
 - **The owner:** the sheet "Verify Connect this PC on the PC" (C1 to C13) in
   `companion-app/README.md`, once the hub has its button. CI starts the installed app by a link and
@@ -15,8 +18,8 @@ the glue (`app/src/link_in.rs`) and the page. While no site is linked the window
   coming to the front, the one-second rule, or Defender when That's me switches the autostart on.
 - **The owner's choice, in the PR:** That's me switches "Start with Windows" on, as §3.4 says. One
   statement in `app/src/link_in.rs` to drop.
-- **The two halves together, on Linux without a window:** `companion-app/README.md`, "The link
-  against a real hub".
+- **Next:** the two halves against each other (the hub's `claude/connect-this-pc`), which the
+  organizing session runs.
 - **Still so:** the window has no way to cancel a link set up by hand while it waits for the code
   (a link from the site does end it). A PC is removed on the member's profile; the app has no
   button for it, on purpose.

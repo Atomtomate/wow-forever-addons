@@ -15,8 +15,9 @@ hub address is in this repository: the site's link carries it, or the member typ
   **Connect this PC** on the site. That button opens a `foreverfriends://` link; the app shows the
   site's address and asks, links the PC on **Connect**, asks "Is that you?" with the member's name,
   and only on **That's me** installs the addon, starts syncing and switches on starting with the
-  computer. It then says to restart the game once. **Undo**, closing the window or quitting takes
-  the link back. The rules are `docs/CONTRACT.md` §3.4; what the installer registers is §5.1.
+  computer. It then says to restart the game once. **Undo** or closing the window takes the link
+  back; after a quit the next start does. The rules are `docs/CONTRACT.md` §3.4; what the installer
+  registers is §5.1.
 - **Set up by hand**, a small button below, is the old way: the site's address and the game folder
   (found in the usual place on Windows, with a **Browse...** button to pick it), then **Connect**: it
   shows a code and the site's page (with **Copy**) where a logged-in member presses Link.
@@ -128,12 +129,6 @@ hand); `make golden` regenerates them and `core/tests/golden-coreb/` (`make gold
 the latter) from Go, and CI fails when either drifts.
 Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no Tauri CLI.
 
-**The link against a real hub, with no window** (Linux too), from `companion-app/`:
-`FF_CONFIG_DIR=$(mktemp -d) cargo run -p forever-friends-core --example connect -- '<link>'`. It
-presses Connect and That's me, or Undo with `--undo`. For a hub on loopback add
-`--to http://127.0.0.1:<port>`: its links name its `https` address. It is an example, so no
-installer or release holds it.
-
 ### Getting the Windows installer
 
 The installer is unsigned and per-user. The installer fetches Microsoft's WebView2 runtime only
@@ -196,14 +191,15 @@ over at any point: remove this PC on your profile, quit the app, rename `%LOCALA
 | C6 | With the question open and **Connect** usable, click into another window, then click straight on **Connect** without a pause. | That click does not connect: the second starts again when the window gets the focus back. |
 | C7 | Quit the app from the tray, then press **Connect this PC** in **Chrome**. | Chrome asks in its own words; the app starts and shows the question. |
 | C8 | Press **Connect**. At "Is that you?" press nothing yet: look at Task Manager, Startup apps, and at `Interface\AddOns` in the game folder. | "Connected to `https://...` as **<your name>**. Is that you?" No startup entry for Forever Friends, no new folders. |
-| C9 | Press **Undo**. Repeat C7 and C8 and close the window there; repeat once more and Quit from the tray there. | Each time this PC is gone from your profile within a few seconds, and the app starts over with "Go back to the site...". |
+| C9 | Press **Undo**. Repeat C7 and C8 and close the window there. Repeat once more, Quit from the tray there and start the app again. | Each time this PC is gone from your profile within a few seconds (after the quit: once the app has started again), and the app starts over with "Go back to the site...". |
 | C10 | Connect once more and press **That's me**. | The list, and above it "Restart the game once. Forever Friends now starts with the computer; “Start with Windows” in Settings turns that off." **Settings** shows the switch on. **Did Defender say anything at that moment?** (Exact words.) Sign out and in: the tray icon is back. |
 | C11 | Press **Connect this PC** on the site again. | "This PC is already connected to `https://...` as <your name>." and no question. |
 | C12 | Remove this PC on your profile, wait up to five minutes, press **Connect this PC**. At "Is that you?" switch the network off and press **Undo**; then the network on again. | The question comes as on a fresh PC. After Undo: "The site could not be asked to forget this PC: remove it on your profile there." The PC is still on your profile; remove it. |
 | C13 | Optional, no game in the usual place (rename the game folder): connect, **That's me**. | The window asks only for the game folder; after **Continue** the list comes. |
 
-One thing no test and no row can rule out: quitting or closing in the very moment the answer is on
-its way can leave a PC on your profile that this app no longer knows. Remove it there.
+One thing stays as it is: when the site links this PC and its answer never reaches the app (the app
+quit first, or the network went), the PC is on your profile and the app does not know it. Remove it
+there and press **Connect this PC** again.
 
 ## Verify the look on the PC
 
