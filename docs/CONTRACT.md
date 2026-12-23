@@ -616,7 +616,7 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
 | `SHAMAN` | Shaman | | `Scourge` | Undead |
 | `MAGE` | Mage | | `Tauren` | Tauren |
 | `WARLOCK` | Warlock | | `Troll` | Troll |
-| `DRUID` | Druid | | the two Skyborne races | not known yet: verify in client |
+| `DRUID` | Druid | | `Skyborne` | none: one token for both Skyborne races, see below |
 
 | Skill line `id` | Profession | | Skill line `id` | Profession |
 |---|---|---|---|---|
@@ -626,9 +626,36 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
 | 202 | Engineering | | 197 | Tailoring |
 | 182 | Herbalism | | | |
 
-The class and race tokens and the skill line ids are the ones Classic and retail clients use;
-that Forever uses the same is **not verified** until the first run in the client
-(`addons/ForeverFriends/README.md`, "Verify in client").
+The class and race tokens and the skill line ids are the ones Classic and retail clients use.
+Checked on 2026-12-23 against Blizzard's own data for Forever, not in the game: the Battle.net
+Game Data API (`eu.api.blizzard.com`, `static-forever-eu`, which resolved to
+`static-1.60.1_70399-forever-eu`) and Forever's UI source (`Gethe/wow-ui-source`, branch
+`forever`, build 1.60.1.71619).
+
+- **The nine skill line ids are confirmed.** The API's profession index gives these ids these
+  names. It also lists 185 Cooking, 356 Fishing, 129 First Aid and a test entry, which stay out
+  of the table.
+- **The nine class tokens are confirmed.** The API lists the nine classes, and the client's own
+  `Blizzard_NewPlayerExperience/Camelot/Blizzard_TutorialData.lua` has a table, `ClassData`,
+  with exactly these nine keys, looked up by `UnitClass`'s second return. In the game, `WARLOCK`
+  was seen on 2026-12-06 (`docs/RESEARCH.md` §8).
+- **The eight race tokens are confirmed**, and the Skyborne token is `Skyborne`: the same file
+  looks up `UnitRace`'s second return in tables whose keys are `Human`, `Dwarf`, `Gnome`,
+  `NightElf`, `Scourge`, `Orc`, `Troll`, `Tauren` and `Skyborne`. In the game, `Gnome` was seen
+  on 2026-12-06.
+- **One token, two races.** The API has two Skyborne races, 95 High Order Skyborne (Alliance)
+  and 96 Windshaper Skyborne (Horde); the client's source has the one key, and
+  `Blizzard_GlueParent/Camelot/GlueScreenTags.lua` has nine race tags for the ten races. The
+  token therefore does not say which of the hub's two Skyborne races a character is, and an
+  entry carries nothing else that does (the id is `UnitRace`'s third return). The hub leaves
+  `Skyborne` unmapped, so the rule above for an unknown token applies to it.
+
+Only the game can still show (`addons/ForeverFriends/README.md`, "Verify in client", items 2
+and 4): what `UnitRace` returns on a character of each Skyborne race, and whether the line
+that carries a profession's rank has the id in the table. The API gives each profession one
+tier with an id of its own (2937 to 2948), and the client's skills frame
+(`Blizzard_UIPanels_Game/Camelot/SkillsFrame.lua`) keeps only lines whose `parentSkillLineID`
+is 0, so the list may hold child lines too.
 
 ## 5. What crosses, and what never does
 
