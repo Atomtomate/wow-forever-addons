@@ -78,7 +78,9 @@ with the keys `date, repo, pr, source, kind, angle, rank, claim, checked, outcom
 | small | one addon or one Rust module, no change to `docs/CONTRACT.md` | a paragraph from `impl-director` | the session or one specialist | one `pr-review` |
 | large | a format changes, or more than one party is touched | `impl-director`'s plan, read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
 
-A question only the owner can answer is asked, in either mode.
+A question only the owner can answer is asked, in either mode. It goes to the coordinator, who gives
+it to the project's desk, the session "Forever Friends: desk"; merges are asked in the
+coordinator's own chat.
 
 ## Invariants `pr-review` enforces
 
