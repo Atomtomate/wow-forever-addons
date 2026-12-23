@@ -302,6 +302,31 @@ button.button:disabled { opacity: 0.55; cursor: default; }
 
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
+.actions.left { justify-content: flex-start; }
+
+.actions.center { justify-content: center; }
+
+/* "Connect this PC" from the site: one step covers the window; a notice strip sits over everything. */
+.covered .bar, .covered main { display: none; }
+
+.cover { flex: 1; overflow-y: auto; padding-top: 32px; }
+
+.ask { overflow-wrap: anywhere; }
+
+p.ask { margin: 0 0 20px; font-size: 18px; line-height: 26px; }
+
+h1.ask { margin-bottom: 12px; line-height: 28px; }
+
+.origin { font: 15px/1.5 var(--mono); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+.member { overflow-wrap: anywhere; }
+
+.notice { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; color: var(--on-soft); background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+
+.notice[hidden] { display: none; }
+
+.notice .grow { user-select: text; -webkit-user-select: text; }
+
 /* A switch, built on a real checkbox so keyboard and screen readers know it. */
 .switch {
   appearance: none;
@@ -358,7 +383,7 @@ button.button:disabled { opacity: 0.55; cursor: default; }
   padding: 8px 10px;
   border-radius: var(--radius-s);
   font-size: 13px;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   background: var(--sunk);
 }
 
