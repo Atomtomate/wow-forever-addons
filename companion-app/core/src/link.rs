@@ -71,7 +71,8 @@ impl From<Cancelled> for LinkError {
 /// a new start would only spend the hub's limit on link starts. `now` is unix seconds.
 pub fn resume(cfg: &Config, hub: &str, now: i64) -> Option<Pending> {
     let p = cfg.pending.as_ref()?;
-    if cfg.hub != hub || cfg.device.is_empty() || now >= p.expires_unix {
+    // An empty code is a link made from the site (§3.4) that the member has not confirmed: nothing to show.
+    if cfg.hub != hub || cfg.device.is_empty() || p.code.is_empty() || now >= p.expires_unix {
         return None;
     }
     Some(p.clone())
@@ -79,7 +80,7 @@ pub fn resume(cfg: &Config, hub: &str, now: i64) -> Option<Pending> {
 
 /// What `start` keeps of the PC's name: cut to [`wire::MAX_DEVICE_NAME`] code points when the
 /// trimmed name is longer, otherwise the name as it is.
-fn cut_name(name: &str) -> String {
+pub(crate) fn cut_name(name: &str) -> String {
     let trimmed = name.trim();
     if trimmed.chars().count() > wire::MAX_DEVICE_NAME {
         trimmed.chars().take(wire::MAX_DEVICE_NAME).collect()

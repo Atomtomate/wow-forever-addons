@@ -134,6 +134,9 @@ pub struct LinkRequest {
     pub device_name: String,
     /// The device's public key, standard base64 with padding.
     pub public_key: String,
+    /// The one-time code of `docs/CONTRACT.md` §3.4, left out when empty (a link by hand has none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub connect_code: String,
 }
 
 /// What the hub answers to [`LinkRequest`].
