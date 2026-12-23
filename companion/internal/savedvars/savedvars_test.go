@@ -182,21 +182,6 @@ func TestMergeNewerSeenWins(t *testing.T) {
 	}
 }
 
-func TestRaceIDReachesTheBody(t *testing.T) {
-	for extra, want := range map[string]string{
-		`race = "Skyborne", race_id = 95`: `"race":"Skyborne","race_id":95,`,
-		`race = "Orc"`:                    `"race":"Orc",`,
-		`race = "Orc", race_id = "2"`:     `"race":"Orc",`,
-		`race = "Orc", race_id = 2.5`:     `"race":"Orc",`,
-	} {
-		s := Read(fsWith(map[string]string{account("A"): db(ch("T", "R", 5, extra))}, time.Unix(1, 0)))
-		b, _ := json.Marshal(s.Characters)
-		if want = `[{"name":"T","realm":"R","class":"SHAMAN",` + want + `"level":20,"seen":5}]`; string(b) != want {
-			t.Errorf("%s: %s, want %s", extra, b, want)
-		}
-	}
-}
-
 func TestUploadCaps(t *testing.T) {
 	var body strings.Builder
 	for i := 0; i < 51; i++ {

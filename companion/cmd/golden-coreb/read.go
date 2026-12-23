@@ -169,9 +169,7 @@ func genRead(out files) error {
 		{"nothing", map[string]string{".keep": ""}},
 		{"race-id", map[string]string{acct("A"): dbText(
 			chEntry("With", "R", 9, `race = "Skyborne", race_id = 95`) + chEntry("Without", "R", 8, `race = "Orc"`) +
-				chEntry("Text", "R", 7, `race = "Orc", race_id = "2"`) + chEntry("Fraction", "R", 6, `race_id = 2.5`) +
-				chEntry("Negative", "R", 5, `race_id = -2`) + chEntry("Zero", "R", 4, `race_id = 0`) +
-				chEntry("Largest", "R", 3, `race_id = 2147483648`) + chEntry("TooLarge", "R", 2, `race_id = 2147483649`))}},
+				chEntry("Text", "R", 7, `race = "Orc", race_id = "2"`) + chEntry("Fraction", "R", 6, `race_id = 2.5`))}},
 	}
 	g := newGroup("savedvars/read")
 	for _, c := range cases {

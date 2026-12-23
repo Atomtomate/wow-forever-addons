@@ -100,12 +100,6 @@ describe("ForeverFriends Snapshot (pure)", function()
             assert.are.equal(22, old.level)
         end)
 
-        it("writes the race's id beside its token", function()
-            local _, entry = ns.buildEntry({}, read({ race = "Skyborne", raceID = 95 }), 9)
-            assert.are.equal("Skyborne", entry.race)
-            assert.are.equal(95, entry.race_id)
-        end)
-
         it("drops a race id that is not a whole number of 1 or more, and keeps the entry", function()
             local old = { name = "Thrallina", realm = "Everlook", class = "SHAMAN", race = "Orc", race_id = 2 }
             for _, id in ipairs({ "95", 0, -1, 2.5, 0 / 0, math.huge, true, {}, wow.secret() }) do

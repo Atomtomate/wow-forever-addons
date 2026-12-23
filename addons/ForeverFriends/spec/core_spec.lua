@@ -104,11 +104,13 @@ describe("ForeverFriends Core (simulated client)", function()
         assert.are.equal(1, wow.tick())
     end)
 
-    it("adds the race's id to an entry an older addon wrote", function()
+    it("replaces the race and its id when a character was made again under the same name", function()
         ForeverFriendsDB.characters["Thrallina-TestRealm"] =
-            { name = "Thrallina", realm = "TestRealm", class = "SHAMAN", race = "Orc", level = 23, seen = 5 }
+            { name = "Thrallina", realm = "TestRealm", class = "SHAMAN", race = "Troll", race_id = 8, seen = 5 }
         wow.fire("PLAYER_LOGIN")
-        assert.are.equal(2, ForeverFriendsDB.characters["Thrallina-TestRealm"].race_id)
+        local entry = ForeverFriendsDB.characters["Thrallina-TestRealm"]
+        assert.are.equal("Orc", entry.race)
+        assert.are.equal(2, entry.race_id)
     end)
 
     it("refreshes everything at logout", function()
