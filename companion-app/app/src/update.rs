@@ -52,10 +52,6 @@ impl Record {
     }
 }
 
-fn free(window: bool, link: bool, game: bool) -> bool {
-    !window && !link && !game
-}
-
 /// The wait before the first look: a minute, or fewer seconds when the CI job says so.
 fn first_wait(given: Option<String>) -> Duration {
     let secs = given.and_then(|s| s.parse().ok()).map(Duration::from_secs);
@@ -83,11 +79,9 @@ pub fn start(app: &AppHandle) {
 fn is_free(app: &AppHandle, dir: &ConfigDir) -> bool {
     let game = sync::form(dir).game;
     let names = game_dir_names(Path::new(&game));
-    free(
-        !app.webview_windows().is_empty(),
-        link_in::desk(app, |d| d.in_progress()),
-        !game.is_empty() && running_by(&*host_process_source(), &names).0.is_some(),
-    )
+    app.webview_windows().is_empty()
+        && !link_in::desk(app, |d| d.in_progress())
+        && (game.is_empty() || running_by(&*host_process_source(), &names).0.is_none())
 }
 
 /// Ask, and install what is newer. False when something came in between: look again soon.
@@ -165,14 +159,6 @@ fn install(app: &AppHandle, dir: &ConfigDir, record: &mut Record, update: &Updat
 mod tests {
     use super::*;
     use tauri_plugin_updater::Config;
-
-    #[test]
-    fn it_looks_only_while_nothing_is_going_on() {
-        assert!(free(false, false, false));
-        for (window, link, game) in [(true, false, false), (false, true, false), (false, false, true)] {
-            assert!(!free(window, link, game));
-        }
-    }
 
     #[test]
     fn a_version_is_tried_once_a_day() {

@@ -239,7 +239,7 @@ jobs:
           }
       # The server's log is the witness for what was asked. `update.json` is read only once the app is
       # done with it: an open file cannot be replaced.
-      - name: Nothing is asked without a key or behind a window, two bad offers are refused, the good one is installed
+      - name: Nothing is asked without a key or behind a window, two bad offers are refused, the good one waits for the game and is installed
         shell: pwsh
         timeout-minutes: 6
         env:
@@ -273,7 +273,7 @@ jobs:
             throw $what
           }
           function Must($what, $test) { if (-not (& $test)) { Fail "not so: $what" } }
-          function Until($what, $test) { foreach ($i in 1..90) { if (& $test) { return }; Start-Sleep 1 }; Fail "not within 90 seconds: $what" }
+          function Until($what, $test, $secs = 90) { foreach ($i in 1..$secs) { if (& $test) { return }; Start-Sleep 1 }; Fail "not within $secs seconds: $what" }
           function Offer($version, $file, $key) {
             cargo tauri signer sign -f "$t\$key" -p '' --app-version $file "$t\www\$file.exe" | Out-Null
             $offer = @{ url = "http://127.0.0.1:8765/$file.exe"; signature = [IO.File]::ReadAllText("$t\www\$file.exe.sig") }
@@ -281,8 +281,8 @@ jobs:
             Clear-Content $log
           }
           function Stop($process) { Stop-Process $process.Id; Wait-Process $process.Id -ErrorAction Ignore }
-          function Refused($what, $file, $why) {
-            Until "$what is fetched" { (Asked) -match "/latest\.json.*/$file\.exe" }
+          function Refused($what, $file, $why, $secs = 90) {
+            Until "$what is fetched" { (Asked) -match "/latest\.json.*/$file\.exe" } $secs
             Start-Sleep 5
             Must "$what is refused and the same program runs on" { (Get-Process forever-friends).Id -eq $app.Id -and (Installed) -eq '0.0.1' }
             Must "update.json says why $what is refused" { (Record) -match $why -and (Record | ConvertFrom-Json).tried_version -eq '' }
@@ -317,18 +317,30 @@ jobs:
           Stop $app
           Offer 0.0.3 0.0.1 good
           $app = Start-Process $exe '--updated' -PassThru
-          Refused 'the old installer' 0.0.1 'signed for version 0\.0\.1'
+          # Within 30 seconds: the shortened first wait works, which the cases that see nothing asked stand on.
+          Refused 'the old installer' 0.0.1 'signed for version 0\.0\.1' 30
 
-          'e. the real 0.0.2'
+          'e. a running game: nothing is asked'
           Stop $app
           Offer 0.0.2 0.0.2 good
+          $game = New-Item "${env:ProgramFiles(x86)}\World of Warcraft\_forever_\Interface" -ItemType Directory -Force
+          Copy-Item (Get-Command node).Source "$($game.Parent.FullName)\Wow.exe"
+          $wow = Start-Process "$($game.Parent.FullName)\Wow.exe" '-e', 'setInterval(Date,1000)' -PassThru
+          $app = Start-Process $exe '--updated' -PassThru
+          Start-Sleep 15
+          Must 'nothing is asked while the game runs' { -not $wow.HasExited -and -not $app.HasExited -and -not (Asked) }
+          Stop $wow
+
+          'f. the real 0.0.2'
+          Stop $app
           $app = Start-Process $exe '--updated' -PassThru
           Until 'a new program runs' { $script:new = Get-Process forever-friends -ErrorAction Ignore; $new -and $new.Id -ne $app.Id }
           Start-Sleep 5
           Must 'it is 0.0.2, still running, without a window' { (Installed) -eq '0.0.2' -and -not $new.HasExited -and -not (Window) }
+          Must 'the program itself is 0.0.2' { (Get-Item $exe).VersionInfo.ProductVersion -eq '0.0.2' }
           Must 'update.json names the attempt' { (Record | ConvertFrom-Json).tried_version -eq '0.0.2' }
 
-          'f. 0.0.1 offered to 0.0.2'
+          'g. 0.0.1 offered to 0.0.2'
           Stop $new
           Offer 0.0.1 0.0.1 good
           $app = Start-Process $exe '--updated' -PassThru

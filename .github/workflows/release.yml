@@ -44,12 +44,12 @@ jobs:
           strip dist/forever-friends-headless-linux-x86_64
           (cd dist && sha256sum forever-friends-headless-linux-x86_64 > forever-friends-headless-linux-x86_64.sha256)
       - uses: actions/upload-artifact@v4
-        if: github.ref_type != 'tag'
+        if: github.event_name != 'push'
         with:
           name: forever-friends-headless-linux-x86_64
           path: companion-app/dist/*
       - name: Publish
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --latest=false --notes "The Forever Friends companion without a window, for Linux x86_64 and the Steam Deck. See companion-app/README.md, On a Steam Deck."
@@ -73,8 +73,9 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME is not app-v$v (the version in companion-app/Cargo.toml)"
             exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ -z "$(node -p "require('./app/tauri.conf.json').plugins.updater.pubkey")" ]; then
-            echo "::error::pubkey in companion-app/app/tauri.conf.json is empty: installed apps could never update themselves"
+          # One line of base64 and no line end behind it, or no installed app could read it.
+          if [ "$GITHUB_REF_TYPE" = tag ] && ! node -e "process.exit(/^[A-Za-z0-9+\/]+=*$/.test(require('./app/tauri.conf.json').plugins.updater.pubkey) ? 0 : 1)"; then
+            echo "::error::pubkey in companion-app/app/tauri.conf.json is empty or not one line of base64: installed apps could never update themselves"
             exit 1
           fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
@@ -111,7 +112,7 @@ jobs:
   # Signs and publishes what `app` built. It alone sees the owner's key, so it takes the installer
   # from that job and nothing it would run: no cache, and every action by its commit.
   publish:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'app-v')
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'app-v')
     needs: app
     runs-on: ubuntu-latest
     environment: release
@@ -134,11 +135,17 @@ jobs:
           key=$(printf %s "$KEY" | tr -d '\r\n')
           [ -n "$key" ] || { echo "::error::the secret TAURI_SIGNING_PRIVATE_KEY of the environment release is missing or empty"; exit 1; }
           TAURI_SIGNING_PRIVATE_KEY=$key cargo tauri signer sign --password '' --app-version "$VERSION" "dist/$INSTALLER"
-          # minisign: the second line holds two bytes of algorithm, then the key's id of eight.
-          id() { base64 -d | sed -n 2p | base64 -d | od -An -tx1 -j2 -N8; }
-          app=$(jq -r .plugins.updater.pubkey companion-app/app/tauri.conf.json | id) || true
-          signed=$(id < "dist/$INSTALLER.sig") || true
-          [ -n "$app" ] && [ "$app" = "$signed" ] || { echo "::error::signed with key$signed, but the app expects$app: no installed app would take it"; exit 1; }
+          # Check it as the app will. minisign's second line: two bytes of algorithm, the key's id
+          # of eight, then the key of 32 or the signature of 64 over the file's BLAKE2b hash.
+          cd "$RUNNER_TEMP"
+          jq -r .plugins.updater.pubkey "$GITHUB_WORKSPACE/companion-app/app/tauri.conf.json" | base64 -d | sed -n 2p | base64 -d > app
+          base64 -d < "$GITHUB_WORKSPACE/dist/$INSTALLER.sig" | sed -n 2p | base64 -d > signed
+          (printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; tail -c +11 app) > app.der
+          tail -c +11 signed > signature
+          openssl dgst -blake2b512 -binary "$GITHUB_WORKSPACE/dist/$INSTALLER" > hash
+          cmp <(head -c 10 app) <(printf Ed; tail -c +3 signed | head -c 8) &&
+            openssl pkeyutl -verify -pubin -keyform DER -inkey app.der -rawin -in hash -sigfile signature ||
+            { echo "::error::the secret is not the partner of pubkey in the app: no installed app would take this"; exit 1; }
       - name: The list the installed apps read (docs/CONTRACT.md §5.3)
         run: |
           jq -n --arg version "$VERSION" --rawfile signature "dist/$INSTALLER.sig" \

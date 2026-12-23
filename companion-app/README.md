@@ -135,8 +135,8 @@ without it. Run it: `cargo run -p forever-friends`. Plain `cargo build` needs no
 ### Getting the Windows installer
 
 The installer is unsigned and per-user. The installer fetches Microsoft's WebView2 runtime only
-if the PC lacks it (Windows 11 and current Windows 10 have it); the app itself never uses the
-network.
+if the PC lacks it (Windows 11 and current Windows 10 have it); the app itself talks to
+the site and, for updates, to GitHub.
 
 - **Before the pull request is merged:** open the pull request on GitHub, then **Checks**, then
   the run named "Companion app", and scroll to **Artifacts** on its Summary page. Download
@@ -178,7 +178,7 @@ or Smart App Control say to a file the app downloaded, or what the screen looks 
 
 | # | Do this | You should see |
 |---|---------|----------------|
-| U1 | Leave the app in the tray with the game closed, its window too. Wait up to six hours, or two minutes after starting it again (close its window if one opens). | The icon goes and comes back; Settings in the app shows 0.0.2. No window at all: write down every one, Defender's included. |
+| U1 | Leave the app in the tray with the game closed, its window too. Wait up to six hours, or two minutes after starting it again (close its window if one opens). | The icon goes and comes back; Settings in the app shows 0.0.2. No window at all: write down every one, Defender's included. If you had dragged the icon out of the **^** menu: is it still outside? |
 | U2 | The same with the game running, then close the game. | Nothing until the game is closed; then as in U1. |
 | U3 | Before U1, switch **Start with Windows** on (or off) and delete the desktop shortcut; look again afterwards. | Both are as you left them. |
 | U4 | In a command prompt: `type "%LOCALAPPDATA%\ForeverFriends\update.json"`. | When it last asked, the answer in words, and `tried_version` 0.0.2 with its time. |

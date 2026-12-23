@@ -12,8 +12,10 @@ is in the app it asks nobody, and a tag `app-v*` fails. The design was pull requ
    `companion-app/app/tauri.conf.json` by a small pull request.
 2. The sheet C1 to C13 in `companion-app/README.md`, with the installer from **Run workflow** on
    "Release" (at the bottom of the run's page, under Artifacts): there is no release yet.
-3. The tag `app-v0.0.1`, then **Approve** on GitHub, then row 11 of "Verify on the PC". Rows U1 to U4
-   follow with `app-v0.0.2`.
+3. The tag, never over GitHub's Releases page (that would break the hub's Download):
+   `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
+   Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC". Rows U1
+   to U4 follow with `app-v0.0.2`.
 
 **Before it (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
 decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
@@ -205,13 +207,16 @@ decided scope**: the owner can reorder or cut it.
         `cargo tauri signer generate --ci -w "$HOME\ff-update.key"`. It prints two paths, not the
         key, and warns that there is no password: that is intended (D11).
      2. On GitHub, this repository, Settings, Environments, New environment, `release`: tick
-        **Required reviewers** and add yourself; under **Deployment branches and tags** choose
+        **Required reviewers**, add yourself and press **Save protection rules**; under **Deployment branches and tags** choose
         selected ones and add the **tag** rule `app-v*`; **Add environment secret**, name
         `TAURI_SIGNING_PRIVATE_KEY`, and leave its value empty for the moment.
+        After step 3 reload the page: your name and the rule `app-v*` must still be there, or a tag
+        would be published without asking you.
      3. `Get-Content "$HOME\ff-update.key" -Raw | Set-Clipboard`, then paste twice: as that value
         (save), and into a new entry of the password manager. That is the backup.
-     4. `Get-Content "$HOME\ff-update.key.pub"`: this line is public, send it to the session, which
-        puts it into the app. Then `Remove-Item "$HOME\ff-update.key"`, press Win+V and
+     4. `Get-Content "$HOME\ff-update.key.pub" -Raw | Set-Clipboard`, then paste to the session, which
+        puts it into the app. This line is public and about 150 characters long; the private one
+        begins the same but is more than twice as long: never send that. Then `Remove-Item "$HOME\ff-update.key"`, press Win+V and
         **Clear all** (if Windows offers to switch the history on, there is none).
      After that, each release is the tag and one **Approve** on GitHub (the phone will do), only
      for a tag you have just asked for.
@@ -228,7 +233,7 @@ decided scope**: the owner can reorder or cut it.
    installer app's job (another session); the seam is open. The sync loop includes the outage
    report (D7, job 5), which piece 2 left to it.
 
-   Running piece 9 before pieces 4 and 5 leaves these **open for the owner**:
+   Piece 9 leaves these **open for the owner**:
    - the `docs/CONTRACT.md` §5 change for the Deck: the user-service unit file and the
      program copy;
    - whether "the first release waits for piece 8" applies to the father's Deck;
