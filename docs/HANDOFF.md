@@ -16,8 +16,8 @@ changes the hub's half: no answer to a second redemption with the same key.
   `companion-app/README.md`, once the hub has its button. CI starts the installed app by a link and
   sends it a second one; nobody has yet seen, on a Windows screen, the browser's prompt, the window
   coming to the front, the one-second rule, or Defender when That's me switches the autostart on.
-- **The owner's choice, in the PR:** That's me switches "Start with Windows" on, as §3.4 says. One
-  statement in `app/src/link_in.rs` to drop.
+- **Decided by the owner (2026-12-23):** That's me keeps switching "Start with Windows" on, as
+  §3.4 says.
 - **Next:** the two halves against each other (the hub's `claude/connect-this-pc`), which the
   organizing session runs.
 - **Still so:** the window has no way to cancel a link set up by hand while it waits for the code
