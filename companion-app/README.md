@@ -97,7 +97,7 @@ deep-link plugin is loaded, `app/src/link_in.rs` reads the link from the program
 | `install` | Installs, repairs or removes the ForeverFriends addon; the addon's `.toc` and `.lua` files are compiled in by `core/build.rs`. |
 | `gamefind` | Finds the game folder; decides from process facts whether the game runs, natively or under Wine/Proton. |
 | `platform` | The process list (`/proc`, toolhelp, or none), case folding, Windows install candidates. |
-| `instance` | One companion per user (a lock), and the stop-request file. |
+| `instance` | One companion per user (a lock). |
 | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
 | `syncer` | The background loop: when to sync, the outage report, what each answer does (piece 9). |
 | `connect` | The site's `foreverfriends://` link (`docs/CONTRACT.md` §3.4): reads it, sends its code, undoes or confirms. The window's half, which question is open and what a second link may do, is `app/src/desk.rs`. |
