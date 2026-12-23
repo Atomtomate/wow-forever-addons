@@ -97,7 +97,6 @@ impl Desk {
     pub fn expire(&mut self, now: i64) {
         let arrived = match &self.step {
             Step::Asking { arrived, .. } => *arrived,
-            Step::Retry { attempt, .. } => attempt.arrived,
             _ => return,
         };
         if now.saturating_sub(arrived) > connect::LIFETIME_SECS {
@@ -146,11 +145,11 @@ impl Desk {
     /// Connect: the question becomes an attempt.
     pub fn connect(&mut self, id: u64, now: i64, keys: &dyn KeySource) -> Option<Go> {
         self.expire(now);
-        let (link, arrived) = match &self.step {
-            Step::Asking { link, arrived } if id == self.id => (link.clone(), *arrived),
+        let link = match &self.step {
+            Step::Asking { link, .. } if id == self.id => link.clone(),
             _ => return None,
         };
-        match Attempt::new(keys, link, arrived) {
+        match Attempt::new(keys, link) {
             Ok(attempt) => Some(self.go(Arc::new(attempt))),
             Err(e) => {
                 self.to(Step::Idle);
@@ -178,7 +177,7 @@ impl Desk {
         let attempt = match &self.step {
             Step::Busy { attempt, .. } if id == self.id => attempt.clone(),
             _ => {
-                if let Err(Failure::Retry(text) | Failure::Final(text)) = result
+                if let Err(Failure::Final(text)) = result
                     && text.ends_with(connect::NOT_FORGOTTEN)
                 {
                     self.say(connect::NOT_FORGOTTEN);
@@ -191,7 +190,6 @@ impl Desk {
                 origin: attempt.origin().into(),
                 member,
             }),
-            Err(Failure::Retry(text)) => self.to(Step::Retry { attempt, text }),
             Err(Failure::Final(text)) => {
                 self.to(Step::Idle);
                 self.notice = Some(text);

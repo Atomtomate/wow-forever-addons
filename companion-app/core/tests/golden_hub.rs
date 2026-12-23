@@ -103,7 +103,7 @@ fn answers_reduce_as_go_does() {
                 a
             }
             "start_link" => {
-                let (r, a) = hub::start_link(&transport, ORIGIN, USER_AGENT, "pc", &key.public_b64());
+                let (r, a) = hub::start_link(&transport, ORIGIN, USER_AGENT, "pc", &key.public_b64(), "");
                 if a.outcome == Outcome::Ok {
                     assert_eq!(r.device, s(want, "device"), "{what}");
                     assert_eq!(r.user_code, s(want, "user_code"), "{what}");
@@ -154,7 +154,7 @@ impl Parts {
         }
     }
     fn start(&self, ua: &str, name: &str) -> String {
-        let (r, a) = hub::start_link(&self.transport, ORIGIN, ua, name, &self.key.public_b64());
+        let (r, a) = hub::start_link(&self.transport, ORIGIN, ua, name, &self.key.public_b64(), "");
         assert_eq!(a.outcome, Outcome::Ok, "{a:?}");
         r.device
     }

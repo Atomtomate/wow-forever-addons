@@ -1,12 +1,10 @@
 //! Against the fake hub; nothing sleeps.
 use super::*;
-use crate::clock::Clock;
 use crate::config::ConfigDir;
 use crate::fake_hub::{FakeClock, FakeHub, FakeSleeper, FixedKeys};
-use crate::gamefind::{ProcessFacts, ProcessSource};
+use crate::platform::NoProcesses;
 use crate::transport::{Request, Response, Transport, TransportError};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 const CODE: &str = "4f0c9e2a7b1d83e65a0f9c7d2e4b6a18";
 const HUB: &str = "https://friends.example.org";
@@ -125,16 +123,6 @@ fn a_link_is_taken_only_as_the_single_argument() {
     ));
 }
 
-#[test]
-fn the_code_is_in_no_debug_output() {
-    let Parsed::Link(l) = parse(&args(&[&link_to("https%3A%2F%2Ffriends.example.org")])) else {
-        panic!("a link");
-    };
-    let at = Attempt::new(&FixedKeys([7; 32]), l.clone(), 5).expect("attempt");
-    let shown = format!("{l:?} {:?} {at:?}", l.code);
-    assert!(!shown.contains(&CODE[..8]), "{shown}");
-}
-
 struct Rig {
     hub: Arc<FakeHub>,
     tmp: tempfile::TempDir,
@@ -171,15 +159,8 @@ impl Rig {
     fn env(&self) -> link::Env<'_> {
         self.env_with(&*self.hub)
     }
-    fn attempt(&self) -> Attempt {
-        let link = Link {
-            origin: HUB.to_owned(),
-            code: Code(CODE.to_owned()),
-        };
-        Attempt::new(&self.keys, link, self.clock.now_unix()).expect("attempt")
-    }
     fn redeem(&self) -> Result<String, Failure> {
-        redeem(&self.env(), &self.dir, &self.attempt(), "PC")
+        redeem(&self.env(), &self.dir, &attempt(HUB, 3), "PC")
     }
     fn game(&self) -> String {
         let g = self.tmp.path().join("_forever_");
@@ -198,9 +179,22 @@ impl Rig {
     }
 }
 
-fn answer_with(rig: &Rig, path: &'static str, status: u16, body: &'static str) {
-    rig.hub
-        .set_override(Some(Box::new(move |p| (p == path).then(|| (status, body.to_owned())))));
+/// An attempt at `origin` whose key is made from `seed`; the rig's own keys are `[3; 32]`.
+fn attempt(origin: &str, seed: u8) -> Attempt {
+    let link = Link {
+        origin: origin.to_owned(),
+        code: CODE.to_owned(),
+    };
+    Attempt::new(&FixedKeys([seed; 32]), link).expect("attempt")
+}
+
+/// The hub answers `status` with `body` to these paths and behaves as usual to the others.
+fn answer_with(rig: &Rig, paths: &[&str], status: u16, body: &str) {
+    let paths: Vec<String> = paths.iter().map(|p| (*p).to_owned()).collect();
+    let body = body.to_owned();
+    rig.hub.set_override(Some(Box::new(move |p| {
+        paths.iter().any(|q| q == p).then(|| (status, body.clone()))
+    })));
 }
 
 const LINK: &str = "/api/companion/link";
@@ -209,94 +203,48 @@ const UNLINK: &str = "/api/companion/unlink";
 
 #[test]
 fn every_row_of_the_answers_table() {
-    let rows: [(u16, &str, Failure); 9] = [
-        (
-            400,
-            r#"{"ok":false,"error":"bad\u0007 key"}"#,
-            Failure::Final("bad key".into()),
-        ),
-        (
-            400,
-            r#"{"ok":false}"#,
-            Failure::Final("The site refused this PC.".into()),
-        ),
-        (410, r#"{"ok":false,"error":"gone"}"#, Failure::Final(EXPIRED.into())),
+    let gone = format!("Could not reach {HUB}.");
+    let long = format!(r#"{{"ok":false,"error":"{}"}}"#, "x".repeat(300));
+    let cut = "x".repeat(200);
+    let rows = [
+        (400, r#"{"ok":false,"error":"bad\u0007 key"}"#, "bad key"),
+        (400, r#"{"ok":false}"#, "The site refused this PC."),
+        (400, long.as_str(), cut.as_str()),
+        (410, r#"{"ok":false,"error":"gone"}"#, EXPIRED),
         (
             429,
             "{}",
-            Failure::Final("Too many tries from this network; try again in a few minutes.".into()),
+            "Too many tries from this network; try again in a few minutes.",
         ),
-        (401, "{}", Failure::Retry(format!("Could not reach {HUB}."))),
-        (413, "{}", Failure::Retry(format!("Could not reach {HUB}."))),
-        (500, "{}", Failure::Retry(format!("Could not reach {HUB}."))),
-        (
-            200,
-            r#"{"ok":true,"device":"0123456789abcdef"}"#,
-            Failure::Retry(format!("Could not reach {HUB}.")),
-        ),
-        (200, "<html>", Failure::Retry(format!("Could not reach {HUB}."))),
+        (401, "{}", gone.as_str()),
+        (413, "{}", gone.as_str()),
+        (500, "{}", gone.as_str()),
+        (200, r#"{"ok":true,"device":"0123456789abcdef"}"#, gone.as_str()),
+        (200, "<html>", gone.as_str()),
     ];
     for (status, body, want) in rows {
         let rig = Rig::new();
-        answer_with(&rig, LINK, status, body);
-        assert_eq!(rig.redeem().expect_err("fails"), want, "{status} {body}");
+        answer_with(&rig, &[LINK], status, body);
+        assert_eq!(rig.redeem(), Err(Failure::Final(want.to_owned())), "{status} {body}");
         assert!(rig.files().is_empty(), "{status}: nothing stored");
         assert_eq!(rig.hub.count(STATUS), 0, "{status}: no poll");
     }
-    let long = format!(r#"{{"ok":false,"error":"{}"}}"#, "x".repeat(300));
-    let rig = Rig::new();
-    rig.hub
-        .set_override(Some(Box::new(move |p| (p == LINK).then(|| (400, long.clone())))));
-    assert_eq!(rig.redeem().expect_err("fails"), Failure::Final("x".repeat(200)));
 }
 
-struct LoseFirstAnswer(Arc<FakeHub>, AtomicBool);
+struct Down;
 
-impl Transport for LoseFirstAnswer {
-    fn post(&self, req: &Request<'_>) -> Result<Response, TransportError> {
-        let answer = self.0.post(req);
-        if req.path() == LINK && !self.1.swap(true, Ordering::SeqCst) {
-            return Err(TransportError::Failed("connection reset".into()));
-        }
-        answer
+impl Transport for Down {
+    fn post(&self, _: &Request<'_>) -> Result<Response, TransportError> {
+        Err(TransportError::Failed("connection reset".into()))
     }
 }
 
 #[test]
-fn a_lost_answer_and_the_same_attempt_again_make_one_device() {
+fn no_answer_at_all_ends_the_attempt_and_stores_nothing() {
     let rig = Rig::new();
-    let lossy = LoseFirstAnswer(rig.hub.clone(), AtomicBool::new(false));
-    let at = rig.attempt();
-    let first = redeem(&rig.env_with(&lossy), &rig.dir, &at, "PC");
-    assert_eq!(
-        first.expect_err("lost"),
-        Failure::Retry(format!("Could not reach {HUB}."))
-    );
-    let device = rig.hub.first_device().expect("the hub made it").id;
-    assert_eq!(
-        redeem(&rig.env_with(&lossy), &rig.dir, &at, "PC"),
-        Ok("Anna".to_owned())
-    );
-    assert_eq!(rig.hub.first_device().expect("device").id, device);
-    assert_eq!(rig.dir.load().expect("config").device, device);
-    assert_eq!(rig.hub.count(LINK), 2);
-    // a used code with another key is gone
-    let other = Rig::new();
-    assert_eq!(other.redeem(), Ok("Anna".to_owned()));
-    let at2 = Attempt::new(
-        &FixedKeys([9; 32]),
-        Link {
-            origin: HUB.into(),
-            code: Code(CODE.into()),
-        },
-        0,
-    )
-    .expect("at");
-    let dir2 = ConfigDir::new(other.tmp.path().join("cfg2"));
-    assert_eq!(
-        redeem(&other.env(), &dir2, &at2, "PC"),
-        Err(Failure::Final(EXPIRED.into()))
-    );
+    let result = redeem(&rig.env_with(&Down), &rig.dir, &attempt(HUB, 3), "PC");
+    assert_eq!(result, Err(Failure::Final(format!("Could not reach {HUB}."))));
+    assert!(rig.files().is_empty() && rig.hub.first_device().is_none());
 }
 
 #[test]
@@ -319,7 +267,7 @@ fn nothing_happens_before_that_is_me() {
             transport: &*rig.hub,
             clock,
             sleeper: &*rig.sleeper,
-            procs: &NoProcs,
+            procs: &NoProcesses,
         };
         service::run(&env, &mut |_| {})
     };
@@ -338,64 +286,60 @@ fn nothing_happens_before_that_is_me() {
     assert!(rig.hub.count("/api/companion/sync") >= 1);
 }
 
-struct NoProcs;
-
-impl ProcessSource for NoProcs {
-    fn processes(&self) -> Vec<ProcessFacts> {
-        Vec::new()
+#[test]
+fn cancelled_leaves_nothing_on_the_hub_or_the_pc() {
+    // the sleeper's call that is cancelled, and what had reached the hub by then: the call that
+    // opens `redeem`, and the first wait between two status checks
+    for (cancel_at, sent) in [(1, 0), (3, 1)] {
+        let rig = Rig::new();
+        answer_with(&rig, &[STATUS], 200, r#"{"ok":true,"linked":false}"#);
+        rig.sleeper.cancel_at(cancel_at);
+        assert_eq!(rig.redeem(), Err(Failure::Cancelled), "cancelled at {cancel_at}");
+        assert_eq!(
+            (rig.hub.count(LINK), rig.hub.count(UNLINK)),
+            (sent, sent),
+            "at {cancel_at}"
+        );
+        assert!(
+            rig.hub.first_device().is_none() && rig.files().is_empty(),
+            "at {cancel_at}"
+        );
     }
 }
 
 #[test]
-fn cancelled_before_anything_sends_and_writes_nothing() {
-    let rig = Rig::new();
-    rig.sleeper.cancel_at(1);
-    assert_eq!(rig.redeem(), Err(Failure::Cancelled));
-    assert_eq!(rig.hub.count(LINK), 0);
-    assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
-}
-
-#[test]
-fn cancelled_while_polling_leaves_nothing_on_the_hub_or_the_pc() {
-    let rig = Rig::new();
-    answer_with(&rig, STATUS, 200, r#"{"ok":true,"linked":false}"#);
-    rig.sleeper.cancel_at(3);
-    assert_eq!(rig.redeem(), Err(Failure::Cancelled));
-    assert_eq!(rig.hub.count(UNLINK), 1);
-    assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
-}
-
-#[test]
 fn a_hub_that_cannot_be_asked_to_forget_is_named() {
-    let rig = Rig::new();
-    rig.hub.set_override(Some(Box::new(|p| {
-        (p == STATUS || p == UNLINK).then(|| (503, "{}".to_owned()))
-    })));
-    rig.sleeper.cancel_at(3);
-    assert_eq!(rig.redeem(), Err(Failure::Final(NOT_FORGOTTEN.into())));
-    assert!(rig.files().is_empty());
-    let rig = Rig::new();
-    rig.hub.set_override(Some(Box::new(|p| {
-        (p == STATUS || p == UNLINK).then(|| (503, "{}".to_owned()))
-    })));
-    let want = format!("Could not reach {HUB}. {NOT_FORGOTTEN}");
-    assert_eq!(rig.redeem(), Err(Failure::Final(want)));
+    let late = format!("Could not reach {HUB}. {NOT_FORGOTTEN}");
+    // cancelled while polling, and the ten minutes over (0: never cancelled)
+    for (cancel_at, want) in [(3, NOT_FORGOTTEN), (0, late.as_str())] {
+        let rig = Rig::new();
+        answer_with(&rig, &[STATUS, UNLINK], 503, "{}");
+        rig.sleeper.cancel_at(cancel_at);
+        assert_eq!(
+            rig.redeem(),
+            Err(Failure::Final(want.to_owned())),
+            "cancel at {cancel_at}"
+        );
+        assert!(rig.files().is_empty());
+    }
 }
 
 #[test]
 fn the_status_branches_after_the_200() {
-    for (status, body, want) in [
+    let gone = format!("Could not reach {HUB}.");
+    let rows = [
         (
             401,
             "{}",
             "The site did not accept this PC; press Connect this PC again.",
         ),
         (400, r#"{"ok":false,"error":"nope"}"#, "nope"),
-        (413, "{}", &format!("Could not reach {HUB}.")),
-        (200, r#"{"ok":true,"linked":false}"#, &format!("Could not reach {HUB}.")),
-    ] {
+        (413, "{}", gone.as_str()),
+        (200, r#"{"ok":true,"linked":false}"#, gone.as_str()),
+    ];
+    for (status, body, want) in rows {
         let rig = Rig::new();
-        answer_with(&rig, STATUS, status, body);
+        answer_with(&rig, &[STATUS], status, body);
         assert_eq!(rig.redeem(), Err(Failure::Final(want.to_owned())), "{status}");
         assert!(
             rig.hub.first_device().is_none() && rig.files().is_empty(),
@@ -426,22 +370,27 @@ fn a_config_folder_that_cannot_be_written_leaves_no_device_on_the_hub() {
 fn forget_asks_the_hub_and_deletes_the_files() {
     let rig = Rig::new();
     assert!(forget(&rig.env(), &rig.dir), "nothing to forget is done");
-    assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
-    assert!(forget(&rig.env(), &rig.dir));
-    assert_eq!(rig.hub.count(UNLINK), 1, "a number the hub has not seen, so no 409");
-    assert!(rig.hub.first_device().is_none() && rig.files().is_empty());
-    // the hub already lost it: 401 counts as done
-    let rig = Rig::new();
-    assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
-    let id = rig.hub.first_device().expect("device").id;
-    rig.hub.remove(&id);
-    assert!(forget(&rig.env(), &rig.dir));
-    // the hub away: false, and the files go all the same
-    let rig = Rig::new();
-    assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
-    answer_with(&rig, UNLINK, 502, "{}");
-    assert!(!forget(&rig.env(), &rig.dir));
-    assert!(rig.files().is_empty());
+    // what happens to the hub before Undo, and whether it then confirms: nothing; it already lost
+    // the device (401 counts as done); it is away
+    type Before = fn(&Rig);
+    let cases: [(Before, bool); 3] = [
+        (|_| {}, true),
+        (|r| r.hub.remove(&r.hub.first_device().expect("device").id), true),
+        (|r| answer_with(r, &[UNLINK], 502, "{}"), false),
+    ];
+    for (before, confirmed) in cases {
+        let rig = Rig::new();
+        assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
+        before(&rig);
+        assert_eq!(forget(&rig.env(), &rig.dir), confirmed);
+        assert_eq!(rig.hub.count(UNLINK), 1, "a number the hub has not seen, so no 409");
+        assert_eq!(
+            rig.hub.first_device().is_none(),
+            confirmed,
+            "the hub holds it unless it confirmed"
+        );
+        assert!(rig.files().is_empty());
+    }
 }
 
 #[test]
@@ -453,6 +402,11 @@ fn an_unfinished_link_is_forgotten_when_connect_is_pressed_again() {
     assert_eq!(rig.redeem(), Ok("Anna".to_owned()));
     assert!(rig.hub.count(UNLINK) >= 1, "the old device was asked about");
     assert_ne!(rig.hub.first_device().expect("device").id, old);
+    // one the hub cannot be asked to forget ends the attempt before a code is sent
+    let sent = rig.hub.count(LINK);
+    answer_with(&rig, &[UNLINK], 503, "{}");
+    assert_eq!(rig.redeem(), Err(Failure::Final(NOT_FORGOTTEN.into())));
+    assert_eq!(rig.hub.count(LINK), sent);
 }
 
 #[test]
@@ -463,15 +417,7 @@ fn a_linked_pc_asks_nothing_and_a_removed_one_takes_the_link() {
     let sent = rig.hub.count(LINK);
     let same = "This PC is already connected to https://friends.example.org as Anna.";
     assert_eq!(rig.redeem(), Err(Failure::Final(same.into())));
-    let other = Attempt::new(
-        &rig.keys,
-        Link {
-            origin: "https://other.example".into(),
-            code: Code(CODE.into()),
-        },
-        0,
-    )
-    .expect("attempt");
+    let other = attempt("https://other.example", 3);
     let want = "This PC is connected to https://friends.example.org. The link was for https://other.example. \
                 To connect it to another site, remove this PC on your profile on https://friends.example.org first.";
     assert_eq!(

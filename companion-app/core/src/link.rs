@@ -110,7 +110,7 @@ pub fn start(
 ) -> Result<Pending, LinkError> {
     let key = DeviceKey::from_seed(&env.keys.new_seed()?);
     let name = cut_name(device_name);
-    let (out, res) = hub::start_link(env.transport, hub, env.user_agent, &name, &key.public_b64());
+    let (out, res) = hub::start_link(env.transport, hub, env.user_agent, &name, &key.public_b64(), "");
     match res.outcome {
         Outcome::Ok => {}
         Outcome::Throttled => return Err(LinkError::Busy),

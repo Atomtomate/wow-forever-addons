@@ -3,8 +3,9 @@
 //! polls until the hub has seen that key sign (the PC then holds an *unfinished* link: a device
 //! and no member); [`confirm`] is That's me and [`forget`] is Undo.
 //!
-//! The code lives in a [`Code`] and in an [`Attempt`], in memory only: it is in no file, no log
-//! line and no `Debug` output, and it goes when the attempt is dropped (check 8).
+//! The code lives in a [`Link`] and then in an [`Attempt`], in memory only: it is in no file and no
+//! log line, none of these types implements `Debug` so it cannot be printed by accident, and it
+//! goes when the attempt is dropped (check 8).
 #![deny(missing_docs, clippy::unwrap_used, clippy::expect_used)]
 
 use crate::clock::Cancelled;
@@ -15,7 +16,6 @@ use crate::key::{DeviceKey, KeyError, KeySource};
 use crate::link::{self, cut_name};
 use crate::pathx::{self, Style};
 use crate::service;
-use std::fmt;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -35,33 +35,16 @@ pub const LIFETIME_SECS: i64 = 600;
 const POLL: Duration = Duration::from_secs(5);
 const LONGEST_LINK: usize = 512;
 
-/// The one-time code. No derived `Debug`, and the text is not public.
+/// A link that passed checks 2 and 3. No `Debug`: it holds the one-time code.
 #[derive(Clone)]
-pub struct Code(String);
-
-impl Code {
-    pub(crate) fn text(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for Code {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Code(..)")
-    }
-}
-
-/// A link that passed checks 2 and 3.
-#[derive(Debug, Clone)]
 pub struct Link {
     /// The hub's origin as it is shown and used: `https://host[:port]`, lowercase ASCII.
     pub origin: String,
-    /// The code, to be held in memory only.
-    pub code: Code,
+    pub(crate) code: String,
 }
 
 /// What the arguments after the program's path came to.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub enum Parsed {
     /// No argument is a link: check 1 does not apply, the launch is an ordinary one.
     NotALink,
@@ -120,7 +103,7 @@ fn parse_one(arg: &str) -> Option<Parsed> {
     }
     Some(Parsed::Link(Link {
         origin: hub_origin(hub)?,
-        code: Code(code.to_string()),
+        code: code.to_string(),
     }))
 }
 
@@ -151,29 +134,21 @@ fn hub_origin(raw: &str) -> Option<String> {
     })
 }
 
-/// One press of Connect: everything Try again sends again. Dropping it drops the code and the key.
+/// One press of Connect: the origin, the code and the key it was made with. Dropping it drops the
+/// code and the key. No `Debug`.
 pub struct Attempt {
     origin: String,
-    code: Code,
+    code: String,
     key: DeviceKey,
-    /// Unix time the link reached the app; the question and Try again expire ten minutes after it.
-    pub arrived: i64,
-}
-
-impl fmt::Debug for Attempt {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Attempt(..)")
-    }
 }
 
 impl Attempt {
-    /// Take the link and make this attempt's key; a retry must send the same one.
-    pub fn new(keys: &dyn KeySource, link: Link, arrived: i64) -> Result<Self, KeyError> {
+    /// Take the link and make this attempt's key.
+    pub fn new(keys: &dyn KeySource, link: Link) -> Result<Self, KeyError> {
         Ok(Self {
             origin: link.origin,
             code: link.code,
             key: DeviceKey::from_seed(&keys.new_seed()?),
-            arrived,
         })
     }
 
@@ -186,8 +161,6 @@ impl Attempt {
 /// Why [`redeem`] did not link.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// No usable answer to the redemption; the same [`Attempt`] may be sent again.
-    Retry(String),
     /// Over; the text is for the member.
     Final(String),
     /// The sleeper was cancelled and nothing is left on the hub or on this PC.
@@ -268,7 +241,7 @@ fn abort(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device: &str, why: 
     match (confirmed, why) {
         (true, f) => f,
         (false, Failure::Cancelled) => Failure::Final(NOT_FORGOTTEN.to_owned()),
-        (false, Failure::Retry(t) | Failure::Final(t)) => Failure::Final(format!("{t} {NOT_FORGOTTEN}")),
+        (false, Failure::Final(t)) => Failure::Final(format!("{t} {NOT_FORGOTTEN}")),
     }
 }
 
@@ -281,8 +254,7 @@ fn clean(error: &str) -> String {
     }
 }
 
-/// Connect, and Try again with the same `at`: send the code, store the unfinished link, and poll
-/// until the hub says the key is linked. `Ok` is the member's name from that signed answer; the
+/// Connect: send the code, store the unfinished link, and poll until the hub says the key is linked. `Ok` is the member's name from that signed answer; the
 /// member has not said That's me, so nothing syncs. Cancelling is only through the sleeper.
 pub fn redeem(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device_name: &str) -> Result<String, Failure> {
     // The app may have been told to stop while it waited for its turn: nothing is sent then.
@@ -297,27 +269,28 @@ pub fn redeem(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device_name: &
         return Err(Failure::Final(text));
     }
     if unfinished(&cfg) {
-        // An earlier crash, or an Undo that was quicker than its own answer. Retry keeps the code alive.
+        // An earlier crash, or an Undo that was quicker than its own answer.
         let confirmed = forget(env, dir);
         cfg = dir.load().unwrap_or_default();
         if !confirmed {
-            return Err(Failure::Retry(NOT_FORGOTTEN.to_owned()));
+            return Err(Failure::Final(NOT_FORGOTTEN.to_owned()));
         }
     } else if cfg.pending.take().is_some() {
         // Check 7: a link by hand is forgotten here; its device expires on the hub.
         let _ = dir.save(cfg.clone());
     }
     let name = cut_name(device_name);
-    let (device, ans) = hub::redeem_code(
+    let (out, ans) = hub::start_link(
         env.transport,
         &at.origin,
         env.user_agent,
         &name,
         &at.key.public_b64(),
-        at.code.text(),
+        &at.code,
     );
+    // A 200 counts only when the answer said linked; every other row is decided on the status.
     match ans.status {
-        200 if !device.is_empty() => {}
+        200 if ans.outcome == Outcome::Ok => {}
         400 => return Err(Failure::Final(clean(&ans.error))),
         410 => return Err(Failure::Final(EXPIRED.to_owned())),
         429 => {
@@ -325,8 +298,9 @@ pub fn redeem(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device_name: &
                 "Too many tries from this network; try again in a few minutes.".to_owned(),
             ));
         }
-        _ => return Err(Failure::Retry(format!("Could not reach {}.", at.origin))),
+        _ => return Err(Failure::Final(format!("Could not reach {}.", at.origin))),
     }
+    let device = out.device;
     let expires = env.clock.now_unix().saturating_add(LIFETIME_SECS);
     cfg.hub = at.origin.clone();
     cfg.device = device.clone();
