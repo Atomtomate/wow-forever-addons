@@ -139,15 +139,16 @@ jobs:
           if (Test-Path $exe) { throw 'the second uninstall did not run' }
           if (-not (Test-Path $key)) { throw 'the uninstaller deleted a key another install wrote' }
       # The one part no test on Linux reaches: the installed program started by its link, and a second
-      # link reaching it. The page is read over WebView2's own debugging port, which the variable
-      # opens; what was looked up is read from Windows' DNS log.
+      # link reaching it. The page is read over WebView2's own debugging port, which a policy of
+      # this machine opens (the runner is an administrator, and for one the variable is ignored); what
+      # was looked up is read from Windows' DNS log.
       - name: A link starts the installed app and a second one reaches it, with nothing sent
         shell: pwsh
         timeout-minutes: 5
         working-directory: companion-app/target/release/bundle/nsis
-        env:
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
         run: |
+          New-Item 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' -Force |
+            New-ItemProperty -Name forever-friends.exe -Value '--remote-debugging-port=9222' | Out-Null
           $code = '4f0c9e2a7b1d83e65a0f9c7d2e4b6a18'
           @'
           const page = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((t) => t.type === "page");
@@ -159,11 +160,8 @@ jobs:
           function Link($name) { Start-Process "foreverfriends://connect?v=1&hub=https%3A%2F%2F$name.example.invalid&code=$code" }
           function Until($what, $test) { foreach ($i in 1..60) { if (& $test) { return }; Start-Sleep 1 }; Why; throw "not within a minute: $what. The page: $(Page 'document.body.innerText')" }
           function Why {
-            node --version; Get-Content "$env:RUNNER_TEMP\page.err"
-            Get-CimInstance Win32_Process -Filter "Name='forever-friends.exe' or Name='msedgewebview2.exe'" | Format-List ProcessId, ParentProcessId, CommandLine
-            Get-Process forever-friends | Format-List Id, MainWindowTitle, SessionId, Responding
-            Get-NetTCPConnection -State Listen -LocalPort 9222 -ErrorAction Ignore | Format-List
-            Get-ChildItem "$env:LOCALAPPDATA\ForeverFriends", "$env:LOCALAPPDATA\io.github.atomtomate.foreverfriends" -ErrorAction Ignore | Format-Table FullName
+            Get-Content "$env:RUNNER_TEMP\page.err"
+            Get-CimInstance Win32_Process -Filter "Name='forever-friends.exe' or Name='msedgewebview2.exe'" | Format-List ProcessId, CommandLine
           }
           $dns = 'Microsoft-Windows-DNS-Client/Operational'
           wevtutil sl $dns /e:true
