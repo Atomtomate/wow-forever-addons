@@ -19,6 +19,8 @@ pub struct Row {
 pub struct Form {
     pub hub: String,
     pub game: String,
+    /// The site has linked this PC and only the game folder is missing: the page asks for that alone.
+    pub linked: bool,
 }
 
 /// The page's whole state. `state` is one of `starting`, `list`, `not_set_up` (with a `form`),

@@ -1,11 +1,13 @@
 {
   "identifier": "default",
-  "description": "What the one window may do: ask what to show, listen for changes, set the PC up, choose a folder, read and switch starting with the computer, and read the app's version. Plugins are driven from Rust only.",
+  "description": "What the one window may do: ask what to show, answer the link from the site, listen for changes, set the PC up, choose a folder, read and switch starting with the computer, and read the app's version. Plugins are driven from Rust only.",
   "windows": [
     "main"
   ],
   "permissions": [
     "allow-get-view",
+    "allow-get-link",
+    "allow-answer",
     "allow-connect",
     "allow-pick-folder",
     "allow-get-autostart",

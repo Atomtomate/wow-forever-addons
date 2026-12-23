@@ -3,6 +3,8 @@ fn main() {
     // `capabilities/`, so the page can call only what a capability names.
     let app = tauri_build::AppManifest::new().commands(&[
         "get_view",
+        "get_link",
+        "answer",
         "connect",
         "pick_folder",
         "get_autostart",

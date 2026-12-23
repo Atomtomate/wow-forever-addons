@@ -4,6 +4,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::desk::Overlay;
 use crate::sync::Current;
 use crate::view::View;
 
@@ -15,6 +16,19 @@ pub fn get_view(app: AppHandle) -> View {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
+}
+
+/// Which step of a link from the site covers the window; changes arrive as the `link` event.
+#[tauri::command]
+pub fn get_link(app: AppHandle) -> Overlay {
+    crate::link_in::current(&app)
+}
+
+/// The member's answer to the step with this `id`: `connect`, `try_again`, `leave`, `mine` or
+/// `dismiss`. Runs on the main thread, so it only starts threads.
+#[tauri::command]
+pub fn answer(app: AppHandle, id: u64, kind: String) {
+    crate::link_in::answer(&app, id, &kind);
 }
 
 /// Set this PC up with what the member typed; progress arrives as `view` events.
