@@ -155,9 +155,16 @@ jobs:
           ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: process.argv[2] } }));
           ws.onmessage = (m) => { console.log(JSON.parse(m.data).result.result.value); process.exit(0); };
           '@ | Set-Content "$env:RUNNER_TEMP\page.mjs"
-          function Page($js) { (node "$env:RUNNER_TEMP\page.mjs" $js 2>$null) -join ' ' }
+          function Page($js) { (node "$env:RUNNER_TEMP\page.mjs" $js 2>"$env:RUNNER_TEMP\page.err") -join ' ' }
           function Link($name) { Start-Process "foreverfriends://connect?v=1&hub=https%3A%2F%2F$name.example.invalid&code=$code" }
-          function Until($what, $test) { foreach ($i in 1..60) { if (& $test) { return }; Start-Sleep 1 }; throw "not within a minute: $what. The page: $(Page 'document.body.innerText')" }
+          function Until($what, $test) { foreach ($i in 1..60) { if (& $test) { return }; Start-Sleep 1 }; Why; throw "not within a minute: $what. The page: $(Page 'document.body.innerText')" }
+          function Why {
+            node --version; Get-Content "$env:RUNNER_TEMP\page.err"
+            Get-CimInstance Win32_Process -Filter "Name='forever-friends.exe' or Name='msedgewebview2.exe'" | Format-List ProcessId, ParentProcessId, CommandLine
+            Get-Process forever-friends | Format-List Id, MainWindowTitle, SessionId, Responding
+            Get-NetTCPConnection -State Listen -LocalPort 9222 -ErrorAction Ignore | Format-List
+            Get-ChildItem "$env:LOCALAPPDATA\ForeverFriends", "$env:LOCALAPPDATA\io.github.atomtomate.foreverfriends" -ErrorAction Ignore | Format-Table FullName
+          }
           $dns = 'Microsoft-Windows-DNS-Client/Operational'
           wevtutil sl $dns /e:true
           Start-Process (Get-Item *-setup.exe) '/S' -Wait
