@@ -42,6 +42,10 @@ jobs:
             companion-app/target
           key: cargo-check-${{ runner.os }}-${{ hashFiles('companion-app/Cargo.lock') }}
           restore-keys: cargo-check-${{ runner.os }}-
+      # The core's tests load the written member list in real Lua, and skip that without lua5.1.
+      - name: Lua for the escaping tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y lua5.1 && lua5.1 -v
       # Before the GUI libraries are installed: the core crate must need nothing but Rust.
       - name: Core crate alone
         if: runner.os == 'Linux'
