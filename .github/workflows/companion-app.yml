@@ -109,3 +109,25 @@ jobs:
           name: forever-friends-windows-installer
           path: companion-app/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      # The scheme stands in tauri.conf.json without its plugin (the app reads the link from its
+      # arguments), so only an installed copy shows that docs/CONTRACT.md §5.1's keys are written.
+      - name: The installer registers the link type and the uninstaller removes it
+        shell: pwsh
+        working-directory: companion-app/target/release/bundle/nsis
+        run: |
+          $key = 'HKCU:\Software\Classes\foreverfriends'
+          $dir = "$env:LOCALAPPDATA\Forever Friends"
+          $exe = "$dir\forever-friends.exe"
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+          $want = @{
+            $key = 'URL:io.github.atomtomate.foreverfriends protocol'
+            "$key\DefaultIcon" = "`"$exe`",0"
+            "$key\shell\open\command" = "`"$exe`" `"%1`""
+          }
+          foreach ($k in $want.Keys) {
+            $got = (Get-Item $k).GetValue('')
+            if ($got -cne $want[$k]) { throw "$k is '$got', not '$($want[$k])'" }
+          }
+          if ((Get-Item $key).GetValue('URL Protocol') -cne '') { throw 'URL Protocol is missing' }
+          Start-Process "$dir\uninstall.exe" '/S' -Wait
+          if (Test-Path $key) { throw 'the uninstaller left the key' }

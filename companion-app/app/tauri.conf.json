@@ -27,6 +27,13 @@
       "freezePrototype": true
     }
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["foreverfriends"]
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
