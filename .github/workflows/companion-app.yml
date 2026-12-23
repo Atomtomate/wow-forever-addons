@@ -194,3 +194,158 @@ jobs:
           if ($files.Name -contains 'device.key') { throw 'a key was made before Connect' }
           Start-Process "$env:LOCALAPPDATA\Forever Friends\uninstall.exe" '/S' -Wait
           if (Test-Path 'HKCU:\Software\Classes\foreverfriends') { throw 'the uninstaller left the key' }
+
+  # The app replaces itself (docs/CONTRACT.md §5.3, D11 point 7): two versions with a throwaway key,
+  # and a list served on this machine that offers them. After `installer` for its cache, which is
+  # only read here: what this job builds has test settings.
+  update:
+    if: github.event_name != 'push'
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri.exe
+            ~/.cargo/registry
+            ~/.cargo/git
+            companion-app/target
+          key: cargo-installer-${{ runner.os }}-cli${{ env.TAURI_CLI_VERSION }}-${{ hashFiles('companion-app/Cargo.lock') }}
+          restore-keys: cargo-installer-${{ runner.os }}-cli${{ env.TAURI_CLI_VERSION }}-
+      - name: Tauri CLI
+        shell: bash
+        run: cargo tauri --version 2>/dev/null | grep -q " $TAURI_CLI_VERSION$" || cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked --force
+      - name: Two keys, the app without a key, and the versions 0.0.1 and 0.0.2
+        shell: pwsh
+        working-directory: companion-app/app
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $t = $env:RUNNER_TEMP
+          foreach ($key in 'good', 'bad') { cargo tauri signer generate --ci -w "$t\$key" }
+          function Config($name, $pubkey, $more = @{}) {
+            $updater = @{ endpoints = @('http://127.0.0.1:8765/latest.json'); dangerousInsecureTransportProtocol = $true; pubkey = $pubkey }
+            @{ plugins = @{ updater = $updater } } + $more | ConvertTo-Json -Depth 5 | Set-Content "$t\$name.json"
+          }
+          New-Item "$t\www", "$t\nokey" -ItemType Directory | Out-Null
+          Config nokey ''
+          cargo tauri build --no-bundle --config "$t\nokey.json"
+          Copy-Item ..\target\release\forever-friends.exe "$t\nokey"
+          foreach ($v in '0.0.1', '0.0.2') {
+            Config $v ([IO.File]::ReadAllText("$t\good.pub")) @{ version = $v }
+            cargo tauri build --bundles nsis --config "$t\$v.json"
+            Copy-Item "..\target\release\bundle\nsis\*_${v}_x64-setup.exe" "$t\www\$v.exe"
+          }
+      # The server's log is the witness for what was asked. `update.json` is read only once the app is
+      # done with it: an open file cannot be replaced.
+      - name: Nothing is asked without a key or behind a window, two bad offers are refused, the good one waits for the game and is installed
+        shell: pwsh
+        timeout-minutes: 6
+        env:
+          FF_UPDATE_FIRST_WAIT: 5
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $t = $env:RUNNER_TEMP
+          $log = "$t\requests.txt"
+          $exe = "$env:LOCALAPPDATA\Forever Friends\forever-friends.exe"
+          @'
+          import { appendFileSync, readFileSync } from "node:fs";
+          import { createServer } from "node:http";
+          const dir = process.argv[2];
+          createServer((ask, answer) => {
+            appendFileSync(`${dir}/requests.txt`, `${ask.url}\n`);
+            try { answer.end(readFileSync(`${dir}/www${ask.url}`)); } catch { answer.writeHead(404).end(); }
+          }).listen(8765, "127.0.0.1");
+          '@ | Set-Content "$t\server.mjs"
+          Add-Type -Namespace Native -Name Win -MemberDefinition @'
+          [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+          [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+          '@
+          function Asked { (Get-Content $log -ErrorAction Ignore) -join ' ' }
+          function Installed { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Forever Friends' -ErrorAction Ignore).DisplayVersion }
+          function Record { Get-Content "$env:LOCALAPPDATA\ForeverFriends\update.json" -Raw -ErrorAction Ignore }
+          # The page's own process, which there is as long as the window exists.
+          function Window { Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' AND CommandLine LIKE '%forever-friends.exe%'" }
+          function Fail($what) {
+            "asked: $(Asked)", "installed: $(Installed)", "update.json: $(Record)" | Out-Host
+            Get-CimInstance Win32_Process -Filter "Name LIKE '%forever%' OR Name='msedgewebview2.exe' OR Name='explorer.exe'" | Format-List ProcessId, CommandLine | Out-Host
+            throw $what
+          }
+          function Must($what, $test) { if (-not (& $test)) { Fail "not so: $what" } }
+          function Until($what, $test, $secs = 90) { foreach ($i in 1..$secs) { if (& $test) { return }; Start-Sleep 1 }; Fail "not within $secs seconds: $what" }
+          function Offer($version, $file, $key) {
+            cargo tauri signer sign -f "$t\$key" -p '' --app-version $file "$t\www\$file.exe" | Out-Null
+            $offer = @{ url = "http://127.0.0.1:8765/$file.exe"; signature = [IO.File]::ReadAllText("$t\www\$file.exe.sig") }
+            @{ version = $version; platforms = @{ 'windows-x86_64' = $offer } } | ConvertTo-Json -Depth 5 | Set-Content "$t\www\latest.json"
+            Clear-Content $log
+          }
+          function Stop($process) { Stop-Process $process.Id; Wait-Process $process.Id -ErrorAction Ignore }
+          function Refused($what, $file, $why, $secs = 90) {
+            Until "$what is fetched" { (Asked) -match "/latest\.json.*/$file\.exe" } $secs
+            Start-Sleep 5
+            Must "$what is refused and the same program runs on" { (Get-Process forever-friends).Id -eq $app.Id -and (Installed) -eq '0.0.1' }
+            Must "update.json says why $what is refused" { (Record) -match $why -and (Record | ConvertFrom-Json).tried_version -eq '' }
+          }
+          # The installer starts the app through the desktop's shell when it runs as an administrator, as here.
+          if (-not (Get-Process explorer -ErrorAction Ignore)) { Start-Process explorer }
+          $server = Start-Process node "$t\server.mjs", $t -PassThru
+          Until 'the server logs a request' { try { Invoke-WebRequest http://127.0.0.1:8765/ping | Out-Null } catch { }; (Asked) -match '/ping' }
+
+          'a. no key: nothing is asked'
+          Offer 0.0.2 0.0.2 good
+          $app = Start-Process "$t\nokey\forever-friends.exe" '--updated' -PassThru
+          Start-Sleep 20
+          Must 'the app without a key runs, has no window and asks nobody' { -not $app.HasExited -and -not (Window) -and -not (Asked) -and -not (Record) }
+          Stop $app
+
+          'b. an open window: nothing is asked'
+          Start-Process "$t\www\0.0.1.exe" '/S' -Wait
+          $app = Start-Process $exe -PassThru
+          Until 'the window opens' { Window }
+          Start-Sleep 15
+          Must 'nothing is asked while the window is open' { (Window) -and -not (Asked) -and -not (Record) }
+
+          'c. 0.0.2 signed with another key'
+          Offer 0.0.2 0.0.2 bad
+          $window = [Native.Win]::FindWindow([NullString]::Value, 'Forever Friends')
+          Must 'the window takes the message to close' { $window -ne [IntPtr]::Zero -and [Native.Win]::PostMessage($window, 0x10, 0, 0) }
+          Until 'the window is closed' { -not (Window) }
+          Refused 'the wrong key' 0.0.2 'different key'
+
+          'd. 0.0.1 announced as 0.0.3'
+          Stop $app
+          Offer 0.0.3 0.0.1 good
+          $app = Start-Process $exe '--updated' -PassThru
+          # Within 30 seconds: the shortened first wait works, which the cases that see nothing asked stand on.
+          Refused 'the old installer' 0.0.1 'signed for version 0\.0\.1' 30
+
+          'e. a running game: nothing is asked'
+          Stop $app
+          Offer 0.0.2 0.0.2 good
+          $game = New-Item "${env:ProgramFiles(x86)}\World of Warcraft\_forever_\Interface" -ItemType Directory -Force
+          Copy-Item (Get-Command node).Source "$($game.Parent.FullName)\Wow.exe"
+          $wow = Start-Process "$($game.Parent.FullName)\Wow.exe" '-e', 'setInterval(Date,1000)' -PassThru
+          $app = Start-Process $exe '--updated' -PassThru
+          Start-Sleep 15
+          Must 'nothing is asked while the game runs' { -not $wow.HasExited -and -not $app.HasExited -and -not (Asked) }
+          Stop $wow
+
+          'f. the real 0.0.2'
+          Stop $app
+          $app = Start-Process $exe '--updated' -PassThru
+          Until 'a new program runs' { $script:new = Get-Process forever-friends -ErrorAction Ignore; $new -and $new.Id -ne $app.Id }
+          Start-Sleep 5
+          Must 'it is 0.0.2, still running, without a window' { (Installed) -eq '0.0.2' -and -not $new.HasExited -and -not (Window) }
+          Must 'the program itself is 0.0.2' { (Get-Item $exe).VersionInfo.ProductVersion -eq '0.0.2' }
+          Must 'update.json names the attempt' { (Record | ConvertFrom-Json).tried_version -eq '0.0.2' }
+
+          'g. 0.0.1 offered to 0.0.2'
+          Stop $new
+          Offer 0.0.1 0.0.1 good
+          $app = Start-Process $exe '--updated' -PassThru
+          Until 'the list is asked for' { (Asked) -match '/latest\.json' }
+          Start-Sleep 5
+          Must 'the older installer is not fetched' { (Asked) -eq '/latest.json' -and (Installed) -eq '0.0.2' -and -not $app.HasExited }
+          Stop $app
+          Stop $server

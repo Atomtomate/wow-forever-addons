@@ -387,6 +387,8 @@ answer follows its item; only 5 stays open.
 
 ## D10 — The first release target is the father's Steam Deck (2026-12-06)
 
+*The order below was replaced on 2026-12-23: D12.*
+
 The owner, in the companion-app coordinator session (2026-12-06): "I would like to ship a first
 iteration to the steamdeck of my dad". And on how it gets there: "We have an installer app that
 is developed in another session which will take care of how to get stuff onto the deck,
@@ -481,3 +483,9 @@ itself**. The rest of D7's list stands. What it asks, stores and runs: `docs/CON
 higher number. The signature does not help against someone who controls the owner's GitHub account.
 The Steam Deck's program, macOS and Linux do not update themselves by this; `latest.json` has room
 for them, each in a piece of its own (D10 stands).
+
+## D12 — Windows first, then the Steam Deck (2026-12-23)
+
+**Decided** by the owner on 2026-12-23: the first release goes to the friends on Windows
+(`app-v0.0.1`), and the Steam Deck comes right after it. This replaces the order in D10; the rest of
+D10 stands.

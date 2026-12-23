@@ -78,7 +78,9 @@ with the keys `date, repo, pr, source, kind, angle, rank, claim, checked, outcom
 | small | one addon or one Rust module, no change to `docs/CONTRACT.md` | a paragraph from `impl-director` | the session or one specialist | one `pr-review` |
 | large | a format changes, or more than one party is touched | `impl-director`'s plan, read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
 
-A question only the owner can answer is asked, in either mode.
+A question only the owner can answer is asked, in either mode. It goes to the coordinator, who gives
+it to the project's desk, the session "Forever Friends: desk"; merges are asked in the
+coordinator's own chat.
 
 ## Invariants `pr-review` enforces
 
@@ -87,9 +89,9 @@ The authority is `CLAUDE.md` ("Facts that do not move") and `docs/DECISIONS.md` 
 - Read, never act: no protected call, nothing that spends, moves or automates (D5).
 - SavedVariables is an addon's only output. Inside the game folder the companion reads one
   SavedVariables file per account and writes only inside the two ForeverFriends addon folders;
-  outside it, it keeps its own config folder and autostart entry and nothing
-  else (D7, `docs/CONTRACT.md` §5; the app's installer folder and data folder are
-  added to §5 before a release reaches members, D9).
+  outside it, it keeps its own config folder, autostart entry and what `docs/CONTRACT.md` §5.1
+  and §5.2 list, and nothing else (D7, D9). It runs nothing it downloaded except its own newer
+  installer, signed with the owner's key (D11, §5.3).
 - Nothing non-free in this repository or a release, no hub address and no instance data (D9).
 - Only what `docs/CONTRACT.md` lists crosses the wire; its §5 says what never does.
 - Text typed on the hub reaches the game only under the escaping rule of `docs/CONTRACT.md`

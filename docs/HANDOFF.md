@@ -1,10 +1,21 @@
-# Handoff — 2026-12-23 (the Go companion removed; "Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-23 (the app updates itself; the Go companion removed; "Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-**Last (2026-12-23, `claude/self-update-design`): how the app updates itself, a design, no code.**
-The owner accepted it the same day: D11, `docs/CONTRACT.md` §5.3, and piece 7 below with the owner's
-steps. The building is next, with a brief of its own, before the tag `app-v0.0.1`.
+**Last (2026-12-23, `claude/self-update`): the app updates itself on Windows** (D11,
+`docs/CONTRACT.md` §5.3): `app/src/update.rs`, the job `update` in `companion-app.yml`, which proves
+it with throwaway keys, and the job `publish` in `release.yml`, which signs. Until the owner's key
+is in the app it asks nobody, and a tag `app-v*` fails. The design was pull request 28.
+**The owner's next steps, in this order:**
+
+1. The key: the four steps under piece 7 below. A session puts the public line into
+   `companion-app/app/tauri.conf.json` by a small pull request.
+2. The sheet C1 to C13 in `companion-app/README.md`, with the installer from **Run workflow** on
+   "Release" (at the bottom of the run's page, under Artifacts): there is no release yet.
+3. The tag, never over GitHub's Releases page (that would break the hub's Download):
+   `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
+   Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC". Rows U1
+   to U4 follow with `app-v0.0.2`.
 
 **Before it (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
 decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
@@ -57,8 +68,8 @@ profile's main role is cleared. The hub's half is `claude/first-sync-fixes` in `
 
 **Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
 at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
-default). What the install keeps: `docs/CONTRACT.md` §5.2. Owner: once
-piece 7 is built, push `app-v0.0.1`, then row 11 of "Verify on the PC" in `companion-app/README.md`.
+default). What the install keeps: `docs/CONTRACT.md` §5.2. The owner's steps are at
+the top of this file.
 
 **Before it (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
 owner wants friends to test with one click and chose the link first (D9, decision 6, dated
@@ -186,59 +197,34 @@ decided scope**: the owner can reorder or cut it.
    decision 4; done 2026-12-23). It builds and signs the
    release; **the first release that reaches friends waits for piece 8**.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
-7. **Updates**: designed and accepted by the owner 2026-12-23, not built yet
-   (`docs/DECISIONS.md` D11, `docs/CONTRACT.md` §5.3). **Order:** before the tag `app-v0.0.1`.
+7. **Updates** (`docs/DECISIONS.md` D11, `docs/CONTRACT.md` §5.3): built 2026-12-23; the key is
+   still to be made. **Order:** before the tag `app-v0.0.1`.
    The app's requests to the hub trust the webpki CA roots of its build and use rustls's `ring`
    provider, which upstream has deprecated in favour of `aws-lc-rs`; updates refresh both. The
    updater itself trusts Windows' certificates, so an app with aged roots can still update.
-   - **The building**, one pull request of about 480 lines beside `Cargo.lock`:
-     `app/src/update.rs` (about 190 with its tests), small edits in `app/src/main.rs`, `desk.rs`,
-     `link_in.rs`, `app/Cargo.toml` and `tauri.conf.json` (about 40), a job in `companion-app.yml`
-     (about 110; at most 8 minutes, with the first wait shortened by a setting of the test), the
-     split in `release.yml` (about 80), the README's rows and this record (about 60). It also
-     corrects `release.yml`'s notes ("Windows asks this once per new version"), "Not here yet:
-     updates" in `companion-app/README.md` and the invariants in `.claude/agents.local.md`.
-     Traps found in the sources:
-     - The download has no time limit unless one is set on the `Update`.
-     - The plugin's restart hands over the old start arguments, so an old `foreverfriends:` link
-       would come back: switch it off and pass `/R /ARGS --updated`.
-     - Before it starts the installer the plugin removes the tray icon for good, so after a blocked
-       installer the app would run on without one: replace that hook (`on_before_exit`) with one
-       that hides the icon, and show it again on an error.
-     - A key that does not match the app is only a warning in Tauri's tool, so the job compares
-       them (and strips line ends from the pasted secret).
-     - `pubkey` must be there, if empty: without the field the app does not start.
-   - **The owner, one sitting at the PC**, once the building is merged:
+   - **The owner, one sitting at the PC**:
      1. In PowerShell: `cargo install tauri-cli --version 2.12.4 --locked`, then
         `cargo tauri signer generate --ci -w "$HOME\ff-update.key"`. It prints two paths, not the
         key, and warns that there is no password: that is intended (D11).
      2. On GitHub, this repository, Settings, Environments, New environment, `release`: tick
-        **Required reviewers** and add yourself; under **Deployment branches and tags** choose
+        **Required reviewers**, add yourself and press **Save protection rules**; under **Deployment branches and tags** choose
         selected ones and add the **tag** rule `app-v*`; **Add environment secret**, name
         `TAURI_SIGNING_PRIVATE_KEY`, and leave its value empty for the moment.
+        After step 3 reload the page: your name and the rule `app-v*` must still be there, or a tag
+        would be published without asking you.
      3. `Get-Content "$HOME\ff-update.key" -Raw | Set-Clipboard`, then paste twice: as that value
         (save), and into a new entry of the password manager. That is the backup.
-     4. `Get-Content "$HOME\ff-update.key.pub"`: this line is public, send it to the session, which
-        puts it into the app. Then `Remove-Item "$HOME\ff-update.key"`, press Win+V and
+     4. `Get-Content "$HOME\ff-update.key.pub" -Raw | Set-Clipboard`, then paste to the session, which
+        puts it into the app. This line is public and about 150 characters long; the private one
+        begins the same but is more than twice as long: never send that. Then `Remove-Item "$HOME\ff-update.key"`, press Win+V and
         **Clear all** (if Windows offers to switch the history on, there is none).
      After that, each release is the tag and one **Approve** on GitHub (the phone will do), only
      for a tag you have just asked for.
-   - **Rows for "Verify on the PC"** in `companion-app/README.md`, which the building adds. They need
-     `app-v0.0.1` installed and `app-v0.0.2` published:
-     - U1: leave the app in the tray with the game closed. Within six hours, or two minutes after
-       starting it again, the icon goes and comes back and Settings shows 0.0.2. Write down every
-       window, Defender's included. None is expected.
-     - U2: the same with the game running: nothing happens until the game is closed.
-     - U3: "Start with Windows" and a removed desktop shortcut are as they were before.
-     - U4: in a command prompt, `type "%LOCALAPPDATA%\ForeverFriends\update.json"`: the last answer in words.
-     CI cannot show these: GitHub's real address and redirects, Defender and SmartScreen on a file
-     the app downloaded, Smart App Control, and what the screen looks like meanwhile.
 8. **"Connect this PC" link** (D9, decision 6). The app's half is done in pull request 25; the
    hub's half is open. **Order:** after piece 4 and before the first release to friends; it
    is numbered 8 only so that references to the other pieces stay valid.
-9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before
-   piece 4 and piece 5; it is numbered 9 only so that references to the other pieces stay
-   valid. A small headless program on the core: the sync loop, a command line with `setup`,
+9. **Headless program and Deck service** (D10). **Order:** right after the first Windows
+   release (D12). A small headless program on the core: the sync loop, a command line with `setup`,
    `run`, `status` and `remove`, the `systemctl --user` unit, and a diagnostic that prints what
    the program sees of the game process and folders on a Deck. It also takes "telling that the
    game runs" from piece 3. What is unverified on the Deck (game detection under Proton,
@@ -247,7 +233,7 @@ decided scope**: the owner can reorder or cut it.
    installer app's job (another session); the seam is open. The sync loop includes the outage
    report (D7, job 5), which piece 2 left to it.
 
-   Running piece 9 before pieces 4 and 5 leaves these **open for the owner**:
+   Piece 9 leaves these **open for the owner**:
    - the `docs/CONTRACT.md` §5 change for the Deck: the user-service unit file and the
      program copy;
    - whether "the first release waits for piece 8" applies to the father's Deck;
@@ -259,8 +245,8 @@ decided scope**: the owner can reorder or cut it.
    Cancellation: the core cancels only the poll sleep, not an in-flight HTTP call, so
    `systemctl stop` can wait up to one transport timeout.
 
-**D10 (2026-12-06): the first release target is the father's Steam Deck**, ahead of the Windows
-release. Piece 9 comes before piece 4 and piece 5, and piece 5 follows it.
+**D12 (2026-12-23): the first release goes to the friends on Windows, the Steam Deck comes right
+after it.** This replaces the order in D10.
 
 Still to be done as its own small piece (the coordinator's brief of 2026-12-06, given on the
 owner's go-ahead; not an owner quote): splitting `docs/DECISIONS.md` into one file per decision
@@ -353,8 +339,8 @@ the hub update still stand.
    run still has to show is items 2 and 4 of the addon's "Verify in client".
 4. Then the next work, both marked next in `docs/IDEAS.md`; the owner says which first:
    **macOS and Linux** (the group has Mac and Linux players; in version one they link and upload
-   but never show as in game) and **the addon list per member**. Since D10 (2026-12-06) the
-   Steam Deck comes first (piece 9); macOS and the Linux desktop stay in piece 6.
+   but never show as in game) and **the addon list per member**. The Steam
+   Deck (piece 9) comes right after the first Windows release (D12); macOS and the Linux desktop stay in piece 6.
 5. MarketScan's own "Verify in client" list is still open.
 
 ### Decided by the owner on 2026-11-13

@@ -4,6 +4,7 @@ name: Release
 # be "app-v" plus that same version and releases the unsigned Windows installer of the tray app (D9)
 # as a full release, the only one marked latest: the hub links to
 # releases/latest/download/ForeverFriends-Setup-windows-x64.exe, so the other one never takes it.
+# The installed apps update themselves from it (D11): its last job waits for the owner's approval.
 # workflow_dispatch builds both and keeps them as run artifacts without publishing anything.
 on:
   push:
@@ -12,12 +13,14 @@ on:
 env:
   TAURI_CLI_VERSION: 2.12.4
 permissions:
-  contents: write
+  contents: read
 jobs:
   # The Steam Deck's program: static (musl), so it runs on SteamOS without any library from it.
   headless:
     if: github.ref_type != 'tag' || startsWith(github.ref_name, 'headless-v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: companion-app
@@ -41,19 +44,18 @@ jobs:
           strip dist/forever-friends-headless-linux-x86_64
           (cd dist && sha256sum forever-friends-headless-linux-x86_64 > forever-friends-headless-linux-x86_64.sha256)
       - uses: actions/upload-artifact@v4
-        if: github.ref_type != 'tag'
+        if: github.event_name != 'push'
         with:
           name: forever-friends-headless-linux-x86_64
           path: companion-app/dist/*
       - name: Publish
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --latest=false --notes "The Forever Friends companion without a window, for Linux x86_64 and the Steam Deck. See companion-app/README.md, On a Steam Deck."
 
   # The tray app's unsigned Windows installer (D9, decision 1), built as the installer job in
-  # companion-app.yml builds it. Published under one fixed name so that the hub's link to
-  # releases/latest/download/ForeverFriends-Setup-windows-x64.exe always fetches the newest.
+  # companion-app.yml builds it. `publish` below signs it for the app's own updates.
   app:
     if: github.ref_type != 'tag' || startsWith(github.ref_name, 'app-v')
     runs-on: windows-latest
@@ -69,6 +71,19 @@ jobs:
           [ -n "$v" ] || { echo "::error::no version line in companion-app/Cargo.toml"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "app-v$v" ]; then
             echo "::error::tag $GITHUB_REF_NAME is not app-v$v (the version in companion-app/Cargo.toml)"
+            exit 1
+          fi
+          # The app decodes the whole line strictly: whatever is damaged in it, no installed app could read it.
+          key=$(node - <<'EOF'
+          const key = require('./app/tauri.conf.json').plugins.updater.pubkey;
+          const text = Buffer.from(key, 'base64');
+          const good = text.toString('base64') === key && /^untrusted comment: [ -~]*\n[A-Za-z0-9+/]{56}\n?$/.test(text);
+          console.log(key === '' ? 'empty' : good ? 'good' : 'damaged');
+          EOF
+          )
+          echo "pubkey in companion-app/app/tauri.conf.json: $key"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$key" != good ]; then
+            echo "::error::pubkey in companion-app/app/tauri.conf.json is $key: installed apps could never update themselves"
             exit 1
           fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
@@ -97,11 +112,55 @@ jobs:
           (cd dist && sha256sum ForeverFriends-Setup-windows-x64.exe > ForeverFriends-Setup-windows-x64.exe.sha256)
           cat dist/*.sha256
       - uses: actions/upload-artifact@v4
-        if: github.ref_type != 'tag'
         with:
           name: ForeverFriends-Setup-windows-x64
           path: companion-app/dist/*
           if-no-files-found: error
+
+  # Signs and publishes what `app` built. It alone sees the owner's key, so it takes the installer
+  # from that job and nothing it would run: no cache, and every action by its commit.
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'app-v')
+    needs: app
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      INSTALLER: ForeverFriends-Setup-windows-x64.exe
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ForeverFriends-Setup-windows-x64
+          path: dist
+      - run: echo "VERSION=${GITHUB_REF_NAME#app-v}" >> "$GITHUB_ENV"
+      - run: cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked
+      - name: Sign with the key the app expects
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          key=$(printf %s "$KEY" | tr -d '\r\n')
+          [ -n "$key" ] || { echo "::error::the secret TAURI_SIGNING_PRIVATE_KEY of the environment release is missing or empty"; exit 1; }
+          TAURI_SIGNING_PRIVATE_KEY=$key cargo tauri signer sign --password '' --app-version "$VERSION" "dist/$INSTALLER"
+          # Check it as the app will. minisign's second line: two bytes of algorithm, the key's id
+          # of eight, then the key of 32 or the signature of 64 over the file's BLAKE2b hash.
+          cd "$RUNNER_TEMP"
+          jq -r .plugins.updater.pubkey "$GITHUB_WORKSPACE/companion-app/app/tauri.conf.json" | base64 -d | sed -n 2p | base64 -d > app
+          base64 -d < "$GITHUB_WORKSPACE/dist/$INSTALLER.sig" | sed -n 2p | base64 -d > signed
+          (printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; tail -c +11 app) > app.der
+          tail -c +11 signed > signature
+          openssl dgst -blake2b512 -binary "$GITHUB_WORKSPACE/dist/$INSTALLER" > hash
+          cmp <(head -c 10 app) <(printf Ed; tail -c +3 signed | head -c 8) &&
+            openssl pkeyutl -verify -pubin -keyform DER -inkey app.der -rawin -in hash -sigfile signature ||
+            { echo "::error::the secret is not the partner of pubkey in the app: no installed app would take this"; exit 1; }
+      - name: The list the installed apps read (docs/CONTRACT.md §5.3)
+        run: |
+          jq -n --arg version "$VERSION" --rawfile signature "dist/$INSTALLER.sig" \
+            --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$INSTALLER" \
+            '{version: $version, platforms: {"windows-x86_64": {url: $url, signature: $signature}}}' > dist/latest.json
+          rm "dist/$INSTALLER.sig"
+          cat dist/latest.json
       - name: Release notes
         run: |
           cat > notes.md <<'EOF'
@@ -109,7 +168,7 @@ jobs:
 
           1. **Download** [ForeverFriends-Setup-windows-x64.exe](https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/ForeverFriends-Setup-windows-x64.exe) (below, under Assets).
           2. **Your browser may warn** that the file "isn't commonly downloaded" or "could harm your device". That is because the program is new and not paid-for signed, not because something is wrong. In Edge: point at the download, press the **...** button, then **Keep**, and if asked, **Show more**, then **Keep anyway**. In Chrome: **Keep**.
-          3. **Open the file.** A blue window says **"Windows protected your PC"**. Press **More info** (small text under the message), then **Run anyway**. Windows asks this once per new version.
+          3. **Open the file.** A blue window says **"Windows protected your PC"**. Press **More info** (small text under the message), then **Run anyway**. Windows asks this once: later versions install themselves while you are not playing.
           4. **The installer:** press **Next**, then **Install** (keep the folder it suggests). When it says it is complete, press **Next** once more, then **Finish** with **Run Forever Friends** left ticked.
           5. **Forever Friends starts** and says "Forever Friends is in your tray". Its window opens; close it whenever you like, the app stays by the clock (a wooden tavern sign; if you do not see it, press the small **^** arrow there). Click the icon to open the window again.
           6. **Connect it:** on the site, log in, open the Companion page and press **Connect this PC**. The browser asks whether to open Forever Friends: allow it. The app shows the site's address: press **Connect** if it is the right one, then **That's me** if the name is yours. If your browser does not open the app, press **Set up by hand** in the app instead.
@@ -120,7 +179,6 @@ jobs:
           Forever Friends installs for your Windows user only and needs no administrator password. To remove it: Settings, Apps, Installed apps, Forever Friends, Uninstall. Check the download with the `.sha256` file next to it if you like.
           EOF
       - name: Publish
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "Forever Friends $VERSION for Windows" --notes-file notes.md --latest

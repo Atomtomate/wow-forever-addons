@@ -794,7 +794,7 @@ From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, 
 
 ### 5.3 How the Windows app updates itself
 
-**Decided 2026-12-23 (`docs/DECISIONS.md` D11); not built yet.**
+**Decided 2026-12-23 (`docs/DECISIONS.md` D11).**
 Additive; nothing changes for the hub or the addon. Only the tray app on Windows does this; the
 headless program asks nobody but the hub.
 
@@ -859,7 +859,7 @@ https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/Foreve
   it Latest as soon as it is created, `releases/latest` moves to a release without the
   installer, and the hub's Download answers 404.
 - A test build that friends should not get yet is a pre-release; it does not move the address.
-- *(D11, §5.3; not built yet.)* Every release of the Windows app also carries `latest.json`, under
+- *(D11, §5.3.)* Every release of the Windows app also carries `latest.json`, under
   exactly that name; its `url` names the release by its tag, never `latest`.
 - The address is public and needs no login: this repository and its releases are public, the
   hub is not (D9). The hub shows the button only to logged-in members because the page is

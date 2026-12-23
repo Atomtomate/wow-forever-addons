@@ -23,6 +23,8 @@ tauri-plugin-autostart = "2.7.0"
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-single-instance = "2.5.5"
+# D11. Without `zip` (our update is the bare installer) and with `ring`, like the core's own TLS.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 
 [dev-dependencies]
 forever-friends-core = { path = "../core", features = ["fake-hub"] }

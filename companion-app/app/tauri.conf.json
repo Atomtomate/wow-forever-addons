@@ -32,6 +32,14 @@
       "desktop": {
         "schemes": ["foreverfriends"]
       }
+    },
+    "updater": {
+      "endpoints": ["https://github.com/Atomtomate/wow-forever-addons/releases/latest/download/latest.json"],
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "quiet"
+      }
     }
   },
   "bundle": {
