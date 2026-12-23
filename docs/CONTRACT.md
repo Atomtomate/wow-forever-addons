@@ -577,18 +577,18 @@ already linked refuses every link.
 
 #### Checklist for the app (`companion-app/` here)
 
-- [ ] Register the scheme as §5.1 says (the Tauri deep-link plugin's configuration, per user,
+- [x] Register the scheme as §5.1 says (the Tauri deep-link plugin's configuration, per user,
   written by the NSIS installer only, no `register_all` at start); forward links to the running
   instance (single instance).
-- [ ] A parser for the link, in the core with no Tauri dependency, with checks 1 to 3 and tests
+- [x] A parser for the link, in the core with no Tauri dependency, with checks 1 to 3 and tests
   for each refusal (length, scheme, action, duplicates, `v`, code shape, `http`, IP literal,
   `localhost`, user part, path, IDN shown as punycode).
-- [ ] The question of check 4 (focus on Cancel, the one-second delay from focus), checks 5 to 8,
+- [x] The question of check 4 (focus on Cancel, the one-second delay from focus), checks 5 to 8,
   "Is that you?" with Undo, and the messages of the status table.
-- [ ] The redemption in the core's link flow: `connect_code` on `link`, the 200 with `linked`
+- [x] The redemption in the core's link flow: `connect_code` on `link`, the 200 with `linked`
   (without it, not reachable), the signed `link/status` before the PC counts as
   linked; tests against the fake hub for every row of the table.
-- [ ] The setup window: "Go back to the site and press Connect this PC", and **Set up by hand**
+- [x] The setup window: "Go back to the site and press Connect this PC", and **Set up by hand**
   for today's form.
 
 ## 4. What the hub does with an upload

@@ -138,3 +138,48 @@ jobs:
           Start-Process "$dir\uninstall.exe" '/S' -Wait
           if (Test-Path $exe) { throw 'the second uninstall did not run' }
           if (-not (Test-Path $key)) { throw 'the uninstaller deleted a key another install wrote' }
+      # The one part no test on Linux reaches: the installed program started by its link, and a second
+      # link reaching it. The page is read over WebView2's own debugging port, which the variable
+      # opens; what was looked up is read from Windows' DNS log.
+      - name: A link starts the installed app and a second one reaches it, with nothing sent
+        shell: pwsh
+        timeout-minutes: 5
+        working-directory: companion-app/target/release/bundle/nsis
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+        run: |
+          $code = '4f0c9e2a7b1d83e65a0f9c7d2e4b6a18'
+          @'
+          const page = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((t) => t.type === "page");
+          const ws = new WebSocket(page.webSocketDebuggerUrl);
+          ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: process.argv[2] } }));
+          ws.onmessage = (m) => { console.log(JSON.parse(m.data).result.result.value); process.exit(0); };
+          '@ | Set-Content "$env:RUNNER_TEMP\page.mjs"
+          function Page($js) { (node "$env:RUNNER_TEMP\page.mjs" $js 2>$null) -join ' ' }
+          function Link($name) { Start-Process "foreverfriends://connect?v=1&hub=https%3A%2F%2F$name.example.invalid&code=$code" }
+          function Until($what, $test) { foreach ($i in 1..60) { if (& $test) { return }; Start-Sleep 1 }; throw "not within a minute: $what. The page: $(Page 'document.body.innerText')" }
+          $dns = 'Microsoft-Windows-DNS-Client/Operational'
+          wevtutil sl $dns /e:true
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+
+          Link first
+          Until 'the question of the first link' { (Page 'document.body.innerText') -match 'Connect this PC to\s+https://first\.example\.invalid' }
+          $app = Get-Process forever-friends
+          Page 'document.querySelector("#link .quiet").click()'
+          Link second
+          Until 'the question of the second link' { (Page 'document.body.innerText') -match 'Connect this PC to\s+https://second\.example\.invalid' }
+          Until 'one program, the first' { (@(Get-Process forever-friends).Id -join ',') -eq "$($app.Id)" }
+          if ((Page 'document.documentElement.outerHTML') -match $code) { throw 'the code is on the page' }
+
+          try { [Net.Dns]::GetHostAddresses('control.example.invalid') } catch { }
+          Until 'the DNS log to show a lookup' { Get-WinEvent $dns -ErrorAction Ignore | Where-Object Message -match 'control\.example\.invalid' }
+          if (Get-WinEvent $dns -ErrorAction Ignore | Where-Object Message -match '(first|second)\.example\.invalid') { throw 'the app looked a site up before Connect' }
+
+          Stop-Process $app.Id
+          Wait-Process msedgewebview2 -Timeout 30 -ErrorAction Ignore
+          $files = Get-ChildItem "$env:LOCALAPPDATA\ForeverFriends", "$env:LOCALAPPDATA\io.github.atomtomate.foreverfriends", "$env:APPDATA\io.github.atomtomate.foreverfriends" -Recurse -File -ErrorAction Ignore
+          if (-not $files) { throw 'the app left no file to look at' }
+          $files | Select-String $code -SimpleMatch -List | ForEach-Object { throw "the code is in $($_.Path)" }
+          if ($files.Name -contains 'device.key') { throw 'a key was made before Connect' }
+          Start-Process "$env:LOCALAPPDATA\Forever Friends\uninstall.exe" '/S' -Wait
+          if (Test-Path 'HKCU:\Software\Classes\foreverfriends') { throw 'the uninstaller left the key' }

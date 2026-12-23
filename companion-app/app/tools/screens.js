@@ -44,7 +44,7 @@ const shots = {
     "setup-error": [{
         ...base, state: "not_set_up", form: { hub: "https://friends.example.org", game: "D:\\Games\\WoW" },
         note: "That is not the game's _forever_ folder (it holds Interface and WTF). Pick the folder named _forever_ inside World of Warcraft.",
-    }],
+    }, (p) => p.click("text=Set up by hand")],
     "linking-connecting": [{ ...base, state: "linking" }],
     "linking-code": [{ ...base, state: "linking", code: "HKRT-BCDF", url: "https://friends.example.org/companion/link?code=HKRT-BCDF" }],
     "starting": [{ ...base, state: "starting" }],
