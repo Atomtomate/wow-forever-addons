@@ -219,9 +219,10 @@ pub fn hand_done(app: &AppHandle, ok: bool) {
 }
 
 /// The app starts: a link in its arguments is asked about; otherwise the window opens when the PC
-/// is not linked or its folder is missing, unless an update started the app. A link left unfinished by a crash, or by a quit, is
-/// undone. The question is up before the undo starts; a Connect pressed meanwhile waits for the
-/// undo on the config's lock, and a device the site could not be asked to forget stays said.
+/// is not linked or its folder is missing, unless an update started the app. A link left unfinished
+/// by a crash, or by a quit, is undone. The question is up before the undo starts; a Connect
+/// pressed meanwhile waits for the undo on the config's lock, and a device the site could not be
+/// asked to forget stays said.
 pub fn start(app: &AppHandle) {
     // `args_os`, lossy: `args()` panics on an argument that is not Unicode.
     let args: Vec<String> = std::env::args_os()

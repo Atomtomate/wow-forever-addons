@@ -1,10 +1,19 @@
-# Handoff — 2026-12-23 (the Go companion removed; "Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-23 (the app updates itself; the Go companion removed; "Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-**Last (2026-12-23, `claude/self-update-design`): how the app updates itself, a design, no code.**
-The owner accepted it the same day: D11, `docs/CONTRACT.md` §5.3, and piece 7 below with the owner's
-steps. The building is next, with a brief of its own, before the tag `app-v0.0.1`.
+**Last (2026-12-23, `claude/self-update`): the app updates itself on Windows** (D11,
+`docs/CONTRACT.md` §5.3): `app/src/update.rs`, the job `update` in `companion-app.yml`, which proves
+it with throwaway keys, and the job `publish` in `release.yml`, which signs. Until the owner's key
+is in the app it asks nobody, and a tag `app-v*` fails. The design was pull request 28.
+**The owner's next steps, in this order:**
+
+1. The key: the four steps under piece 7 below. A session puts the public line into
+   `companion-app/app/tauri.conf.json` by a small pull request.
+2. The sheet C1 to C13 in `companion-app/README.md`, with the installer from **Run workflow** on
+   "Release" (at the bottom of the run's page, under Artifacts): there is no release yet.
+3. The tag `app-v0.0.1`, then **Approve** on GitHub, then row 11 of "Verify on the PC". Rows U1 to U4
+   follow with `app-v0.0.2`.
 
 **Before it (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
 decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
@@ -57,8 +66,8 @@ profile's main role is cleared. The hub's half is `claude/first-sync-fixes` in `
 
 **Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
 at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
-default). What the install keeps: `docs/CONTRACT.md` §5.2. Owner: once
-piece 7 is built, push `app-v0.0.1`, then row 11 of "Verify on the PC" in `companion-app/README.md`.
+default). What the install keeps: `docs/CONTRACT.md` §5.2. The owner's steps are at
+the top of this file.
 
 **Before it (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
 owner wants friends to test with one click and chose the link first (D9, decision 6, dated
@@ -186,29 +195,12 @@ decided scope**: the owner can reorder or cut it.
    decision 4; done 2026-12-23). It builds and signs the
    release; **the first release that reaches friends waits for piece 8**.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
-7. **Updates**: designed and accepted by the owner 2026-12-23, not built yet
-   (`docs/DECISIONS.md` D11, `docs/CONTRACT.md` §5.3). **Order:** before the tag `app-v0.0.1`.
+7. **Updates** (`docs/DECISIONS.md` D11, `docs/CONTRACT.md` §5.3): built 2026-12-23; the key is
+   still to be made. **Order:** before the tag `app-v0.0.1`.
    The app's requests to the hub trust the webpki CA roots of its build and use rustls's `ring`
    provider, which upstream has deprecated in favour of `aws-lc-rs`; updates refresh both. The
    updater itself trusts Windows' certificates, so an app with aged roots can still update.
-   - **The building**, one pull request of about 480 lines beside `Cargo.lock`:
-     `app/src/update.rs` (about 190 with its tests), small edits in `app/src/main.rs`, `desk.rs`,
-     `link_in.rs`, `app/Cargo.toml` and `tauri.conf.json` (about 40), a job in `companion-app.yml`
-     (about 110; at most 8 minutes, with the first wait shortened by a setting of the test), the
-     split in `release.yml` (about 80), the README's rows and this record (about 60). It also
-     corrects `release.yml`'s notes ("Windows asks this once per new version"), "Not here yet:
-     updates" in `companion-app/README.md` and the invariants in `.claude/agents.local.md`.
-     Traps found in the sources:
-     - The download has no time limit unless one is set on the `Update`.
-     - The plugin's restart hands over the old start arguments, so an old `foreverfriends:` link
-       would come back: switch it off and pass `/R /ARGS --updated`.
-     - Before it starts the installer the plugin removes the tray icon for good, so after a blocked
-       installer the app would run on without one: replace that hook (`on_before_exit`) with one
-       that hides the icon, and show it again on an error.
-     - A key that does not match the app is only a warning in Tauri's tool, so the job compares
-       them (and strips line ends from the pasted secret).
-     - `pubkey` must be there, if empty: without the field the app does not start.
-   - **The owner, one sitting at the PC**, once the building is merged:
+   - **The owner, one sitting at the PC**:
      1. In PowerShell: `cargo install tauri-cli --version 2.12.4 --locked`, then
         `cargo tauri signer generate --ci -w "$HOME\ff-update.key"`. It prints two paths, not the
         key, and warns that there is no password: that is intended (D11).
@@ -223,16 +215,6 @@ decided scope**: the owner can reorder or cut it.
         **Clear all** (if Windows offers to switch the history on, there is none).
      After that, each release is the tag and one **Approve** on GitHub (the phone will do), only
      for a tag you have just asked for.
-   - **Rows for "Verify on the PC"** in `companion-app/README.md`, which the building adds. They need
-     `app-v0.0.1` installed and `app-v0.0.2` published:
-     - U1: leave the app in the tray with the game closed. Within six hours, or two minutes after
-       starting it again, the icon goes and comes back and Settings shows 0.0.2. Write down every
-       window, Defender's included. None is expected.
-     - U2: the same with the game running: nothing happens until the game is closed.
-     - U3: "Start with Windows" and a removed desktop shortcut are as they were before.
-     - U4: in a command prompt, `type "%LOCALAPPDATA%\ForeverFriends\update.json"`: the last answer in words.
-     CI cannot show these: GitHub's real address and redirects, Defender and SmartScreen on a file
-     the app downloaded, Smart App Control, and what the screen looks like meanwhile.
 8. **"Connect this PC" link** (D9, decision 6). The app's half is done in pull request 25; the
    hub's half is open. **Order:** after piece 4 and before the first release to friends; it
    is numbered 8 only so that references to the other pieces stay valid.

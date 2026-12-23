@@ -147,7 +147,8 @@ network.
 - Locally: `cargo install tauri-cli --version 2.12.4 --locked`, then `cargo tauri build --bundles
   nsis` in `companion-app/app`.
 - **A release (the owner):** raise `[workspace.package] version` in `Cargo.toml`, merge, then push
-  the tag `app-v<version>` and approve the job `publish` on GitHub (D11). **Run workflow** on "Release" builds it without publishing.
+  the tag `app-v<version>` and approve the job `publish` on GitHub (D11). **Run workflow** on
+  "Release" builds it without publishing.
 
 ## Verify on the PC
 

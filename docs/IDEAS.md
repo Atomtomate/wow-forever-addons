@@ -51,8 +51,8 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   user service) is piece 9 and comes first; macOS and the Linux desktop stay in piece 6.
 - **Companion: a tray icon** — taken into D9 (2026-11-14): the companion app is tray-first, built
   in piece 1 of the plan in `docs/HANDOFF.md`.
-- **Companion app: updates itself** — next, piece 7, before the tag `app-v0.0.1` (a version without
-  it cannot update itself). Designed and accepted by the owner 2026-12-23, not built yet: `docs/DECISIONS.md` D11 and
+- **Companion app: updates itself** — built 2026-12-23 for Windows; it starts working once the
+  owner's key is in the app (`docs/HANDOFF.md`, piece 7): `docs/DECISIONS.md` D11 and
   `docs/CONTRACT.md` §5.3. The files come from the public GitHub release, checked against a key
   built into the app. Not in it: channels, partial downloads,
   staged rollout, a settings page, and the Steam Deck, macOS and Linux.
