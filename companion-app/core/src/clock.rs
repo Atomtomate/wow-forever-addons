@@ -153,6 +153,8 @@ mod tests {
         assert_eq!(s.sleep(Duration::ZERO), Ok(()));
         flag.cancel();
         assert_eq!(s.sleep(Duration::from_secs(3600)), Err(Cancelled));
+        flag.reset();
+        assert_eq!(s.sleep(Duration::ZERO), Ok(()));
     }
 
     #[test]

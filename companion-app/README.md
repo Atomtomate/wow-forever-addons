@@ -175,11 +175,13 @@ change (`docs/CONTRACT.md` §3.3 is the agreed shape).
 
 ## Verify Connect this PC on the PC
 
-Ten minutes, on Windows, the owner, once the site has its **Connect this PC** button. CI proves
+Ten minutes and one wait, on Windows, the owner, once the site has its **Connect this PC** button. CI proves
 that the installer writes and removes the link type and that a link starts the installed app and
 reaches a running one; the page's rules are checked in Chromium on Linux. The rest only a Windows
 screen can show, and none of it has been seen yet. To start
 over at any point: remove this PC on your profile, quit the app, rename `%LOCALAPPDATA%\ForeverFriends`.
+The site takes five connects from one address in 15 minutes, and the sheet has six or seven: when
+the app says "Too many tries from this network", wait a quarter of an hour and press again.
 
 | # | Do this | You should see |
 |---|---------|----------------|
@@ -199,7 +201,7 @@ over at any point: remove this PC on your profile, quit the app, rename `%LOCALA
 
 When the site links this PC and its answer never reaches the app (the app quit first, or the network
 went), the PC is on your profile and the app does not know it. Press **Connect this PC** again: the
-site keeps one PC per name, so the new link replaces it.
+site keeps one PC per name for each member, so the new link replaces it.
 
 ## Verify the look on the PC
 

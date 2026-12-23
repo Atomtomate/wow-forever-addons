@@ -93,7 +93,8 @@ pub fn start(app: &AppHandle) {
             let Some((next, note, wait)) = view::after(&stopped) else {
                 continue;
             };
-            if stopped == Stopped::Removed {
+            // The PC was removed on the site: this run heard it, or the companion that held the lock did.
+            if stopped == Stopped::Removed || (stopped == Stopped::Unlinked && state(&app) == "elsewhere") {
                 link_in::desk(&app, |d| d.notice = None);
                 tray::set_autostart(&app, false);
             }

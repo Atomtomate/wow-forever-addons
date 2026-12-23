@@ -459,12 +459,13 @@ answer: "Connected to <hub> as **<member>**. Is that you?" with **That's me** an
 Until That's me is pressed the app sends no sync, installs nothing and registers no autostart.
 Undo (and closing the window) sends §3.1's `unlink` for the device and deletes its key and
 config, as the companion's own "remove" does; when the hub does not answer the `unlink`, the app
-deletes them all the same and says to remove the PC on the member's profile. That sentence goes with
-the next link: once a new one has succeeded the hub has replaced that PC (one per name, §3.1).
+deletes them all the same and says to remove the PC on the member's profile. That sentence goes when
+the next link's question opens: linking this PC to the same member again replaces that PC (one per
+name, §3.1). One left with another member or on another site stays there until it is removed.
 Until That's me the link is stored unfinished, without the member's name: after a quit, a crash or
 a power cut the PC does not sync, and the app's next start does the Undo. A PC that the hub linked
-without the app ever hearing of it stays on the member's profile until this PC is linked again, which
-replaces it, or the member removes it. On
+without the app ever hearing of it stays on the member's profile until this PC is linked to that
+member again, which replaces it, or the member removes it. On
 That's me the app installs the addon (when that fails it says why and does the Undo), registers its
 autostart, starts syncing, and shows "Restart the game once."
 The autostart is this flow's alone (setting up by hand leaves it as it is); the same message says
@@ -524,8 +525,10 @@ argument.
    this PC on <member>'s profile first." To another hub: "This PC is connected to
    <hub A>. The link was for <hub B>. To connect it to another site, remove this PC on your
    profile on <hub A> first." In both the code is never sent and expires on the hub, and the app
-   sends its own hub a sync at once (nothing to the address in the link): when the PC was removed
-   there, it knows at once and the next link is taken.
+   sends its own hub a sync at once (nothing to the address in the link), unless another companion
+   on this PC does the syncing: when the PC was removed there, it knows at once and the next link is
+   taken. The loop starts afresh for it: an outage it was counting is not reported, and a wait after
+   a 429 ends.
 7. **A PC with a link in progress** from "Set up by hand" (§3.1, a pending code shown): the
    question is asked as above, and Connect forgets the pending link; its pending device expires
    on the hub.

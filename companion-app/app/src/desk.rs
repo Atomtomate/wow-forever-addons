@@ -164,7 +164,6 @@ impl Desk {
                 return false;
             }
         };
-        // After a success this includes a PC left on the site: it replaced that one with this one.
         self.notice = None;
         match result {
             Ok(member) => self.to(Step::Mine { origin, member }),
