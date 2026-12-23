@@ -100,6 +100,17 @@ describe("ForeverFriends Snapshot (pure)", function()
             assert.are.equal(22, old.level)
         end)
 
+        it("drops a race id that is not a whole number of 1 or more, and keeps the entry", function()
+            local old = { name = "Thrallina", realm = "Everlook", class = "SHAMAN", race = "Orc", race_id = 2 }
+            for _, id in ipairs({ "95", 0, -1, 2.5, 0 / 0, math.huge, true, {}, wow.secret() }) do
+                local _, entry = ns.buildEntry({}, read({ raceID = id }), 9)
+                assert.are.equal("Orc", entry.race)
+                assert.is_nil(entry.race_id)
+                _, entry = ns.buildEntry({ ["Thrallina-Everlook"] = old }, read({ raceID = id }), 9)
+                assert.are.equal(2, entry.race_id)
+            end
+        end)
+
         it("creates nothing without a usable name or realm, nor a remembered one", function()
             assert.is_nil(ns.buildEntry({}, read({ name = wow.secret() }), 9))
             assert.is_nil(ns.buildEntry({}, read({ name = wow.secret() }), 9, {}))

@@ -101,12 +101,12 @@ function wow.reset()
     -- replaced by wow.secret(); wow.restrictIdentity() does it for the identity fields.
     wow.player = {
         name = "Thrallina", realm = "TestRealm", className = "Shaman", class = "SHAMAN", raceName = "Orc",
-        race = "Orc", level = 23,
+        race = "Orc", raceID = 2, level = 23,
     }
     wow.skills, wow.identityRestricted = {}, false
     _G.UnitName = function() return wow.player.name, wow.player.realm end
     _G.UnitClass = function() return wow.player.className, wow.player.class, 7 end
-    _G.UnitRace = function() return wow.player.raceName, wow.player.race, 2 end
+    _G.UnitRace = function() return wow.player.raceName, wow.player.race, wow.player.raceID end
     _G.UnitLevel = function() return wow.player.level end
     _G.C_SkillInfo = {
         GetNumSkillLines = function() return #wow.skills end,
@@ -126,7 +126,7 @@ end
 -- Identity is restricted: the predicate says so and the identity returns are secret values.
 function wow.restrictIdentity()
     wow.identityRestricted = true
-    for _, field in ipairs({ "name", "realm", "className", "class", "raceName", "race" }) do
+    for _, field in ipairs({ "name", "realm", "className", "class", "raceName", "race", "raceID" }) do
         wow.player[field] = wow.secret()
     end
 end

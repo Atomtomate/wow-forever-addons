@@ -11,7 +11,7 @@ func TestLimitsWorstCaseUnder128KiB(t *testing.T) {
 	req.V = 1
 	str := strings.Repeat("x", MaxFieldBytes)
 	for i := 0; i < MaxCharacters; i++ {
-		c := Character{Name: str, Realm: str, Class: str, Race: str, Level: 60, Seen: 1763000000}
+		c := Character{Name: str, Realm: str, Class: str, Race: str, RaceID: 1 << 31, Level: 60, Seen: 1763000000}
 		for j := 0; j < MaxSkills; j++ {
 			c.Skills = append(c.Skills, Skill{ID: 999999, Rank: 300, Max: 300})
 		}

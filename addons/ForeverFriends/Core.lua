@@ -13,9 +13,9 @@ local skillTimerPending = false
 -- Nobody has run this on the real client, and an error at login is the one thing this addon must
 -- never cause: a client call that raises reads as "no value".
 local function attempt(fn, ...)
-    local ok, first, second = pcall(fn, ...)
+    local ok, first, second, third = pcall(fn, ...)
     if ok then
-        return first, second
+        return first, second, third
     end
 end
 
@@ -69,8 +69,8 @@ local function refresh(levelOverride)
         read.name = name
         read.realm = ns.usable(realm, "string") or attempt(GetRealmName)
         local _, class = attempt(UnitClass, "player")
-        local _, race = attempt(UnitRace, "player")
-        read.class, read.race = class, race
+        local _, race, raceID = attempt(UnitRace, "player")
+        read.class, read.race, read.raceID = class, race, raceID
     end
     read.level = ns.usable(levelOverride, "level") or attempt(UnitLevel, "player")
     read.skills = readSkills()

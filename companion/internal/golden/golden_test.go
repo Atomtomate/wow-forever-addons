@@ -155,11 +155,11 @@ func wireBodies(s *sink) {
 	in := []c{
 		{Name: "sync_minimal", Kind: "sync", Input: raw(`{"v":1}`)},
 		{Name: "sync_full", Kind: "sync", Input: raw(`{"v":1,"game_running":true,"characters":[` +
-			`{"name":"Thrallina","realm":"Forever","class":"SHAMAN","race":"Orc","level":23,"skills":[{"id":164,"rank":75,"max":150},{"id":185,"rank":1,"max":75}],"seen":1763000000},` +
+			`{"name":"Thrallina","realm":"Forever","class":"SHAMAN","race":"Orc","race_id":2,"level":23,"skills":[{"id":164,"rank":75,"max":150},{"id":185,"rank":1,"max":75}],"seen":1763000000},` +
 			`{"name":"Bob","realm":"Forever","class":"WARRIOR","seen":0}],` +
 			`"outage":{"from":"2026-11-13T19:00:00Z","to":"2026-11-13T19:05:00Z"},"roster_etag":"0000000000000001"}`)},
 		{Name: "sync_omitempty", Kind: "sync", Input: raw(`{"v":1,"game_running":false,"characters":[` +
-			`{"name":"A","realm":"R","class":"C","race":"","level":0,"skills":[],"seen":5},` +
+			`{"name":"A","realm":"R","class":"C","race":"","race_id":0,"level":0,"skills":[],"seen":5},` +
 			`{"name":"B","realm":"R","class":"C","skills":null,"seen":-1}],"outage":null,"roster_etag":""}`)},
 		{Name: "sync_empty_characters", Kind: "sync", Input: raw(`{"v":1,"game_running":true,"characters":[]}`)},
 		{Name: "sync_html_and_controls", Kind: "sync", Input: raw(`{"v":1,"characters":[` +
@@ -193,7 +193,7 @@ func wireBodies(s *sink) {
 	req.V = 1
 	str := strings.Repeat("x", wire.MaxFieldBytes)
 	for i := 0; i < wire.MaxCharacters; i++ {
-		ch := wire.Character{Name: str, Realm: str, Class: str, Race: str, Level: 60, Seen: 1763000000}
+		ch := wire.Character{Name: str, Realm: str, Class: str, Race: str, RaceID: 1 << 31, Level: 60, Seen: 1763000000}
 		for j := 0; j < wire.MaxSkills; j++ {
 			ch.Skills = append(ch.Skills, wire.Skill{ID: 999999, Rank: 300, Max: 300})
 		}

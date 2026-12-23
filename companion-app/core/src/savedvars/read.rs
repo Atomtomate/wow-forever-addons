@@ -295,6 +295,7 @@ fn characters(top: &BTreeMap<String, Value>) -> Result<Entries, Problem> {
             realm: go_lossy(realm),
             class: go_lossy(class),
             race: go_lossy(race),
+            race_id: as_int(t.get("race_id")).unwrap_or(0),
             level: as_int(t.get("level")).unwrap_or(0),
             seen: as_int(t.get("seen")).unwrap_or(0),
             skills: match t.get("skills") {

@@ -39,6 +39,7 @@ type Character struct {
 	Realm  string  `json:"realm"`
 	Class  string  `json:"class"`
 	Race   string  `json:"race,omitempty"`
+	RaceID int     `json:"race_id,omitempty"`
 	Level  int     `json:"level,omitempty"`
 	Skills []Skill `json:"skills,omitempty"`
 	Seen   int64   `json:"seen"`
