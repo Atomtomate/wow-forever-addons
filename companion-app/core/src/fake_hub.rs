@@ -46,19 +46,14 @@ pub struct Device {
     pub code: String,
 }
 
-/// A connect code (`docs/CONTRACT.md` §3.4): the member who minted it and the device it made.
-struct Minted {
-    member: String,
-    used_by: Option<String>,
-}
-
 struct Inner {
     roster: String,
     etag: String,
     in_game: String,
     override_fn: Option<Override>,
     devices: BTreeMap<String, Device>,
-    codes: BTreeMap<String, Minted>,
+    /// The connect codes (`docs/CONTRACT.md` §3.4) nobody has used, with the member who minted each.
+    codes: BTreeMap<String, String>,
     syncs: Vec<Value>,
     requests: BTreeMap<String, usize>,
     next_id: usize,
@@ -139,13 +134,7 @@ impl FakeHub {
     /// Mint a connect code for `member`, as the site's Connect this PC button does. It lives until
     /// the test ends (the fake has no ten minutes) and is used up by the first device that holds it.
     pub fn mint_code(&self, code: &str, member: &str) {
-        self.lock().codes.insert(
-            code.to_owned(),
-            Minted {
-                member: member.to_owned(),
-                used_by: None,
-            },
-        );
+        self.lock().codes.insert(code.to_owned(), member.to_owned());
     }
 
     /// Delete a device, as the member's Remove on the profile does.
@@ -280,28 +269,16 @@ impl Inner {
         (id, code)
     }
 
-    /// §3.4's checks 3 to 5: an unused code makes a linked device; a used one answers the device it
-    /// made again when the same key asks; any other is 410.
+    /// §3.4's checks 3 to 5: an unused code makes a linked device and is deleted; any other is 410.
     fn redeem(&mut self, code: &str, key: [u8; 32]) -> Response {
-        let gone = || reply(410, r#"{"ok":false,"error":"gone"}"#);
-        let Some(m) = self.codes.get(code) else {
-            return gone();
+        let Some(member) = self.codes.get(code).cloned() else {
+            return reply(410, r#"{"ok":false,"error":"gone"}"#);
         };
-        let (member, used_by) = (m.member.clone(), m.used_by.clone());
-        let id = match used_by {
-            Some(id) if self.devices.get(&id).is_some_and(|d| d.key == key) => id,
-            Some(_) => return gone(),
-            None if self.devices.values().any(|d| d.key == key) => {
-                return reply(400, r#"{"ok":false,"error":"key already known"}"#);
-            }
-            None => {
-                let (id, _) = self.add_device(key, &member);
-                if let Some(m) = self.codes.get_mut(code) {
-                    m.used_by = Some(id.clone());
-                }
-                id
-            }
-        };
+        if self.devices.values().any(|d| d.key == key) {
+            return reply(400, r#"{"ok":false,"error":"key already known"}"#);
+        }
+        self.codes.remove(code);
+        let (id, _) = self.add_device(key, &member);
         reply(
             200,
             format!(

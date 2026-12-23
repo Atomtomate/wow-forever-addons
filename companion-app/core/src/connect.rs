@@ -254,8 +254,9 @@ fn clean(error: &str) -> String {
     }
 }
 
-/// Connect: send the code, store the unfinished link, and poll until the hub says the key is linked. `Ok` is the member's name from that signed answer; the
-/// member has not said That's me, so nothing syncs. Cancelling is only through the sleeper.
+/// Connect: send the code, store the unfinished link, and poll until the hub says the key is
+/// linked. `Ok` is the member's name from that signed answer; the member has not said That's me, so
+/// nothing syncs. Cancelling is only through the sleeper.
 pub fn redeem(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device_name: &str) -> Result<String, Failure> {
     // The app may have been told to stop while it waited for its turn: nothing is sent then.
     env.sleeper
@@ -298,7 +299,12 @@ pub fn redeem(env: &link::Env<'_>, dir: &ConfigDir, at: &Attempt, device_name: &
                 "Too many tries from this network; try again in a few minutes.".to_owned(),
             ));
         }
-        _ => return Err(Failure::Final(format!("Could not reach {}.", at.origin))),
+        _ => {
+            return Err(Failure::Final(format!(
+                "Could not reach {}. On the site, press Connect this PC again.",
+                at.origin
+            )));
+        }
     }
     let device = out.device;
     let expires = env.clock.now_unix().saturating_add(LIFETIME_SECS);

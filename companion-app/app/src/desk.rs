@@ -169,14 +169,10 @@ impl Desk {
             Err(Failure::Final(text)) => {
                 self.to(Step::Idle);
                 // A device an earlier link left on the site is still the member's to remove.
-                let left = self
-                    .notice
-                    .as_deref()
-                    .is_some_and(|n| n.ends_with(connect::NOT_FORGOTTEN));
-                self.notice = Some(if left && !text.ends_with(connect::NOT_FORGOTTEN) {
-                    format!("{text} {}", connect::NOT_FORGOTTEN)
-                } else {
-                    text
+                let said = |t: &str| t.ends_with(connect::NOT_FORGOTTEN);
+                self.notice = Some(match self.notice.take() {
+                    Some(old) if said(&old) && !said(&text) => format!("{text} {}", connect::NOT_FORGOTTEN),
+                    _ => text,
                 });
             }
             Err(Failure::Cancelled) => self.to(Step::Idle),
@@ -200,8 +196,8 @@ impl Desk {
         }
     }
 
-    /// Cancel, Undo, Escape (`Some(id)`) or the window going (`None`). True when
-    /// an attempt was running or a link awaits its Undo: the caller cleans up.
+    /// Cancel, Undo, Escape (`Some(id)`) or the window going (`None`). True when an attempt was
+    /// running or a link awaits its Undo: the caller cleans up.
     pub fn leave(&mut self, id: Option<u64>) -> bool {
         if id.is_some_and(|i| i != self.id) {
             return false;
@@ -337,6 +333,7 @@ mod tests {
         const ASK: &str = "question";
         const EXPIRED: &str = connect::EXPIRED;
         const FORGET: &str = connect::NOT_FORGOTTEN;
+        let gone = format!("Gone. {FORGET}");
         let rows = [
             // a link asks; another site, or one that is not ours, is dropped
             (&[Link("one")][..], true, ASK, ONE, ""),
@@ -389,6 +386,7 @@ mod tests {
             (&[Say(EXPIRED), Link("one")], true, ASK, ONE, ""),
             (&[Say(FORGET), Link("one")], true, ASK, ONE, FORGET),
             (&[Say(FORGET), Link("one"), Connect, Fail(FORGET)], true, "", "", FORGET),
+            (&[Say(FORGET), Link("one"), Connect, Fail("Gone.")], true, "", "", &gone),
             // success asks Is that you; That's me ends the question
             (&[Link("one"), Connect, Won("Anna")], true, "mine", ONE, ""),
             (&[Link("one"), Connect, Won("Anna"), Mine], true, "", "", ""),
@@ -401,17 +399,6 @@ mod tests {
             let seen = (got, d.overlay().step, d.overlay().origin, d.notice.unwrap_or_default());
             assert_eq!(seen, (last, step, origin.into(), notice.into()), "row {n}");
         }
-    }
-
-    #[test]
-    fn a_failure_still_names_a_device_an_earlier_link_left_on_the_site() {
-        let (d, _) = play(&[
-            Say(connect::NOT_FORGOTTEN),
-            Link("one"),
-            Connect,
-            Fail("Too many tries."),
-        ]);
-        assert_eq!(d.notice, Some(format!("Too many tries. {}", connect::NOT_FORGOTTEN)));
     }
 
     #[test]

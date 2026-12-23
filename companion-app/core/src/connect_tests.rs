@@ -203,7 +203,7 @@ const UNLINK: &str = "/api/companion/unlink";
 
 #[test]
 fn every_row_of_the_answers_table() {
-    let gone = format!("Could not reach {HUB}.");
+    let gone = format!("Could not reach {HUB}. On the site, press Connect this PC again.");
     let long = format!(r#"{{"ok":false,"error":"{}"}}"#, "x".repeat(300));
     let cut = "x".repeat(200);
     let rows = [
@@ -243,7 +243,8 @@ impl Transport for Down {
 fn no_answer_at_all_ends_the_attempt_and_stores_nothing() {
     let rig = Rig::new();
     let result = redeem(&rig.env_with(&Down), &rig.dir, &attempt(HUB, 3), "PC");
-    assert_eq!(result, Err(Failure::Final(format!("Could not reach {HUB}."))));
+    let want = format!("Could not reach {HUB}. On the site, press Connect this PC again.");
+    assert_eq!(result, Err(Failure::Final(want)));
     assert!(rig.files().is_empty() && rig.hub.first_device().is_none());
 }
 
@@ -271,17 +272,18 @@ fn nothing_happens_before_that_is_me() {
         };
         service::run(&env, &mut |_| {})
     };
+    let addons = Path::new(&rig.game()).join("Interface/AddOns");
     assert_eq!(run(), service::Stopped::NotLinked);
     assert_eq!(rig.hub.count("/api/companion/sync"), 0);
-    assert!(!Path::new("Interface/AddOns").exists());
+    assert!(!addons.exists());
     // That's me with no folder asks for one, and the run still waits for it
     assert_eq!(confirm(&rig.dir, "Anna", ""), Ok(false));
     assert_eq!(run(), service::Stopped::NotLinked);
-    assert!(!Path::new("Interface/AddOns").exists());
+    assert!(!addons.exists());
     // with a folder it installs, and now the same run syncs
     rig.sleeper.cancel_at(rig.sleeper.count() + 3);
     assert_eq!(confirm(&rig.dir, "Anna", &rig.game()), Ok(true));
-    assert!(rig.dir.load().expect("config").pending.is_none());
+    assert!(addons.exists() && rig.dir.load().expect("config").pending.is_none());
     assert_eq!(run(), service::Stopped::Cancelled);
     assert!(rig.hub.count("/api/companion/sync") >= 1);
 }
