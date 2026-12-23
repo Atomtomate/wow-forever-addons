@@ -417,10 +417,11 @@ recently recorded character, wrong for one session after a switch. Removing it f
 one line in `companion-app/app/ui/main.js`; the contract field is optional, so the hub can stop
 sending it.
 
-## D11 — The companion app updates itself (2026-12-23, **proposed**, waits for the owner's yes)
+## D11 — The companion app updates itself (2026-12-23)
 
 The owner agreed to the idea on 2026-11-14 (D9, decision 2) and on 2026-12-23 said "start on the
-self-update". It has to be in `app-v0.0.1`: a version without it can only be replaced by hand.
+self-update". **Decided** the same day, on this design: "yes, accept the design with one Approve per
+release". It has to be in `app-v0.0.1`: a version without it can only be replaced by hand.
 
 **What a member is told.** "Forever Friends updates itself while you are not playing: the sign by
 the clock goes away for a few seconds and comes back. You do nothing, and if an update fails you

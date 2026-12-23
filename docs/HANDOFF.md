@@ -3,8 +3,8 @@
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
 **Last (2026-12-23, `claude/self-update-design`): how the app updates itself, a design, no code.**
-Proposed to the owner: D11, `docs/CONTRACT.md` §5.3, and piece 7 below with the owner's steps. The
-building starts after their yes and comes before the tag `app-v0.0.1`.
+The owner accepted it the same day: D11, `docs/CONTRACT.md` §5.3, and piece 7 below with the owner's
+steps. The building is next, with a brief of its own, before the tag `app-v0.0.1`.
 
 **Before it (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
 decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
@@ -186,7 +186,7 @@ decided scope**: the owner can reorder or cut it.
    decision 4; done 2026-12-23). It builds and signs the
    release; **the first release that reaches friends waits for piece 8**.
 6. **macOS and Linux** (the `docs/IDEAS.md` entry that was next after version one).
-7. **Updates**: designed 2026-12-23, **proposed**, no code before the owner's yes
+7. **Updates**: designed and accepted by the owner 2026-12-23, not built yet
    (`docs/DECISIONS.md` D11, `docs/CONTRACT.md` §5.3). **Order:** before the tag `app-v0.0.1`.
    The app's requests to the hub trust the webpki CA roots of its build and use rustls's `ring`
    provider, which upstream has deprecated in favour of `aws-lc-rs`; updates refresh both. The
