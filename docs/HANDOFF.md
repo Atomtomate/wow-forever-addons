@@ -218,9 +218,8 @@ decided scope**: the owner can reorder or cut it.
 8. **"Connect this PC" link** (D9, decision 6). The app's half is done in pull request 25; the
    hub's half is open. **Order:** after piece 4 and before the first release to friends; it
    is numbered 8 only so that references to the other pieces stay valid.
-9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before
-   piece 4 and piece 5; it is numbered 9 only so that references to the other pieces stay
-   valid. A small headless program on the core: the sync loop, a command line with `setup`,
+9. **Headless program and Deck service** (D10). **Order:** right after the first Windows
+   release (D12). A small headless program on the core: the sync loop, a command line with `setup`,
    `run`, `status` and `remove`, the `systemctl --user` unit, and a diagnostic that prints what
    the program sees of the game process and folders on a Deck. It also takes "telling that the
    game runs" from piece 3. What is unverified on the Deck (game detection under Proton,
@@ -241,8 +240,8 @@ decided scope**: the owner can reorder or cut it.
    Cancellation: the core cancels only the poll sleep, not an in-flight HTTP call, so
    `systemctl stop` can wait up to one transport timeout.
 
-**D10 (2026-12-06): the first release target is the father's Steam Deck**, ahead of the Windows
-release. Piece 9 comes before piece 4 and piece 5, and piece 5 follows it.
+**D12 (2026-12-23): the first release goes to the friends on Windows, the Steam Deck comes right
+after it.** This replaces the order in D10.
 
 Still to be done as its own small piece (the coordinator's brief of 2026-12-06, given on the
 owner's go-ahead; not an owner quote): splitting `docs/DECISIONS.md` into one file per decision
@@ -335,8 +334,8 @@ the hub update still stand.
    run still has to show is items 2 and 4 of the addon's "Verify in client".
 4. Then the next work, both marked next in `docs/IDEAS.md`; the owner says which first:
    **macOS and Linux** (the group has Mac and Linux players; in version one they link and upload
-   but never show as in game) and **the addon list per member**. Since D10 (2026-12-06) the
-   Steam Deck comes first (piece 9); macOS and the Linux desktop stay in piece 6.
+   but never show as in game) and **the addon list per member**. The Steam
+   Deck (piece 9) comes right after the first Windows release (D12); macOS and the Linux desktop stay in piece 6.
 5. MarketScan's own "Verify in client" list is still open.
 
 ### Decided by the owner on 2026-11-13
