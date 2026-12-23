@@ -14,6 +14,10 @@ field. It must be in the first release friends install.
 Left for the game: items 2 and 4 of "Verify in client" in `addons/ForeverFriends/README.md`
 (`UnitRace` on a Skyborne of each kind; whether a profession's rank sits on the table's id or
 on a tier's).
+**Then `claude/contract-section-4`, the same day, no code:** the first run of the real hub against
+the real companion changed three rules of `docs/CONTRACT.md` §4: when a skill list replaces the
+professions, matching a character typed with its surname, and when the profile's main role is
+cleared. The hub's half is `claude/first-sync-fixes` in `Atomtomate/wow-forever-hub`.
 
 **Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
 at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
