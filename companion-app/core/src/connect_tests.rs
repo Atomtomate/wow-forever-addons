@@ -262,6 +262,8 @@ fn nothing_happens_before_that_is_me() {
         assert!(!text.contains(CODE), "the code is in {n}");
     }
     let run = || {
+        // a run that syncs would never end on this clock
+        rig.sleeper.cancel_at(rig.sleeper.count() + 3);
         let clock = rig.clock.clone();
         let env = service::Env {
             dir: &rig.dir,
@@ -281,7 +283,6 @@ fn nothing_happens_before_that_is_me() {
     assert_eq!(run(), service::Stopped::NotLinked);
     assert!(!addons.exists());
     // with a folder it installs, and now the same run syncs
-    rig.sleeper.cancel_at(rig.sleeper.count() + 3);
     assert_eq!(confirm(&rig.dir, "Anna", &rig.game()), Ok(true));
     assert!(addons.exists() && rig.dir.load().expect("config").pending.is_none());
     assert_eq!(run(), service::Stopped::Cancelled);
@@ -433,6 +434,12 @@ fn a_linked_pc_asks_nothing_and_a_removed_one_takes_the_link() {
     rig.hub.remove(&id);
     rig.hub.mint_code(CODE, "Ben");
     assert_eq!(rig.redeem(), Ok("Ben".to_owned()));
+    assert_eq!(confirm(&rig.dir, "Ben", ""), Ok(false));
+    let store = rig.dir.open_store().expect("store");
+    assert!(
+        service::is_linked(&rig.dir.load().expect("config"), &store),
+        "it syncs again"
+    );
 }
 
 #[test]
@@ -451,6 +458,12 @@ fn a_link_by_hand_in_progress_is_forgotten_at_connect() {
     assert_eq!(rig.hub.count(UNLINK), 0, "it expires on the hub, it is not unlinked");
     assert_ne!(rig.dir.load().expect("config").device, by_hand);
     assert!(unfinished(&rig.dir.load().expect("config")));
+    // also when the site then refuses the code
+    let rig = Rig::new();
+    link::start(&rig.env(), &rig.dir, &rig.dir.open_store().expect("store"), HUB, "PC").expect("by hand");
+    answer_with(&rig, &[LINK], 410, "{}");
+    assert_eq!(rig.redeem(), Err(Failure::Final(EXPIRED.into())));
+    assert!(rig.dir.load().expect("config").pending.is_none());
 }
 
 #[test]

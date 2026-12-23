@@ -196,13 +196,13 @@ impl Desk {
         }
     }
 
-    /// Cancel, Undo, Escape (`Some(id)`) or the window going (`None`). True when an attempt was
-    /// running or a link awaits its Undo: the caller cleans up.
+    /// Cancel, Undo, Escape (`Some(id)`) or the window going (`None`). True when a link awaits its
+    /// Undo: the caller cleans up. A running attempt is stopped and cleans up after itself.
     pub fn leave(&mut self, id: Option<u64>) -> bool {
         if id.is_some_and(|i| i != self.id) {
             return false;
         }
-        let held = matches!(self.step, Step::Busy { .. } | Step::Mine { .. });
+        let held = matches!(self.step, Step::Mine { .. });
         if let Step::Busy { stop, .. } = &self.step {
             stop.cancel();
         }
@@ -227,7 +227,10 @@ impl Desk {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use forever_friends_core::config::ConfigDir;
+    use forever_friends_core::fake_hub::FakeHub;
     use forever_friends_core::key::{KeyError, SEED_LEN};
+    use forever_friends_core::link::Env;
 
     const CODE: &str = "0123456789abcdef0123456789abcdef";
     const LATER: &str = "fedcba9876543210fedcba9876543210";
@@ -402,6 +405,24 @@ mod tests {
     }
 
     #[test]
+    fn connect_sends_the_newest_code_of_the_same_site() {
+        let mut d = asking("one");
+        assert!(d.intake(link_with("one", LATER), None, 101));
+        let go = connected(&mut d);
+        let hub = FakeHub::new();
+        hub.mint_code(LATER, "Anna"); // the only code this hub takes
+        let tmp = tempfile::tempdir().expect("temp dir");
+        let got = crate::link_in::with_env(1, &go.stop, |env| {
+            let env = Env {
+                transport: &hub,
+                ..*env
+            };
+            connect::redeem(&env, &ConfigDir::new(tmp.path()), &go.attempt, "PC")
+        });
+        assert_eq!(got, Ok("Anna".into()));
+    }
+
+    #[test]
     fn connect_ends_a_link_by_hand() {
         let mut d = asking("one");
         let hand = CancelFlag::new();
@@ -456,7 +477,7 @@ mod tests {
     fn leaving_a_running_attempt_stops_it_and_its_answer_is_known_as_left() {
         let mut d = asking("one");
         let go = connected(&mut d);
-        assert!(d.leave(Some(go.id)));
+        assert!(!d.leave(Some(go.id)), "the attempt cleans up after itself");
         assert!(go.stop.is_cancelled());
         assert!(!d.finished(go.id, Ok("Anna".into())));
         assert_eq!(step(&d), "");

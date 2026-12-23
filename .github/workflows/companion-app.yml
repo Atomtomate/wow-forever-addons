@@ -174,7 +174,9 @@ jobs:
           Link second
           Until 'the question of the second link' { (Page 'document.body.innerText') -match 'Connect this PC to\s+https://second\.example\.invalid' }
           Until 'one program, the first' { (@(Get-Process forever-friends).Id -join ',') -eq "$($app.Id)" }
-          if ((Page 'document.documentElement.outerHTML') -match $code) { throw 'the code is on the page' }
+          $html = Page 'document.documentElement.outerHTML'
+          if ($html -notmatch 'second\.example\.invalid') { throw 'the page could not be read' }
+          if ($html -match $code) { throw 'the code is on the page' }
 
           try { [Net.Dns]::GetHostAddresses('control.example.invalid') } catch { }
           Until 'the DNS log to show a lookup' { Get-WinEvent $dns -ErrorAction Ignore | Where-Object Message -match 'control\.example\.invalid' }

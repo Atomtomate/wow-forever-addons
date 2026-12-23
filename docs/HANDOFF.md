@@ -179,11 +179,9 @@ decided scope**: the owner can reorder or cut it.
    `docs/CONTRACT.md` change come first, in this piece. The transport bundles the webpki CA roots
    (they change only with a new build) and uses rustls's `ring` provider, which upstream has
    deprecated in favour of `aws-lc-rs`, so updates must refresh both.
-8. **"Connect this PC" link**, with the hub's side and the `docs/CONTRACT.md` §3 change first
-   (D9, decision 6). The URL scheme, the confirmation in the app, and whether typing the address
-   stays as a fallback. **Order:** after piece 4 and before the first release to friends; it
-   is numbered 8 only so that references to the other pieces stay valid. It also adds the scheme
-   registration to `docs/CONTRACT.md` §5.
+8. **"Connect this PC" link** (D9, decision 6). The app's half is done in pull request 25; the
+   hub's half is open. **Order:** after piece 4 and before the first release to friends; it
+   is numbered 8 only so that references to the other pieces stay valid.
 9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before
    piece 4 and piece 5; it is numbered 9 only so that references to the other pieces stay
    valid. A small headless program on the core: the sync loop, a command line with `setup`,

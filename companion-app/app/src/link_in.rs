@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use forever_friends_core::clock::{CancelFlag, Clock, SystemClock, SystemSleeper};
 use forever_friends_core::config::{Config, ConfigDir, Store};
-use forever_friends_core::connect::{self, Parsed};
+use forever_friends_core::connect::{self, Failure, NOT_FORGOTTEN, Parsed};
 use forever_friends_core::key::OsKeys;
 use forever_friends_core::link;
 use forever_friends_core::platform::host_name;
@@ -134,9 +134,13 @@ fn work(app: &AppHandle, f: impl FnOnce(&AppHandle, &ConfigDir) + Send + 'static
 fn attempt(app: &AppHandle, go: Go) {
     work(app, move |app, dir| {
         let result = with_env(20, &go.stop, |env| connect::redeem(env, dir, &go.attempt, &host_name()));
+        let remains = matches!(&result, Err(Failure::Final(text)) if text.ends_with(NOT_FORGOTTEN));
         // A step the member has left stored what it stored: it is undone whatever the answer was.
         if !desk(app, |d| d.finished(go.id, result)) {
             say(app, clean_up(dir));
+            if remains {
+                window::open_main(app); // the desk says it; the window may have been closed
+            }
         }
     });
 }
@@ -146,12 +150,14 @@ fn attempt(app: &AppHandle, go: Go) {
 /// to forget.
 fn clean_up(dir: &ConfigDir) -> Option<&'static str> {
     let unfinished = dir.load().is_ok_and(|cfg| connect::unfinished(&cfg));
-    (unfinished && !with_env(5, &CancelFlag::new(), |env| connect::forget(env, dir))).then_some(connect::NOT_FORGOTTEN)
+    (unfinished && !with_env(5, &CancelFlag::new(), |env| connect::forget(env, dir))).then_some(NOT_FORGOTTEN)
 }
 
+/// Say it, in a window that may have been closed: the member has something to do about it.
 fn say(app: &AppHandle, text: Option<&str>) {
     if let Some(text) = text {
         desk(app, |d| d.notice = Some(text.into()));
+        window::open_main(app);
     }
 }
 
@@ -170,34 +176,36 @@ pub fn leave(app: &AppHandle, id: Option<u64>) {
 /// That's me: the name goes into the config, the addon is installed, and the rest follows.
 fn confirm(app: &AppHandle, member: String) {
     work(app, move |app, dir| {
-        let mut notes = Vec::new();
-        let installed = connect::confirm(dir, &member, &sync::form(dir).game);
-        if installed.is_err() {
-            notes.extend(clean_up(dir).map(String::from));
-        }
-        match &installed {
-            Err(text) => notes.insert(0, text.clone()),
-            Ok(true) => notes.push(RESTART.into()),
-            Ok(false) => {}
-        }
-        if installed.is_ok() {
-            // The owner's choice (D9, decision 6): That's me also starts the app with the computer.
-            // Delete this statement alone to drop it; the notice then says only the rest.
-            if crate::tray::set_autostart(app, true) {
-                notes.push(format!(
-                    "Forever Friends now starts with the computer; “{}” in Settings turns that off.",
-                    crate::platform::autostart_label()
-                ));
+        let installed = match connect::confirm(dir, &member, &sync::form(dir).game) {
+            Ok(installed) => installed,
+            Err(text) => {
+                let remains = clean_up(dir).map(|t| format!("{text} {t}"));
+                return say(app, Some(&remains.unwrap_or(text)));
             }
-            sync::publish(
-                app,
-                match installed {
-                    Ok(true) => View::of("starting"),
-                    _ => View::form(None, sync::form(dir)),
-                },
-            );
+        };
+        let mut notes = Vec::new();
+        if installed {
+            notes.push(RESTART.to_owned());
         }
-        desk(app, |d| d.notice = (!notes.is_empty()).then(|| notes.join(" ")));
+        // The owner's choice (D9, decision 6): That's me also starts the app with the computer.
+        // Delete this statement alone to drop it; the notice then says only the rest.
+        if crate::tray::set_autostart(app, true) {
+            notes.push(format!(
+                "Forever Friends now starts with the computer; “{}” in Settings turns that off.",
+                crate::platform::autostart_label()
+            ));
+        }
+        let view = if installed {
+            View::of("starting")
+        } else {
+            View::form(None, sync::form(dir))
+        };
+        sync::publish(app, view);
+        desk(app, |d| {
+            // A linked PC asks nothing: a link that came while this was saving goes.
+            d.leave(None);
+            d.notice = (!notes.is_empty()).then(|| notes.join(" "));
+        });
     });
 }
 

@@ -342,7 +342,9 @@ answer follows its item; only 5 stays open.
    its last paragraph) is accepted.
    **2026-12-23, confirmed by the owner** (through the organizing session): the app is built as
    §3.4 is written, typing the address stays as the fallback behind "Set up by hand", and the
-   risk §3.4 names is accepted.
+   risk §3.4 names is accepted. Later that day the organizing session changed two rules of §3.4 to
+   keep the app small: no "Try again", and a quit before That's me is undone at the next start.
+   The owner reads both in pull request 25.
 7. **The Windows installer and WebView2.** Tauri's NSIS installer has a
    `webviewInstallMode` (Tauri's "Windows Installer" guide, read 2026-11-14 from
    `tauri-apps/tauri-docs`):
