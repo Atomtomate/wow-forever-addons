@@ -179,7 +179,8 @@ the hub for a short code, and a member who is logged in on the hub approves that
    from one address in 15 minutes and at most 20 pending links on the hub (an expired pending
    link is deleted, not counted); the companion says to try again later.
 3. The companion stores the device id, the key, the code and the expiry in its config, then
-   shows the code and opens `<hub address>/companion/link?code=<user_code>` in the browser. It
+   shows the code and the address of the page to approve it on,
+   `<hub address>/companion/link?code=<user_code>`, and opens it in the browser where it can. It
    builds that address itself; the hub does not name a page for it to open. The member, logged
    in on the hub, sees the PC's name, the code and the line "Press Link only if this code is
    shown by the companion on your own PC", with a Link and a Decline button (a form of the
@@ -516,8 +517,7 @@ argument.
    site, which the hub now answers with 401, takes the link like a fresh one. To the same hub:
    "This PC is already connected to <hub> as <member>." To another hub: "This PC is connected to
    <hub A>. The link was for <hub B>. To connect it to another site, remove this PC on your
-   profile on <hub A> first." (The app has no remove of its own yet.) In both the code is never
-   sent and expires on the hub.
+   profile on <hub A> first." In both the code is never sent and expires on the hub.
 7. **A PC with a link in progress** from "Set up by hand" (§3.1, a pending code shown): the
    question is asked as above, and Connect forgets the pending link; its pending device expires
    on the hub.
@@ -541,7 +541,8 @@ loopback. Removing it later is a change to the app alone.
   redirect (the hub's `form-action 'self'` would block a redirect to another scheme). It
   shows the link as a button, "Open Forever Friends", and may also open it with a script the
   page's own policy allows, with the lines "Nothing happened? Install Forever Friends first
-  (Download), then press Connect this PC again." and "The link works for ten minutes, once."
+  (Download), then press Connect this PC again. If your browser will not open the app, use Set up
+  by hand below." and "The link works for ten minutes, once."
 - Once the PC is linked it is on the member's profile like any other, and removing it there
   works as in §3.1.
 
