@@ -109,3 +109,84 @@ jobs:
           name: forever-friends-windows-installer
           path: companion-app/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      # The scheme stands in tauri.conf.json without its plugin (the app reads the link from its
+      # arguments), so only an installed copy shows that docs/CONTRACT.md §5.1's keys are written.
+      - name: The installer registers the link type and the uninstaller removes it
+        shell: pwsh
+        working-directory: companion-app/target/release/bundle/nsis
+        run: |
+          $key = 'HKCU:\Software\Classes\foreverfriends'
+          $dir = "$env:LOCALAPPDATA\Forever Friends"
+          $exe = "$dir\forever-friends.exe"
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+          $want = @{
+            $key = 'URL:io.github.atomtomate.foreverfriends protocol'
+            "$key\DefaultIcon" = "`"$exe`",0"
+            "$key\shell\open\command" = "`"$exe`" `"%1`""
+          }
+          foreach ($k in $want.Keys) {
+            $got = (Get-Item $k).GetValue('')
+            if ($got -cne $want[$k]) { throw "$k is '$got', not '$($want[$k])'" }
+          }
+          if ((Get-Item $key).GetValue('URL Protocol') -cne '') { throw 'URL Protocol is missing' }
+          if (Test-Path 'HKLM:\Software\Classes\foreverfriends') { throw 'a key was written for the whole machine' }
+          Start-Process "$dir\uninstall.exe" '/S' -Wait
+          if (Test-Path $key) { throw 'the uninstaller left the key' }
+          # A key that names another install's program is not this uninstaller's to delete.
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+          Set-Item "$key\shell\open\command" '"C:\elsewhere\forever-friends.exe" "%1"'
+          Start-Process "$dir\uninstall.exe" '/S' -Wait
+          if (Test-Path $exe) { throw 'the second uninstall did not run' }
+          if (-not (Test-Path $key)) { throw 'the uninstaller deleted a key another install wrote' }
+      # The one part no test on Linux reaches: the installed program started by its link, and a second
+      # link reaching it. The page is read over WebView2's own debugging port, which a policy of
+      # this machine opens (the runner is an administrator, and for one the variable is ignored); what
+      # was looked up is read from Windows' DNS log.
+      - name: A link starts the installed app and a second one reaches it, with nothing sent
+        shell: pwsh
+        timeout-minutes: 5
+        working-directory: companion-app/target/release/bundle/nsis
+        run: |
+          New-Item 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' -Force |
+            New-ItemProperty -Name forever-friends.exe -Value '--remote-debugging-port=9222' | Out-Null
+          $code = '4f0c9e2a7b1d83e65a0f9c7d2e4b6a18'
+          @'
+          const page = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((t) => t.type === "page");
+          const ws = new WebSocket(page.webSocketDebuggerUrl);
+          ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: process.argv[2] } }));
+          ws.onmessage = (m) => { console.log(JSON.parse(m.data).result.result.value); process.exit(0); };
+          '@ | Set-Content "$env:RUNNER_TEMP\page.mjs"
+          function Page($js) { (node "$env:RUNNER_TEMP\page.mjs" $js 2>"$env:RUNNER_TEMP\page.err") -join ' ' }
+          function Link($name) { Start-Process "foreverfriends://connect?v=1&hub=https%3A%2F%2F$name.example.invalid&code=$code" }
+          function Until($what, $test) { foreach ($i in 1..60) { if (& $test) { return }; Start-Sleep 1 }; Why; throw "not within a minute: $what. The page: $(Page 'document.body.innerText')" }
+          function Why {
+            Get-Content "$env:RUNNER_TEMP\page.err"
+            Get-CimInstance Win32_Process -Filter "Name='forever-friends.exe' or Name='msedgewebview2.exe'" | Format-List ProcessId, CommandLine
+          }
+          $dns = 'Microsoft-Windows-DNS-Client/Operational'
+          wevtutil sl $dns /e:true
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+
+          Link first
+          Until 'the question of the first link' { (Page 'document.body.innerText') -match 'Connect this PC to\s+https://first\.example\.invalid' }
+          $app = Get-Process forever-friends
+          Page 'document.querySelector("#link .quiet").click()'
+          Link second
+          Until 'the question of the second link' { (Page 'document.body.innerText') -match 'Connect this PC to\s+https://second\.example\.invalid' }
+          Until 'one program, the first' { (@(Get-Process forever-friends).Id -join ',') -eq "$($app.Id)" }
+          $html = Page 'document.documentElement.outerHTML'
+          if ($html -notmatch 'second\.example\.invalid') { throw 'the page could not be read' }
+          if ($html -match $code) { throw 'the code is on the page' }
+
+          try { [Net.Dns]::GetHostAddresses('control.example.invalid') } catch { }
+          Until 'the DNS log to show a lookup' { Get-WinEvent $dns -ErrorAction Ignore | Where-Object Message -match 'control\.example\.invalid' }
+          if (Get-WinEvent $dns -ErrorAction Ignore | Where-Object Message -match '(first|second)\.example\.invalid') { throw 'the app looked a site up before Connect' }
+
+          Stop-Process $app.Id
+          Wait-Process msedgewebview2 -Timeout 30 -ErrorAction Ignore
+          $files = Get-ChildItem "$env:LOCALAPPDATA\ForeverFriends", "$env:LOCALAPPDATA\io.github.atomtomate.foreverfriends", "$env:APPDATA\io.github.atomtomate.foreverfriends" -Recurse -File -ErrorAction Ignore
+          if (-not $files) { throw 'the app left no file to look at' }
+          $files | Select-String $code -SimpleMatch -List | ForEach-Object { throw "the code is in $($_.Path)" }
+          if ($files.Name -contains 'device.key') { throw 'a key was made before Connect' }
+          Start-Process "$env:LOCALAPPDATA\Forever Friends\uninstall.exe" '/S' -Wait
+          if (Test-Path 'HKCU:\Software\Classes\foreverfriends') { throw 'the uninstaller left the key' }

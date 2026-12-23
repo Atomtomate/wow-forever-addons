@@ -39,7 +39,7 @@ pub struct Env<'a> {
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
     /// 429 from the hub or something in front of it.
-    #[error("the site is busy; try again in a few minutes")]
+    #[error("too many tries from this network; try again in a few minutes")]
     Busy,
     /// The code ran out or was declined.
     #[error("the link expired or was declined")]
@@ -71,7 +71,8 @@ impl From<Cancelled> for LinkError {
 /// a new start would only spend the hub's limit on link starts. `now` is unix seconds.
 pub fn resume(cfg: &Config, hub: &str, now: i64) -> Option<Pending> {
     let p = cfg.pending.as_ref()?;
-    if cfg.hub != hub || cfg.device.is_empty() || now >= p.expires_unix {
+    // An empty code is a link made from the site (§3.4) that the member has not confirmed: nothing to show.
+    if cfg.hub != hub || cfg.device.is_empty() || p.code.is_empty() || now >= p.expires_unix {
         return None;
     }
     Some(p.clone())
@@ -79,7 +80,7 @@ pub fn resume(cfg: &Config, hub: &str, now: i64) -> Option<Pending> {
 
 /// What `start` keeps of the PC's name: cut to [`wire::MAX_DEVICE_NAME`] code points when the
 /// trimmed name is longer, otherwise the name as it is.
-fn cut_name(name: &str) -> String {
+pub(crate) fn cut_name(name: &str) -> String {
     let trimmed = name.trim();
     if trimmed.chars().count() > wire::MAX_DEVICE_NAME {
         trimmed.chars().take(wire::MAX_DEVICE_NAME).collect()
@@ -109,7 +110,7 @@ pub fn start(
 ) -> Result<Pending, LinkError> {
     let key = DeviceKey::from_seed(&env.keys.new_seed()?);
     let name = cut_name(device_name);
-    let (out, res) = hub::start_link(env.transport, hub, env.user_agent, &name, &key.public_b64());
+    let (out, res) = hub::start_link(env.transport, hub, env.user_agent, &name, &key.public_b64(), "");
     match res.outcome {
         Outcome::Ok => {}
         Outcome::Throttled => return Err(LinkError::Busy),

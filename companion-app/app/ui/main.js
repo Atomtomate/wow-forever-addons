@@ -7,6 +7,10 @@
   var tauri = window.__TAURI__;
   var SVG = "http://www.w3.org/2000/svg";
   var shown = null;
+  var lastView = null; // the newest view, drawn once no link step covers it
+  var byHand = false;  // "Set up by hand" was chosen; lives until the state leaves setup
+  var cover = { id: null, step: "" };
+  var hold = { button: null, timer: null };
 
   function $(id) { return document.getElementById(id); }
 
@@ -129,20 +133,43 @@
     return input;
   }
 
+  // Before the PC is linked: the site's button does the work; the form below stays as the fallback.
+  function landing(panel, view) {
+    picture(panel, "art-sign", "Welcome to Forever Friends", "Go back to the site and press Connect this PC.");
+    if (view.note) { note(panel, view.note); }
+    var by = button(add(panel, "div", "actions center", ""), "Set up by hand", true);
+    by.type = "button";
+    by.addEventListener("click", function () { byHand = true; render(lastView); });
+  }
+
+  function note(panel, text) {
+    var alert = add(panel, "div", "alert", "");
+    alert.setAttribute("role", "alert");
+    alert.tabIndex = -1;
+    symbol(alert, "i-alert", "icon");
+    add(alert, "span", "", text);
+    return alert;
+  }
+
+  // `view.form.linked`: the site already linked this PC, only the game folder is still to be asked for.
   function form(panel, view) {
     var alert = null;
-    picture(panel, "art-sign", "Welcome to Forever Friends",
-      "Link this PC to your group’s site once, and you will see who is in game.");
-    if (view.note) {
-      alert = add(panel, "div", "alert", "");
-      alert.setAttribute("role", "alert");
-      alert.tabIndex = -1;
-      symbol(alert, "i-alert", "icon");
-      add(alert, "span", "", view.note);
+    var only = !!(view.form && view.form.linked);
+    if (only) {
+      picture(panel, "art-sign", "Where is the game?", "Pick the _forever_ folder inside World of Warcraft.");
+    } else {
+      picture(panel, "art-sign", "Welcome to Forever Friends",
+        "Link this PC to your group’s site once, and you will see who is in game.");
     }
+    if (view.note) { alert = note(panel, view.note); }
     var f = add(panel, "form", "", "");
-    var hub = field(f, "hub", "Site address", view.form && view.form.hub, "Copy it from the site’s Companion page.");
-    hub.placeholder = "https://…";
+    var hub = null;
+    if (only) {
+      hub = { value: view.form.hub };
+    } else {
+      hub = field(f, "hub", "Site address", view.form && view.form.hub, "Copy it from the site’s Companion page.");
+      hub.placeholder = "https://…";
+    }
     var game = field(f, "game", "Game folder", view.form && view.form.game,
       "The _forever_ folder inside World of Warcraft.");
     var browse = button(game.parentNode, "Browse…", true, "i-folder");
@@ -150,7 +177,7 @@
       tauri.core.invoke("pick_folder").then(function (path) { if (path) { game.value = path; } }).catch(function () {});
     });
     var actions = add(f, "div", "actions", "");
-    var go = button(actions, "Connect", false);
+    var go = button(actions, only ? "Continue" : "Connect", false);
     f.addEventListener("submit", function (event) {
       event.preventDefault();
       go.disabled = true;
@@ -158,7 +185,7 @@
         .catch(function () { go.disabled = false; });
     });
     // After a failed Connect the keyboard starts at the message; on a fresh form, at the address.
-    if (alert) { alert.focus(); } else if (!hub.value) { hub.focus(); }
+    if (alert) { alert.focus(); } else if (only) { game.focus(); } else if (!hub.value) { hub.focus(); }
   }
 
   function copy(text, b) {
@@ -192,6 +219,108 @@
     wait(panel, "Waiting for the site…");
   }
 
+  // ---- "Connect this PC" from the site: Rust says which step covers the window (`get_link`, event `link`).
+
+  function answer(kind) {
+    tauri.core.invoke("answer", { id: cover.id, kind: kind }).catch(function () {});
+  }
+
+  function choice(parent, label, kind, quiet) {
+    var b = button(parent, label, quiet);
+    b.type = "button";
+    b.addEventListener("click", function () { if (!quiet) { b.disabled = true; } answer(kind); });
+    return b;
+  }
+
+  // A button that cannot be pressed until the window has had focus for one second without a break,
+  // so a click meant for the browser's own prompt cannot land on it. Blur disables it again.
+  function arm() {
+    clearTimeout(hold.timer);
+    if (!hold.button) { return; }
+    hold.button.disabled = true;
+    if (document.hasFocus()) {
+      var b = hold.button;
+      hold.timer = setTimeout(function () { b.disabled = false; }, 1000);
+    }
+  }
+
+  function question(panel, ov) {
+    var ask = add(panel, "h1", "ask", "Connect this PC to ");
+    var line = add(ask, "span", "line", "");
+    add(line, "bdi", "origin", ov.origin);
+    line.appendChild(document.createTextNode("?"));
+    add(panel, "p", "lead", "Forever Friends will link this PC to your account on that site and send it what the site’s "
+      + "Companion page lists. Only press Connect if you just pressed “Connect this PC” on that site yourself.");
+    var actions = add(panel, "div", "actions left", "");
+    hold.button = choice(actions, "Connect", "connect", false);
+    var cancel = choice(actions, "Cancel", "leave", true);
+    arm();
+    cancel.focus();
+  }
+
+  function busy(panel, ov) {
+    var line = wait(panel, "Connecting to ");
+    add(line.lastChild, "bdi", "origin", ov.origin);
+    line.lastChild.appendChild(document.createTextNode("…"));
+    choice(add(panel, "div", "actions left", ""), "Cancel", "leave", true).focus();
+  }
+
+  function mine(panel, ov) {
+    var says = add(panel, "p", "ask", "Connected to ");
+    add(says, "bdi", "origin", ov.origin);
+    says.appendChild(document.createTextNode(" as "));
+    add(says, "strong", "member", ov.member);
+    says.appendChild(document.createTextNode(". Is that you?"));
+    var actions = add(panel, "div", "actions left", "");
+    hold.button = choice(actions, "That’s me", "mine", false);
+    var undo = choice(actions, "Undo", "leave", true);
+    arm();
+    undo.focus();
+  }
+
+  var covers = { question: question, busy: busy, mine: mine };
+
+  function showNotice(text) {
+    var strip = $("notice");
+    if (strip.dataset.text === (text || "")) { return; }
+    strip.dataset.text = text || "";
+    strip.textContent = "";
+    strip.hidden = !text;
+    if (!text) { return; }
+    add(strip, "span", "grow", text);
+    var ok = button(strip, "OK", true);
+    ok.type = "button";
+    ok.addEventListener("click", function () { strip.hidden = true; answer("dismiss"); });
+  }
+
+  // One draw per id: a repeated overlay must not move the focus or restart the second.
+  function applyLink(ov) {
+    showNotice(ov.notice);
+    if (ov.id === cover.id) { return; }
+    cover = { id: ov.id, step: covers[ov.step] ? ov.step : "" };
+    clearTimeout(hold.timer);
+    hold.button = null;
+    var panel = $("link");
+    panel.textContent = "";
+    panel.hidden = !cover.step;
+    document.body.classList.toggle("covered", !!cover.step);
+    if (cover.step) { covers[cover.step](panel, ov); } else if (lastView) { render(lastView); }
+  }
+
+  window.addEventListener("blur", function () {
+    clearTimeout(hold.timer);
+    if (hold.button) { hold.button.disabled = true; }
+  });
+  window.addEventListener("focus", arm);
+  // Enter never presses the gated button, wherever the focus is; on another button it presses that one.
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && cover.step && cover.step !== "mine") { event.preventDefault(); answer("leave"); }
+    if (event.key !== "Enter" || !hold.button) { return; }
+    event.preventDefault();
+    var on = event.target;
+    if (on.tagName === "BUTTON" && on !== hold.button && !event.repeat) { on.click(); }
+  }, true);
+
   function settings(view) {
     var away = view.state === "elsewhere";
     $("pc-badge").className = away ? "badge info" : "badge ok";
@@ -215,12 +344,17 @@
   }
 
   function render(view) {
+    lastView = view;
+    if (cover.step) { return; }
+    if (view.state !== "not_set_up" && view.state !== "linking") { byHand = false; }
     var setup = view.state === "not_set_up" || view.state === "linking";
     $("bar").hidden = setup;
     if (setup) {
       var panel = $("setup");
       panel.textContent = "";
-      if (view.state === "linking") { linking(panel, view); } else { form(panel, view); }
+      if (view.state === "linking") { linking(panel, view); }
+      else if (view.state === "not_set_up" && !byHand && !(view.form && view.form.linked)) { landing(panel, view); }
+      else { form(panel, view); }
       select("setup");
       return;
     }
@@ -270,5 +404,7 @@
   });
 
   tauri.event.listen("view", function (event) { render(event.payload); });
+  tauri.event.listen("link", function (event) { applyLink(event.payload); });
   tauri.core.invoke("get_view").then(render).catch(function () {});
+  tauri.core.invoke("get_link").then(applyLink).catch(function () {});
 })();

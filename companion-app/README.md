@@ -3,7 +3,7 @@
 A tray-first desktop app in Rust and Tauri 2. It links a PC to the site, keeps the addon and the
 member list in the game folder, sends the characters, and shows in a small window who is in game.
 The shipped companion is still the Go program in `companion/` until this app reaches parity. No
-hub address is in this repository: the member types it.
+hub address is in this repository: the site's link carries it, or the member types it.
 
 ## What it does today
 
@@ -11,10 +11,16 @@ hub address is in this repository: the member types it.
   tray menu does. The menu's first line, and the icon's tooltip, say "2 in game", "Nobody in
   game" or "Forever Friends" when that is not known. Left click on the icon opens the window
   (not on Linux, which sends no click events: use the menu).
-- **First start:** the window asks for the site's address and the game folder (found in the usual
-  place on Windows, with a **Browse...** button to pick it), then **Connect**: it shows a code and the
-  site's page (with **Copy**) where a logged-in member presses Link, and goes on to the list by
-  itself. Setup installs the addon (restart the game once afterwards).
+- **First start:** as long as no site is linked the window opens by itself and says to press
+  **Connect this PC** on the site. That button opens a `foreverfriends://` link; the app shows the
+  site's address and asks, links the PC on **Connect**, asks "Is that you?" with the member's name,
+  and only on **That's me** installs the addon, starts syncing and switches on starting with the
+  computer. It then says to restart the game once. **Undo** or closing the window takes the link
+  back; after a quit the next start does. The rules are `docs/CONTRACT.md` §3.4; what the installer
+  registers is §5.1.
+- **Set up by hand**, a small button below, is the old way: the site's address and the game folder
+  (found in the usual place on Windows, with a **Browse...** button to pick it), then **Connect**: it
+  shows a code and the site's page (with **Copy**) where a logged-in member presses Link.
 - **Afterwards:** the background loop of the core (`service::run`, the same function the
   headless program runs) syncs, and the window lists who is in game first ("In game · last on
   <character>", the D8 revision's wording), then everyone with their main. An older
@@ -24,14 +30,15 @@ hub address is in this repository: the member types it.
 - **One loop per PC:** whichever program holds `run.lock` in the config folder syncs. If the
   headless program already runs, the window says so and takes over a minute after it stops.
   The config folder is the headless program's (`docs/CONTRACT.md` §5); `FF_CONFIG_DIR` overrides it.
-- Optional **start with the computer** toggle in the tray menu (off until switched on). A second
-  start brings the first one's window forward. On the very first start one notification says
+- Optional **start with the computer** toggle in the tray menu and in Settings (off until That's me
+  or the member switches it on). A second start brings the first one's window forward. On the very first start one notification says
   "Forever Friends is in your tray" (a marker file `first-start-done` in the app's data folder).
 - macOS: tray only, no dock icon; the game's process cannot be listed there, so it syncs at the
   idle pace and never shows anyone in game from this PC.
 
-Not here yet: updates, code signing, the `foreverfriends://` link, an installer for macOS and
-Linux (the Steam Deck uses the headless program, D10).
+Not here yet: updates, code signing, an installer and the `foreverfriends://` link for macOS and
+Linux (the Steam Deck uses the headless program, D10). To unlink this PC, remove it on your
+profile on the site.
 
 ## For testers
 
@@ -76,7 +83,9 @@ from the game. Carry it on; do not add a second style.
 `tauri.conf.json`, `icons/`: see `ASSETS.md`). The app's own operating-system differences are
 functions in `app/src/platform.rs`; the core's (process list, case rules, install candidates) are
 in `core/src/platform/`. Dependencies follow the rule in the root `CLAUDE.md`; the app uses `tauri`,
-four first-party plugins and `serde`.
+four first-party plugins, `serde` and `serde_json` (named by what Tauri's macro writes for the
+`plugins` block of `tauri.conf.json`). That block is only the installer's note of the link type: no
+deep-link plugin is loaded, `app/src/link_in.rs` reads the link from the program's arguments.
 
 ## What `core/` holds so far
 
@@ -93,6 +102,7 @@ that the Go code generated.
 | `instance` | `instance` | One companion per user (a lock), and the stop-request file. |
 | (new) | `pathx` | Path styles, and case-insensitive resolution of a game folder on a case-sensitive disk. |
 | `syncer` | `syncer` | The background loop: when to sync, the outage report, what each answer does (piece 9). |
+| (new) | `connect` | The site's `foreverfriends://` link (`docs/CONTRACT.md` §3.4): reads it, sends its code, undoes or confirms. The window's half, which question is open and what a second link may do, is `app/src/desk.rs`. |
 | (new) | `service` | `run` (lock, addon, loop, what the hub said) and `set_up` (check, install, link): the one copy both programs call. |
 
 Things to know:
@@ -141,25 +151,57 @@ network.
 Five minutes, on Windows, the owner. Nothing here is claimed to work until a result is written
 in. Install first (see "Getting the Windows installer"); have the site's address (its
 `/companion` page shows it) and a login on the site. Right-hand column: what you should see.
+The site's own button has its sheet below, "Verify Connect this PC on the PC"; rows 2 to 4 and 9
+here are the way by hand.
 
 | # | Do this | You should see |
 |---|---------|----------------|
-| 1 | Start Forever Friends from the Start menu, find the tray icon (under the ^ if hidden), left-click it. | A small window "Forever Friends" with "Welcome to Forever Friends", two fields and **Connect**. |
-| 2 | Look at the game folder field. | The `...\World of Warcraft\_forever_` folder filled in if the game is in the usual place; otherwise the field is empty; **Browse...** is always there, and picking the `_forever_` folder fills it. |
+| 1 | Start Forever Friends from the Start menu. Close the window; find the tray icon (under the ^ if hidden), left-click it. | The window opens by itself, and again from the icon: "Welcome to Forever Friends", "Go back to the site and press Connect this PC." and a small **Set up by hand**. |
+| 2 | Press **Set up by hand**; look at the game folder field. | Two fields and **Connect**. The `...\World of Warcraft\_forever_` folder filled in if the game is in the usual place; otherwise the field is empty; **Browse...** is always there, and picking the `_forever_` folder fills it. |
 | 3 | Type or paste the site's address, press **Connect**. | "Connecting to the site...", then "Approve this PC on the site" with the address (and **Copy**) and a large code like `ABCD-EFGH`. |
-| 4 | In a browser where you are logged in to the site, open that address and press Link. | Within a few seconds the window turns into the list, with the tabs **Friends** and **Settings** on top. |
+| 4 | In a browser where you are logged in to the site, open that address and press Link. | Within a few seconds the window turns into the list, with the tabs **Friends** and **Settings** on top, and "Restart the game once." above it until you press **OK**. |
 | 5 | Read the list. | Every member with "Main: <name>". Until the hub sends `in_game` this is one plain list with no headings. |
 | 6 | **After the hub's `in_game` change:** start the game, wait about a minute. | An "In game" heading appears, with "Everyone else" below it, and your name moves to "In game" as "In game · last on <character>" with a green dot (the character you last logged out or `/reload`ed on). The tray tooltip and the first line of the tray menu say "1 in game". |
 | 7 | Look in `<game folder>\Interface\AddOns`. Restart the game once. | The folders `ForeverFriends` and `ForeverFriendsData`; the game lists the addon. |
 | 8 | Quit from the tray menu, start the app again. | The list comes back with no setup. |
-| 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then try again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
-| 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." with the form. |
+| 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then press Connect again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
+| 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." on the first screen. |
 | 11 | The published installer, signed out of GitHub, in Edge: follow the release notes; afterwards check `docs/CONTRACT.md` §5.2 with `dir` and `reg query`, before and after uninstalling. | The warnings and buttons as the notes name them; **Run Forever Friends** ticked; the tray note after Finish. Write down each §5.2 line that differs. |
 
 Write down anything that differs, with the exact words on screen. Not checked by anyone yet: the
 window on a real display (the build starts under a virtual display only), the dialog, the tray
 tooltip on Windows, and what the hub's `in_game` really carries: the hub's side is its own
 change (`docs/CONTRACT.md` §3.3 is the agreed shape).
+
+## Verify Connect this PC on the PC
+
+Ten minutes and one wait, on Windows, the owner, once the site has its **Connect this PC** button. CI proves
+that the installer writes and removes the link type and that a link starts the installed app and
+reaches a running one; the page's rules are checked in Chromium on Linux. The rest only a Windows
+screen can show, and none of it has been seen yet. To start
+over at any point: remove this PC on your profile, quit the app, rename `%LOCALAPPDATA%\ForeverFriends`.
+The site takes five connects from one address in 15 minutes, and the sheet has six or seven: when
+the app says "Too many tries from this network", wait a quarter of an hour and press again.
+
+| # | Do this | You should see |
+|---|---------|----------------|
+| C1 | After installing, in a command prompt: `reg query HKCU\Software\Classes\foreverfriends /s`. | Four values; the command is `"...\Forever Friends\forever-friends.exe" "%1"`. |
+| C2 | Press **Finish** in the installer with **Run Forever Friends** ticked. | The window opens by itself: "Go back to the site and press Connect this PC." |
+| C3 | Close the window (the app stays in the tray). In **Edge**, on the site's Companion page, press **Connect this PC**. | The browser asks whether to open Forever Friends (write down its words and buttons). After you allow it the app's window comes to the **front** with "Connect this PC to `https://...`?" and the site's whole address. |
+| C4 | Look at the question, touch nothing. | **Connect** is grey for one second, then usable. The keyboard is on **Cancel** (press Tab once and back to see the ring). |
+| C5 | Press Enter. Then get the question again from the site and press Escape; again, and close the window with the X; again, press Tab to reach **Connect** and press Enter there. | The first three cancel. Enter on **Connect** does nothing. After each, your profile on the site shows no new PC. |
+| C6 | With the question open and **Connect** usable, click into another window, then click straight on **Connect** without a pause. | That click does not connect: the second starts again when the window gets the focus back. |
+| C7 | Quit the app from the tray, then press **Connect this PC** in **Chrome**. | Chrome asks in its own words; the app starts and shows the question. |
+| C8 | Press **Connect**. At "Is that you?" press nothing yet: look at Task Manager, Startup apps, and at `Interface\AddOns` in the game folder. | "Connected to `https://...` as **<your name>**. Is that you?" No startup entry for Forever Friends, no new folders. |
+| C9 | Press **Undo**. Repeat C7 and C8 and close the window there. Repeat once more, Quit from the tray there and start the app again. | Each time this PC is gone from your profile within a few seconds (after the quit: once the app has started again), and the app starts over with "Go back to the site...". |
+| C10 | Connect once more and press **That's me**. | The list, and above it "Restart the game once. Forever Friends now starts with the computer; “Start with Windows” in Settings turns that off." **Settings** shows the switch on. **Did Defender say anything at that moment?** (Exact words.) Sign out and in: the tray icon is back. |
+| C11 | Press **Connect this PC** on the site again. | "This PC is already connected to `https://...` as <your name>. To connect it to another account, remove this PC on <your name>'s profile first." and no question. |
+| C12 | Remove this PC on your profile and press **Connect this PC** at once, then once more. At "Is that you?" press the site's button again, from the browser. Then switch the network off and press **Undo**; the network on again; **Connect this PC**, **Connect**, **That's me**. | The first press says "already connected" for a moment, then the window says "This PC is no longer linked to the site. Connect it again." and nothing above it; Task Manager, Startup apps: off or gone. The second press asks as on a fresh PC. The button pressed at "Is that you?" brings that window to the front. After Undo: "The site could not be asked to forget this PC: remove it on your profile there."; the last connect takes that sentence away and your profile lists this PC once. |
+| C13 | Optional, no game in the usual place (rename the game folder): connect, **That's me**. | The window asks only for the game folder; after **Continue** the list comes. |
+
+When the site links this PC and its answer never reaches the app (the app quit first, or the network
+went), the PC is on your profile and the app does not know it. Press **Connect this PC** again: the
+site keeps one PC per name for each member, so the new link replaces it.
 
 ## Verify the look on the PC
 
@@ -171,7 +213,7 @@ here has been seen on a real display: the pictures are Chromium on Linux.
 | L1 | Find the tray icon at 100 % scale with the taskbar dark (Settings, Personalization, Colors, "Choose your mode": Dark), then Light. | A round wooden sign with a gold rim and a foaming tankard (the infinity on it shows from 125 %), sharp and readable on both taskbars; not a blurry scaled-down picture. |
 | L2 | Open the window in light mode, then switch Windows to dark mode with it open. | Warm off-white with aged-gold **Connect** / tabs in light; warm near-black with lighter gold in dark; it follows the switch at once (close and reopen if not, and write that down). Text in Segoe UI. |
 | L3 | Display scale 125 %, 150 %, 200 % (Settings, System, Display); look at the window, the tray icon and the taskbar or Alt+Tab icon each time. | Everything sharp, nothing cut off or overlapping; the window grows with the scale. Resize the window by its edge: the list scrolls, nothing breaks. (Set the scale back.) |
-| L4 | Keyboard only: press Tab through the setup form (or, once linked, the tabs), then the arrow keys on a tab. | A clear ring on the focused thing only; the arrow keys move between **Friends** and **Settings**; Enter in a field presses **Connect**. No ring after a mouse click. |
+| L4 | Keyboard only: press Tab through the form under **Set up by hand** (or, once linked, the tabs), then the arrow keys on a tab. | A clear ring on the focused thing only; the arrow keys move between **Friends** and **Settings**; Enter in a field presses **Connect**. No ring after a mouse click. |
 | L5 | Once linked: **Settings**, flip "Start with Windows"; then open the tray menu. | The menu's check mark matches the switch. Flip it in the menu, open **Settings** again: the switch matches. |
 | L6 | Linking: press **Copy** next to the address, paste into the browser. | "Copied" for a moment; the address pastes whole. |
 | L7 | Optional: Settings, Accessibility, Contrast themes, pick one; look at the window. | System colours, every control still visible. (Set it back.) |
@@ -184,8 +226,8 @@ For the owner, on Windows, once. Nothing below is claimed to work until a result
 Plain words are fine in the right-hand column: a word, a number, or the exact text on screen
 (a phone photo of a warning is good). The installer is **unsigned**, so the warnings are the
 baseline to record; signing is a later piece. A later session copies the results into
-`docs/RESEARCH.md` as a dated "Observed" section. The `foreverfriends://` link test is not part
-of this piece; it moved to a later one.
+`docs/RESEARCH.md` as a dated "Observed" section. The `foreverfriends://` link has its own sheet,
+"Verify Connect this PC on the PC".
 
 **Where to run it:** a normal PC you use, not a virtual machine. To open a folder path below,
 paste it into the address bar of File Explorer and press Enter.
@@ -220,12 +262,12 @@ Evaluation.
 | 5 | First start: do you get one notification, "Forever Friends is in your tray"? Then Quit (tray menu) and start again. | Shown the first time? Sender name and icon on it? Not shown the second time? Did Defender say anything at first start? |
 | 6 | Find the tray icon (it may be under the ^ arrow); try dragging it next to the clock. Right-click it. | Shown or hidden under ^? Does the menu look like other tray menus (font, dark mode)? |
 | 7 | Left-click the icon to open the window. Put it beside Windows Settings. Do this in light mode, then dark mode (Settings, Personalization, Colors). | Do font, size and colours look like they belong next to Settings? Light: / Dark: |
-| 8 | In the setup window, click "Browse...". | Is it the normal Windows folder window? Is the choice shown afterwards? |
+| 8 | In the setup window, press **Set up by hand**, then "Browse...". | Is it the normal Windows folder window? Is the choice shown afterwards? |
 | 9 | Try web-page habits in the window: drag to select text; press F5 or Ctrl+R; Ctrl and +; press Tab and look at the focus outline; right-click. | Which of these behave like a web page (selection of labels, reload, zoom, outline, right-click menu): |
 | 10 | Set the display scale to 125 %, then 150 % (Settings, System, Display) and look at the window and tray icon. | Sharp or blurry at each? (Set it back afterwards.) |
 | 11 | Task Manager, **Processes** tab, expand the "Forever Friends" group (it lists only its own processes). Memory with no window open; with the window open; 30 seconds after closing the window. | Three numbers. After 30 seconds, are the "WebView2" processes gone? Yes / no: |
 | 12 | Time from clicking the tray icon to a visible window: the first time, then the second time. Was there a white flash? | Seconds (two values), flash yes / no: |
-| 13 | Tray menu: switch "Start with Windows" on (Defender may speak up). Sign out and in. | Did Defender say anything? Is the tray icon back without you starting it? |
+| 13 | Tray menu: switch "Start with Windows" on (Defender may speak up; row C10 is the same check when **That's me** switches it on). Sign out and in. | Did Defender say anything? Is the tray icon back without you starting it? |
 | 14 | Start the app a second time from the Start menu while it runs. | Does the first window come forward, with no second tray icon? |
 
 ### Uninstalling

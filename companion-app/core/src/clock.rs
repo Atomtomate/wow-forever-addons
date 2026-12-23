@@ -60,6 +60,11 @@ impl CancelFlag {
         self.0.store(true, Ordering::SeqCst);
     }
 
+    /// Take it back, for a flag that is used again.
+    pub fn reset(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+
     /// Whether [`cancel`](Self::cancel) was called.
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::SeqCst)
@@ -148,6 +153,8 @@ mod tests {
         assert_eq!(s.sleep(Duration::ZERO), Ok(()));
         flag.cancel();
         assert_eq!(s.sleep(Duration::from_secs(3600)), Err(Cancelled));
+        flag.reset();
+        assert_eq!(s.sleep(Duration::ZERO), Ok(()));
     }
 
     #[test]

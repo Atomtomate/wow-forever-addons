@@ -179,7 +179,8 @@ the hub for a short code, and a member who is logged in on the hub approves that
    from one address in 15 minutes and at most 20 pending links on the hub (an expired pending
    link is deleted, not counted); the companion says to try again later.
 3. The companion stores the device id, the key, the code and the expiry in its config, then
-   shows the code and opens `<hub address>/companion/link?code=<user_code>` in the browser. It
+   shows the code and the address of the page to approve it on,
+   `<hub address>/companion/link?code=<user_code>`, and opens it in the browser where it can. It
    builds that address itself; the hub does not name a page for it to open. The member, logged
    in on the hub, sees the PC's name, the code and the line "Press Link only if this code is
    shown by the companion on your own PC", with a Link and a Decline button (a form of the
@@ -196,8 +197,11 @@ the hub for a short code, and a member who is logged in on the hub approves that
    expiry. Closed and reopened before the expiry, the companion shows the same code and goes on asking;
    after it, it starts over. It registers its autostart only once `linked` is true.
 
-A member can link several PCs. Each appears on their hub profile by name and can be removed
-there, which makes the hub answer that device with 401 from then on.
+A member can link several PCs, **one per name** (2026-12-23): in the step that links a PC, here or
+by §3.4's code, the hub deletes that member's other device of the same `device_name`. So a PC that
+is linked again replaces itself, and a member with two PCs of the same name has to rename one. Each
+appears on their hub profile by name and can be removed there, which makes the hub answer that
+device with 401 from then on.
 
 `POST /api/companion/unlink` (signed, body `{ "v": 1 }`) removes the calling device, linked or
 still pending; the companion's own "remove" uses it before it deletes its key. Answer
@@ -389,8 +393,8 @@ foreverfriends://connect?v=1&hub=https%3A%2F%2Ffriends.example.org&code=4f0c9e2a
 random source. Only the hub mints it, only for the member logged in, and only on a `POST` from
 that member's own session with the hub's CSRF check (the button is a form), never on a `GET`
 or when a page loads, so no link lies in a page, a cache or a history waiting to be used.
-The hub keeps its SHA-256 only, with the member, the expiry and, once used, the device it
-made; it never writes the code into a log.
+The hub keeps its SHA-256 only, with the member and the expiry; it never writes the code into a
+log.
 
 - **What it proves:** it is a bearer token. Whoever presents it within ten minutes links a PC
   to the member who minted it; it proves only that someone was handed it, normally by that
@@ -402,8 +406,8 @@ made; it never writes the code into a log.
   below), and does nothing on the PC's behalf until the member says yes.
 - **Lifetime:** 600 seconds from minting. **Single use:** the first redemption that succeeds
   uses it up, in one atomic step, so two redemptions cannot both pass. Minting a new code for a
-  member deletes that member's earlier unused ones: at most one is live per member. An expired
-  or used code is deleted or kept only as long as the retry rule below needs it.
+  member deletes that member's earlier unused ones: at most one is live per member. A used
+  code is deleted with its use, an expired one as pending devices are.
 
 **Redeeming it: `POST /api/companion/link`**, the route of §3.1 step 2, unsigned, same
 4 KiB limit, with one more field:
@@ -419,14 +423,11 @@ The key is new for this link, as in §3.1 step 1. The hub checks, in this order:
 2. the address's count of link starts (§3.1 step 2: 5 per address in 15 minutes; a redemption
    counts as one start, whatever its outcome) (else 429). The cap on pending links does not
    apply: no pending device is made;
-3. the code: its SHA-256 names a code that is unexpired and unused (go on), or one that is
-   unexpired and was used by a device holding this same public key (answer that device again,
-   the 200 below: a lost answer can be retried with the same key and code), or anything else
-   (410);
+3. the code: its SHA-256 names a code that is unexpired and unused (else 410);
 4. the key is not held by any other device (else 400, as in §3.1);
-5. then, in one transaction, it marks the code used and creates the device **already linked**
-   to the member who minted the code. It never answers a request that carries `connect_code`
-   with a `user_code`.
+5. then, in one transaction, it deletes the code and creates the device **already linked** to the
+   member who minted the code, and that member's other device of the same name goes (§3.1). It
+   never answers a request that carries `connect_code` with a `user_code`.
 
 Answer, 200:
 
@@ -440,7 +441,7 @@ Answer, 200:
 | 400 | malformed body or code, a key the hub already holds | shows the hub's `error` and stops; the code may still be live, but the app has thrown it away |
 | 410 | the code is unknown, expired or used (the hub does not say which) | "This link has expired or was already used. On the site, press Connect this PC again." |
 | 429 | too many link starts from this address | "Too many tries from this network; try again in a few minutes." |
-| anything else | the hub is not reachable (§3) | "Could not reach <hub>." with **Try again**, which resends the same request with the same key and code while the code's ten minutes last |
+| anything else | the hub is not reachable (§3) | "Could not reach <hub>. On the site, press Connect this PC again." The attempt is over; the app drops the code and the key |
 
 A 200 without `"linked": true` counts as the hub not reachable (§3).
 
@@ -449,15 +450,30 @@ After the 200 the app stores the hub's origin, the device id and the key in its 
 (§3.1 step 4). Only `"linked": true` from it counts: that proves the hub holds the key the app
 signs with. 401 means the link failed ("The site did not accept this PC; press Connect this PC
 again."); other answers are asked again every 5 seconds for up to 10 minutes, as in §3.1
-step 4.
+step 4. When those ten minutes pass without a usable answer the app says "Could not reach <hub>."
+and undoes the device as Undo below does. Closing the window while the app is connecting cancels
+the attempt, and a device the hub has linked by then is undone the same way.
 
 **"Is that you?"** Then, before anything else, the app shows the member's name from that
 answer: "Connected to <hub> as **<member>**. Is that you?" with **That's me** and **Undo**.
 Until That's me is pressed the app sends no sync, installs nothing and registers no autostart.
-Undo (and closing the window, or quitting) sends §3.1's `unlink` for the device and deletes
-its key and config, as the app's own "remove" does. On That's me the app does what it does at
-the end of §3.1 today: it registers its autostart, installs the addon, starts syncing, and
-shows "Restart the game once."
+Undo (and closing the window) sends §3.1's `unlink` for the device and deletes its key and
+config, as the companion's own "remove" does; when the hub does not answer the `unlink`, the app
+deletes them all the same and says to remove the PC on the member's profile. That sentence goes when
+the next link's question opens: linking this PC to the same member again replaces that PC (one per
+name, §3.1). One left with another member or on another site stays there until it is removed.
+Until That's me the link is stored unfinished, without the member's name: after a quit, a crash or
+a power cut the PC does not sync, and the app's next start does the Undo. A PC that the hub linked
+without the app ever hearing of it stays on the member's profile until this PC is linked to that
+member again, which replaces it, or the member removes it. On
+That's me the app installs the addon (when that fails it says why and does the Undo), registers its
+autostart, starts syncing, and shows "Restart the game once."
+The autostart is this flow's alone (setting up by hand leaves it as it is); the same message says
+that the app now starts with the computer and that Settings switches it off. When the hub answers a
+sync with 401 (the PC was removed on the profile) the app switches the autostart off, whoever
+switched it on, and takes down whatever message stands above its first screen. The link carries no
+game folder: the app takes the one it has saved or finds in the usual place, and when there is
+none it asks for that folder, and installs and syncs once it has it.
 
 **What the app checks before it acts.** The link is untrusted input: anyone can write one,
 any web page can ask the browser to open one, and on Windows it arrives as a command-line
@@ -498,15 +514,21 @@ argument.
 5. **One at a time.** A link for the same origin that arrives while the question is open
    replaces the code it holds and nothing else (pressing Connect this PC again kills the
    earlier code on the hub, so the newest is the live one). A link for another origin while a
-   question is open, and any link while a connection is in progress, is dropped; the open
-   question stays as it was, so a second link cannot change the origin under the member's
-   cursor.
+   question is open, and any link while a connection is in progress ("Is that you?" included),
+   is dropped; the open question stays as it was, so a second link cannot change the origin under
+   the member's cursor. One dropped at "Is that you?" still brings the window to the front, because
+   that question is what the member has to answer.
 6. **A PC that is already linked** does not act on a link and asks nothing. Linked means what
    the core's `is_linked` says: configured and not revoked, so a PC the member removed on the
    site, which the hub now answers with 401, takes the link like a fresh one. To the same hub:
-   "This PC is already connected to <hub> as <member>." To another hub: "This PC is connected to
-   <hub A>. The link was for <hub B>. To connect it to another site, remove it first in
-   Settings." In both the code is never sent and expires on the hub.
+   "This PC is already connected to <hub> as <member>. To connect it to another account, remove
+   this PC on <member>'s profile first." To another hub: "This PC is connected to
+   <hub A>. The link was for <hub B>. To connect it to another site, remove this PC on your
+   profile on <hub A> first." In both the code is never sent and expires on the hub, and the app
+   sends its own hub a sync at once (nothing to the address in the link), unless another companion
+   on this PC does the syncing: when the PC was removed there, it knows at once and the next link is
+   taken. The loop starts afresh for it: an outage it was counting is not reported, and a wait after
+   a 429 ends.
 7. **A PC with a link in progress** from "Set up by hand" (§3.1, a pending code shown): the
    question is asked as above, and Connect forgets the pending link; its pending device expires
    on the hub.
@@ -530,7 +552,8 @@ loopback. Removing it later is a change to the app alone.
   redirect (the hub's `form-action 'self'` would block a redirect to another scheme). It
   shows the link as a button, "Open Forever Friends", and may also open it with a script the
   page's own policy allows, with the lines "Nothing happened? Install Forever Friends first
-  (Download), then press Connect this PC again." and "The link works for ten minutes, once."
+  (Download), then press Connect this PC again. If your browser will not open the app, use Set up
+  by hand below." and "The link works for ten minutes, once."
 - Once the PC is linked it is on the member's profile like any other, and removing it there
   works as in §3.1.
 
@@ -547,8 +570,8 @@ already linked refuses every link.
 
 #### Checklist for the hub (`Atomtomate/wow-forever-hub`)
 
-- [ ] A table of connect codes: SHA-256 of the code, member, expiry (600 s), the device made;
-  minting deletes the member's unused codes; expired rows purged as pending devices are.
+- [ ] A table of connect codes: SHA-256 of the code, member, expiry (600 s); minting deletes
+  the member's unused codes; expired rows purged as pending devices are.
 - [ ] `POST /companion/connect` (session, CSRF, the approval limiter): mints a code, answers a
   `no-store` page that opens `foreverfriends://connect?v=1&hub=<PUBLIC_URL origin>&code=<code>`
   and shows it as a button (no redirect); refuses unless `PUBLIC_URL` is set and `https`; never
@@ -558,25 +581,27 @@ already linked refuses every link.
   address under "Set up by hand".
 - [ ] `POST /api/companion/link` with `connect_code`: the order of checks 1 to 5, the start
   counted against the address, no pending cap, the device created linked in one transaction
-  with the code's use, the idempotent retry for the same key, 410 for every other bad code.
-- [ ] Tests: a code used twice (410), a code past 600 s (410), a retry with the same key (200,
-  the same device), a retry with another key (410), two concurrent redemptions (one wins), a
-  second mint killing the first, a malformed code (400), 429 after five starts.
+  with the code's deletion, 410 for every bad code.
+- [ ] One PC per name (§3.1): linking, by the code or by hand, deletes the member's other device of
+  the same name in the same transaction.
+- [ ] Tests: a code used twice (410), a code past 600 s (410), two concurrent
+  redemptions (one wins), a second mint killing the first, a malformed code (400), 429 after five
+  starts.
 
 #### Checklist for the app (`companion-app/` here)
 
-- [ ] Register the scheme as §5.1 says (the Tauri deep-link plugin's configuration, per user,
+- [x] Register the scheme as §5.1 says (the Tauri deep-link plugin's configuration, per user,
   written by the NSIS installer only, no `register_all` at start); forward links to the running
   instance (single instance).
-- [ ] A parser for the link, in the core with no Tauri dependency, with checks 1 to 3 and tests
+- [x] A parser for the link, in the core with no Tauri dependency, with checks 1 to 3 and tests
   for each refusal (length, scheme, action, duplicates, `v`, code shape, `http`, IP literal,
   `localhost`, user part, path, IDN shown as punycode).
-- [ ] The question of check 4 (focus on Cancel, the one-second delay from focus), checks 5 to 8,
+- [x] The question of check 4 (focus on Cancel, the one-second delay from focus), checks 5 to 8,
   "Is that you?" with Undo, and the messages of the status table.
-- [ ] The redemption in the core's link flow: `connect_code` on `link`, the 200 with `linked`
+- [x] The redemption in the core's link flow: `connect_code` on `link`, the 200 with `linked`
   (without it, not reachable), the signed `link/status` before the PC counts as
   linked; tests against the fake hub for every row of the table.
-- [ ] The setup window: "Go back to the site and press Connect this PC", and **Set up by hand**
+- [x] The setup window: "Go back to the site and press Connect this PC", and **Set up by hand**
   for today's form.
 
 ## 4. What the hub does with an upload
@@ -761,7 +786,7 @@ From Tauri's NSIS template (tauri-bundler 2.10.4) and the app's code; per user, 
 | Program | `%LOCALAPPDATA%\Forever Friends` | removes |
 | Apps entry, install path | `HKCU\...\Uninstall\Forever Friends`, `HKCU\Software\Forever Friends` | removes the first; the second only with "Delete the application data" |
 | Shortcuts | Start menu; desktop (ticked by default) | removes |
-| Autostart (only when switched on) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
+| Autostart (from That's me in §3.4, or when switched on; off again when the PC was removed on the profile) | value `Forever Friends` in `HKCU\...\CurrentVersion\Run`, and in `...\Explorer\StartupApproved\Run` | removes the `Run` value; leaves the other (verify on the PC) |
 | App data, web view cache | `%APPDATA%\` and `%LOCALAPPDATA%\io.github.atomtomate.foreverfriends` (`EBWebView`, verify on the PC) | only with "Delete the application data" (unticked) |
 | Config (key, link) | `%LOCALAPPDATA%\ForeverFriends` | never |
 | WebView2 runtime, if it was missing | Microsoft's, its own Apps entry | never |

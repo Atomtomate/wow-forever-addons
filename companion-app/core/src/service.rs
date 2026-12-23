@@ -81,11 +81,12 @@ pub fn carried() -> install::Toc {
 /// D7 job 1: put the carried addon and an empty member list in place, or update them. The line
 /// is for the member.
 pub fn install_addons(game: &Path) -> Result<String, String> {
-    let addons = install::ensure_addons_dir(game).map_err(|e| format!("Cannot create the AddOns folder: {e}"))?;
+    let folder = install::addons_dir(game).display().to_string();
+    let addons = install::ensure_addons_dir(game).map_err(|e| format!("Cannot create the folder {folder}: {e}"))?;
     let rep = install::install(&Embedded, &addons, platform::host_rules().fold_case, None)
-        .map_err(|e| format!("The addon could not be installed: {e}"))?;
+        .map_err(|e| format!("The addon could not be installed in {folder}: {e}"))?;
     let created = dataaddon::ensure_empty(&dataaddon::data_dir(&addons), &carried().interface)
-        .map_err(|e| format!("The member list folder could not be written: {e}"))?;
+        .map_err(|e| format!("The member list could not be written in {folder}: {e}"))?;
     let mut line = format!("Addon ForeverFriends {}: {}.", rep.version, rep.action);
     if created
         || matches!(
@@ -198,7 +199,7 @@ pub fn set_up(
     on_code(&Code {
         url: format!("{hub}/companion/link?code={code}"),
         code,
-        minutes: (p.expires_unix - env.clock.now_unix()) / 60 + 1,
+        minutes: (p.expires_unix - env.clock.now_unix() + 59) / 60,
     });
     let (cfg, key) = match (dir.load(), dir.load_key()) {
         (Ok(cfg), Ok(key)) => (cfg, key),
@@ -280,7 +281,9 @@ impl World for Live<'_> {
 pub fn run(env: &Env<'_>, on: &mut dyn FnMut(Event<'_>)) -> Stopped {
     // A missing file reads as empty, so any error here is a file that exists and cannot be used.
     let (cfg, store) = match (env.dir.load(), env.dir.open_store()) {
-        (Ok(cfg), Ok(store)) if cfg.linked() => (cfg, store),
+        // A PC linked from the site whose game folder is still to be asked for must not sync: the
+        // addon folder would be made under the working folder.
+        (Ok(cfg), Ok(store)) if cfg.linked() && !cfg.game.is_empty() => (cfg, store),
         (Ok(_), Ok(_)) => return Stopped::NotLinked,
         (Err(e), _) | (_, Err(e)) => return Stopped::Unusable(format!("The saved settings cannot be read: {e}")),
     };

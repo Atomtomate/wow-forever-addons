@@ -149,8 +149,9 @@ jobs:
           2. **Your browser may warn** that the file "isn't commonly downloaded" or "could harm your device". That is because the program is new and not paid-for signed, not because something is wrong. In Edge: point at the download, press the **...** button, then **Keep**, and if asked, **Show more**, then **Keep anyway**. In Chrome: **Keep**.
           3. **Open the file.** A blue window says **"Windows protected your PC"**. Press **More info** (small text under the message), then **Run anyway**. Windows asks this once per new version.
           4. **The installer:** press **Next**, then **Install** (keep the folder it suggests). When it says it is complete, press **Next** once more, then **Finish** with **Run Forever Friends** left ticked.
-          5. **Forever Friends starts** and says "Forever Friends is in your tray". Its icon, a wooden tavern sign, sits by the clock; if you do not see it, press the small **^** arrow there. Click the icon to open the window.
-          6. **Set it up:** type the site's address (the friend who invited you has it), check the game folder, press **Connect**. The window shows a code and a page of the site: open that page where you are logged in and press **Link** only if it shows the same code.
+          5. **Forever Friends starts** and says "Forever Friends is in your tray". Its window opens; close it whenever you like, the app stays by the clock (a wooden tavern sign; if you do not see it, press the small **^** arrow there). Click the icon to open the window again.
+          6. **Connect it:** on the site, log in, open the Companion page and press **Connect this PC**. The browser asks whether to open Forever Friends: allow it. The app shows the site's address: press **Connect** if it is the right one, then **That's me** if the name is yours. If your browser does not open the app, press **Set up by hand** in the app instead.
+          7. **Restart the game once**, so that it loads the addon.
 
           If Windows says the app "was blocked" and offers no **Run anyway**, Smart App Control is on: ask in the group before changing anything.
 

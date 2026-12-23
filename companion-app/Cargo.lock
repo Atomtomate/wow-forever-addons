@@ -1165,12 +1165,14 @@ version = "0.0.1"
 dependencies = [
  "forever-friends-core",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
  "tauri-plugin-dialog",
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
+ "tempfile",
 ]
 
 [[package]]
@@ -1188,6 +1190,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "ureq",
+ "url",
  "windows-sys 0.61.2",
 ]
 

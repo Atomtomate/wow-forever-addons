@@ -5,9 +5,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
-use forever_friends_core::clock::CancelFlag;
-
-use crate::{platform, window};
+use crate::{link_in, platform, window};
 
 const ID_OPEN: &str = "open";
 const ID_AUTOSTART: &str = "autostart";
@@ -61,10 +59,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
                 let want = autostart.is_checked().unwrap_or(false);
                 set_autostart(app, want);
             }
-            ID_QUIT => {
-                app.state::<CancelFlag>().cancel();
-                app.exit(0);
-            }
+            ID_QUIT => link_in::quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

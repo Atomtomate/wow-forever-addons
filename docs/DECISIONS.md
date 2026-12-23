@@ -340,6 +340,14 @@ answer follows its item; only 5 stays open.
    the address stays as a fallback behind "Set up by hand" (the coordinator recommends keeping
    it; §3.4 is written with it), and the risk that remains after the app's two questions (§3.4,
    its last paragraph) is accepted.
+   **2026-12-23, confirmed by the owner** (through the organizing session): the app is built as
+   §3.4 is written, typing the address stays as the fallback behind "Set up by hand", and the
+   risk §3.4 names is accepted. Later that day the organizing session changed two rules of §3.4 to
+   keep the app small: no "Try again", and a quit before That's me is undone at the next start.
+   The owner reads both in pull request 25. Asked there whether That's me should keep switching
+   "Start with Windows" on, the owner answered "Keep autostart". After the joint run the organizing
+   session added two rules: a member has one PC per name (§3.1, the hub's side), and a PC that was
+   removed on the profile stops starting with the computer until the next That's me.
 7. **The Windows installer and WebView2.** Tauri's NSIS installer has a
    `webviewInstallMode` (Tauri's "Windows Installer" guide, read 2026-11-14 from
    `tauri-apps/tauri-docs`):

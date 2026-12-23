@@ -6,7 +6,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod desk;
 mod first_start;
+mod link_in;
 mod platform;
 mod sync;
 mod tray;
@@ -16,7 +18,7 @@ mod window;
 use std::sync::Mutex;
 
 use forever_friends_core::clock::CancelFlag;
-use tauri::RunEvent;
+use tauri::{Manager, RunEvent, WindowEvent};
 
 /// Debug builds print to stderr; release builds are silent (no log file, nothing leaves the app).
 pub(crate) fn debug_log(message: &str) {
@@ -27,10 +29,12 @@ pub(crate) fn debug_log(message: &str) {
 
 fn main() {
     let app = tauri::Builder::default()
-        // Single-instance first, so a second start is caught before anything else; it just
-        // brings the first instance's window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            window::open_main(app)
+        // Single-instance first, so a second start is caught before anything else; it brings the
+        // first instance's window forward, or hands it the link it was started with (§3.4 check 1).
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if !link_in::intake(app, argv.get(1..).unwrap_or_default()) {
+                window::open_main(app)
+            }
         }))
         // Never enabled at start; the tray toggle is the member's choice. macOS defaults to a
         // launch agent. The name must equal `productName` in tauri.conf.json: the NSIS
@@ -43,9 +47,12 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(CancelFlag::new())
+        .manage(link_in::Linking::default())
         .manage(sync::Current(Mutex::new(view::View::of("starting"))))
         .invoke_handler(tauri::generate_handler![
             commands::get_view,
+            commands::get_link,
+            commands::answer,
             commands::connect,
             commands::pick_folder,
             commands::get_autostart,
@@ -57,7 +64,13 @@ fn main() {
             tray::build(handle)?;
             first_start::run(handle);
             sync::start(handle);
+            link_in::start(handle);
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::Destroyed = event {
+                link_in::leave(window.app_handle(), None);
+            }
         })
         .build(tauri::generate_context!())
         .expect("error while building the Forever Friends app");

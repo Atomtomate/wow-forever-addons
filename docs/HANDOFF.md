@@ -1,6 +1,33 @@
-# Handoff — 2026-12-07 (the "Connect this PC" contract), over the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-23 ("Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
+
+**This session (2026-12-23, `claude/connect-this-pc-app`, PR #25): the app's half of "Connect this
+PC".** `docs/CONTRACT.md` §3.4 and §5.1 are built in `companion-app/`: the link type (by the
+installer, from `tauri.conf.json`, no plugin), the reading of the link and the redemption
+(`core/src/connect.rs`), which question is open and what a second link may do (`app/src/desk.rs`),
+the glue (`app/src/link_in.rs`) and the page. While no site is linked the window opens by itself.
+§3.4 gained a sentence wherever it was silent, and two of its rules went to keep the code small (the
+organizing session, 2026-12-23): there is no Try again (the member presses the button on the site
+once more), and quitting before That's me undoes nothing at once, the next start does. The first one
+changes the hub's half: no answer to a second redemption with the same key. After the joint run of
+both halves (47 runs, the same day) six places that told the member the wrong thing were put right,
+and the hub took a rule of its own: a member has one PC per name (§3.1).
+
+- **The owner:** the sheet "Verify Connect this PC on the PC" (C1 to C13) in
+  `companion-app/README.md`, once the hub has its button. CI starts the installed app by a link and
+  sends it a second one; nobody has yet seen, on a Windows screen, the browser's prompt, the window
+  coming to the front, the one-second rule, or Defender when That's me switches the autostart on.
+- **Decided by the owner (2026-12-23):** That's me keeps switching "Start with Windows" on, as
+  §3.4 says.
+- **For the owner to see, decided by the organizing session (2026-12-23):** when the site says that
+  this PC was removed, the app switches "Start with Windows" off, also for a PC set up by hand;
+  the next That's me switches it on again.
+- **Next:** the organizing session runs both halves (the hub's `claude/connect-this-pc`) against
+  each other once more, with the six fixes, before the merge.
+- **Still so:** the window has no way to cancel a link set up by hand while it waits for the code
+  (a link from the site does end it). A PC is removed on the member's profile; the app has no
+  button for it, on purpose.
 
 **Also 2026-12-23 (`claude/verify-race-skill-ids`): §4's tables checked against Blizzard's data,
 no code.** The Battle.net Game Data API (`static-forever-eu`) and the client's UI source confirm
@@ -21,30 +48,17 @@ profile's main role is cleared. The hub's half is `claude/first-sync-fixes` in `
 
 **Also 2026-12-07 (`claude/app-release`):** tag `app-v<version>` publishes the Windows installer
 at §6's address (`release.yml`, job `app`). The installer starts the app when done (Tauri's
-default), but the app opens no window until the tray icon is clicked: open it on start while
-unlinked, in the app's piece. What the install keeps: `docs/CONTRACT.md` §5.2. Owner: push
+default). What the install keeps: `docs/CONTRACT.md` §5.2. Owner: push
 `app-v0.0.1`, then row 11 of "Verify on the PC" in `companion-app/README.md`.
 
-**This session (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
+**Before it (2026-12-07, `claude/connect-link-contract`): piece 8's contract, no code.** The
 owner wants friends to test with one click and chose the link first (D9, decision 6, dated
 line). The design is `docs/CONTRACT.md` §3.4, §5.1 and §6, all additive. The friend's flow it
 serves: log in, Companion page, **Download**, run the installer past SmartScreen, **Connect this
 PC**, confirm in the app, "Is that you?", restart the game once.
 
-What is next, two sessions that can run in parallel against the contract:
-
-- **The hub** (`Atomtomate/wow-forever-hub`): the checklist at the end of §3.4, "Checklist for
-  the hub". Its existing pieces to build on: `src/devices.js` (pending devices, `approveDevice`),
-  `src/app.js` (`POST /api/companion/link`, `GET/POST /companion/link`, the `approvalLimiter`),
-  `src/views.js` (`companionPage`), and the admin setting `companion_download_url`.
-- **The app** (here, `companion-app/`): "Checklist for the app" in §3.4, plus §5.1. The core's
-  link flow is `companion-app/core/src/link.rs`; the fake hub must learn `connect_code`.
-
-Open for the owner: whether "Set up by hand" stays, and accepting §3.4's remaining risk (both
-proposed in D9 decision 6). The release job (`claude/app-release`, PR #21) adds `--latest=false` to both.
-**Verify in a browser on Windows** once both sides exist: that Chrome and Edge show their "Open
-Forever Friends?" prompt for a link opened from the answer of a form POST (not only from a click
-on a link), and that the app receives the link both when it is running and when it is not.
+The hub's half is a session of its own in `Atomtomate/wow-forever-hub` (branch
+`claude/connect-this-pc`), against the "Checklist for the hub" at the end of §3.4.
 
 **Then (2026-12-06, `companion-app/look`):** the window and the tray got one look, "the tavern"
 (`companion-app/README.md`, "The look"), a new mark the owner chose (a tavern sign with an
@@ -170,11 +184,9 @@ decided scope**: the owner can reorder or cut it.
    `docs/CONTRACT.md` change come first, in this piece. The transport bundles the webpki CA roots
    (they change only with a new build) and uses rustls's `ring` provider, which upstream has
    deprecated in favour of `aws-lc-rs`, so updates must refresh both.
-8. **"Connect this PC" link**, with the hub's side and the `docs/CONTRACT.md` §3 change first
-   (D9, decision 6). The URL scheme, the confirmation in the app, and whether typing the address
-   stays as a fallback. **Order:** after piece 4 and before the first release to friends; it
-   is numbered 8 only so that references to the other pieces stay valid. It also adds the scheme
-   registration to `docs/CONTRACT.md` §5.
+8. **"Connect this PC" link** (D9, decision 6). The app's half is done in pull request 25; the
+   hub's half is open. **Order:** after piece 4 and before the first release to friends; it
+   is numbered 8 only so that references to the other pieces stay valid.
 9. **Headless program and Deck service** (D10). **Order:** after pieces 2 and 3 and before
    piece 4 and piece 5; it is numbered 9 only so that references to the other pieces stay
    valid. A small headless program on the core: the sync loop, a command line with `setup`,
