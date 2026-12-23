@@ -32,8 +32,8 @@ type Skill struct {
 }
 
 // Character is one entry of the upload. Skills is nil, and so left out of the body, unless the
-// addon's entry has at least one usable line: the hub replaces a character's professions with
-// whatever a present `skills` holds, an empty list included.
+// addon's entry has at least one usable line. When the hub replaces a character's professions:
+// docs/CONTRACT.md §4.
 type Character struct {
 	Name   string  `json:"name"`
 	Realm  string  `json:"realm"`

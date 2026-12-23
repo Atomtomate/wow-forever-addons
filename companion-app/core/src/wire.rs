@@ -60,8 +60,8 @@ pub struct Skill {
 }
 
 /// One entry of the upload. `skills` is empty, and so left out of the body, unless the addon's
-/// entry has at least one usable line: the hub replaces a character's professions with whatever a
-/// present `skills` holds, an empty list included.
+/// entry has at least one usable line. When the hub replaces a character's professions:
+/// `docs/CONTRACT.md` §4.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Character {

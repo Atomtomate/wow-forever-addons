@@ -616,13 +616,13 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
   from the game allows that race; if not, it has none, since the hub never stores a pair its
   table forbids.
 - A skill line is a profession when its `id` is in the table below; other lines are dropped. A
-  `rank` outside 1 to 300 is stored without a rank. A `skills` list replaces the
-  character's professions only when it names at least one profession of the table; a list that
-  names none leaves the professions on the site as they are (2026-12-23: every list carries
-  weapon skills and languages, and the game may report a profession under an id the table lacks,
-  so such a list does not prove that the character has none). A character that drops its last
-  profession therefore keeps it on the site until the member edits it there. An entry without
-  `skills` leaves the professions as they are, and so does one without `level` for the level.
+  `rank` outside 1 to 300 is stored without a rank. An entry replaces the
+  character's professions only when its `skills` names at least one profession of the table. An
+  entry without `skills`, with an empty list, or with a list that names none leaves the
+  professions as they are (2026-12-23: every list carries weapon skills and languages, and the
+  game may report a profession under an id the table lacks, so such a list does not prove that
+  the character has none). A character that drops its last profession therefore keeps it on the
+  site until the member edits it there. An entry without `level` leaves the level as it is.
   The companion leaves `skills` out when the addon's entry has none.
 
 | `class` token | hub | | `race_id` | `race` token | hub |
