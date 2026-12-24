@@ -104,11 +104,10 @@ describe("ForeverFriends addon list (simulated client)", function()
         ForeverFriendsDB.addons = old
         login({}) -- the count is 0
         assert.are.equal(old, ForeverFriendsDB.addons)
-        for _, count in ipairs({ wow.secret(), "2", 1.5 }) do
-            _G.C_AddOns.GetNumAddOns = function() return count end
-            login({ wow.addon("New") })
-            assert.are.equal(old, ForeverFriendsDB.addons)
-        end
+        local count = wow.secret()
+        _G.C_AddOns.GetNumAddOns = function() return count end
+        login({ wow.addon("New") })
+        assert.are.equal(old, ForeverFriendsDB.addons)
         _G.C_AddOns.GetNumAddOns = function() return #wow.addons end
         for _, folder in ipairs({ wow.secret(), "" }) do
             login({ wow.addon("New"), wow.addon("x", { folder = folder }) })

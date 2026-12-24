@@ -24,6 +24,8 @@ only the site running; any Windows PC with the game will do.
    - The addon list, with a new installer from **Run workflow** on "Release" that has it: rows 9 and 10
      of "Verify in client" in `addons/ForeverFriends/README.md` (the lines for the game), then row 12
      of "Verify on the PC".
+   - The tag waits until "What it sends" on the site's Companion page names the list from 0.0.1; the
+     hub's page said 0.0.2 on 2026-12-24 (corrected there, not here). No announcement on Home.
    - The tag, never over GitHub's Releases page (that would break the hub's Download):
      `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
      Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC".
