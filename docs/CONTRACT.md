@@ -618,7 +618,6 @@ and sends them; the hub shows them to the logged-in members. Nothing of it goes 
 
 ```lua
     addons = {
-        seen = 1763000000,                  -- GetServerTime() of this read
         list = {                            -- in the client's order, the first 200
             { folder = "Auctionator", title = "|cff00ff00Auctionator|r", version = "312" },
             { folder = "Questie", title = "Questie", version = "11.2.1", off = true },
@@ -637,12 +636,16 @@ and sends them; the hub shows them to the logged-in members. Nothing of it goes 
   none, a secret value or more than 255 bytes.
 - `off = true` when `C_AddOns.GetAddOnEnableState(i)`, asked without a character, is 0: switched off
   for every character of the account. Otherwise, and when the client does not say, it is left out.
-- A count of addons that is unusable or 0, or a read that raises, keeps the old `addons`.
+- A call that raises counts as "the client gives none", as everywhere in the addon: no title, no
+  version, no usable group, no `off`. The old `addons` stays, whole, when the count of addons is
+  unusable or 0, or when one folder's name is: a list with a hole would look like a removed addon.
+- The list carries no time. A login time beside a character's `seen`, which is the logout, would give
+  the length of a play session, and §5 promises that play time is never sent.
 
 **In the sync request (§3.3)**, one more optional field:
 
 ```json
-"addons": { "seen": 1763000000, "list": [
+"addons": { "list": [
   { "name": "Auctionator", "version": "312" },
   { "name": "Questie", "version": "11.2.1", "off": true } ] }
 ```
@@ -650,9 +653,10 @@ and sends them; the hub shows them to the logged-in members. Nothing of it goes 
 - **When:** with `characters` and by their rule: in the first sync after linking, and when a
   SavedVariables file changed since the last sync the hub answered with 200. The game writes the file
   at logout and at `/reload`, so that is about once per evening. Of several accounts on one PC the
-  list with the newest `seen` is sent, whole. No account has one yet: the field is left out.
-- **`name`** is the title without the client's codes: `|cAARRGGBB`, `|cn<name>:`, `|r`, `|T...|t`,
-  `|A...|a`, `|K...|k`, `|H...|h` and `|h` go, `||` becomes `|`, `|n`, control characters and runs of
+  list of the file with the newest character `seen` is sent, whole. When no account has a list, or the
+  request carries no `characters`, the field is left out.
+- **`name`** is the title without the client's codes, removed in one pass from left to right (`A||r`
+  is `A|r`): `|cAARRGGBB`, `|cn<name>:`, `|r`, `|T...|t`, `|A...|a`, `|K...|k`, `|H...|h` and `|h` go, `||` becomes `|`, `|n`, control characters and runs of
   blanks become one blank, the ends are trimmed. When nothing is left it is the folder's name. It is
   cut to 64 bytes at the end of a character. **`version`** is cleaned the same way and left out when
   empty, over 32 bytes, or a placeholder (`@project-version@`).
@@ -662,26 +666,27 @@ and sends them; the hub shows them to the logged-in members. Nothing of it goes 
 - The answer does not change, and the list is in neither `roster` nor `roster_etag`.
 
 **What the hub does with it.** `addons` never makes a request fail: when it is not an object with a
-`list` array it is read as left out. An entry that is not an object, or whose `name` is not a string
-or is empty or over 64 bytes, is skipped, and so is everything after the 200th; a `version` that is not
-a string or is over 32 bytes is dropped; only `off: true` means off; `seen` that is not a whole number
-is 0. The hub drops control, format and line-separator characters and escapes the rest for HTML as it
-does any text. Otherwise:
+`list` array it is read as left out. The hub first drops control, format and line-separator characters
+from a `name` and a `version`; then an entry that is not an object, or whose `name` is not a string or
+is empty or over 64 bytes, is skipped, and so is everything after the 200th; a `version` that is not
+a string or is over 32 bytes is dropped; only `off: true` means off. The rest
+is escaped for HTML like any text. Otherwise:
 
 - The list belongs to the PC that sent it and replaces the one before; a request without `addons`
   leaves it. An empty `list` empties it.
-- A member with two PCs is shown with one list: of the PC whose list has the newest `seen`. Lists are
-  not merged.
+- A member with two PCs is shown with one list: of the PC that was played on last. For
+  that the hub keeps with the list the newest `seen` among the characters of the same request (0 when
+  none has one; when two are equal, the PC linked last). Lists are not merged.
 - It goes with the PC: removed on the profile, unlinked, replaced by one of the same name, or its
   member deleted. A PC that stays linked and is never used again keeps its list until it is removed.
-- `seen` is kept only to choose between two PCs. It is never shown, like a character's (§4).
+- That time is a copy of one the hub already has, and like it is never shown (§4).
 - Every logged-in member sees it, in the member's entry on the Members page, and the member also on
   their own profile: sorted by name, with "off" where it is off. No number of addons, no time, no
   comparison, nothing about a newer version, and no switch to hide it.
 
 **Old and new together.** The hub reads the fields it knows and ignores the others, so an app that
 sends `addons` works with a hub that does not know it: checked on 2026-12-24 by sending the field, in
-its right shape and in wrong ones, to the hub of 2026-11-13 (`773806e`) and to its `main` (`f83b0d3`).
+its right shape (then still with a time beside `list`) and in wrong ones, to the hub of 2026-11-13 (`773806e`) and to its `main` (`f83b0d3`).
 Each answered 200 and stored the characters. After such a hub is updated the list arrives with the
 member's next logout. An older app sends no `addons`; the newer hub then shows no list. An older app
 also ignores the new key in the file (§1).
@@ -697,21 +702,24 @@ anything from the saved data or settings of other addons, which nobody reads.
 - [ ] `sync` reads `addons` as above, in a pure function; tests for every wrong shape, for the bounds,
   and that `characters` beside a bad `addons` are stored.
 - [ ] The list on the Members page, closed until it is clicked, and on the member's own profile; tests
-  for two PCs, a removed PC, a deleted member, a name with HTML in it, and that no page shows `seen`.
+  for two PCs, a removed PC, a deleted member, a name with HTML in it, and that no page shows
+  `addons_seen`.
 - [ ] The Companion page's "What it sends" names it, with the app version that starts it, and its "What
-  it never sends" stays true.
+  it never sends" stays true. A decision entry says what the hub now keeps per PC (its D17 counts it).
 
 #### Checklist for the app and the addon (one pull request, after the hub's)
 
 - [ ] The addon: the choosing as a pure function in a file of its own, the reading in `Core.lua`; the
-  addon's `## Version` raised, because the app replaces an installed addon only by a newer one.
+  addon's `## Version` raised, so that an older copy of the app leaves the newer addon alone.
 - [ ] Specs: groups, a group that is not in the list, the game's own, ours, no title, a secret value
-  and an error in every call, more than 200, `seen`; `C_AddOns` in `spec/support/wow.lua`.
+  and an error in every call, more than 200; `C_AddOns` in `spec/support/wow.lua`.
 - [ ] The core: reading the key, the cleaning, the newest of two accounts, the bounds, the size rule;
   the frozen golden files pass unchanged (the field is left out when there is none).
 - [ ] Together, before the merge: the addon in the simulated client writes the file, the headless
   program sends it to the real hub on loopback, the page shows it; then the same program against the
   hub of 2026-11-13.
+- [ ] The app's Settings line ("Sends your characters and keeps the addon up to date.") and the addon's
+  `## Notes` name the list too.
 - [ ] The rows of D13, point 8, in the two sheets that exist.
 
 ## 4. What the hub does with an upload
@@ -742,7 +750,8 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
   the reason `same name`.
 - A member holds at most 60 characters; a new one beyond that is ignored with the reason
   `too many characters`.
-- A character missing from an upload is left alone. Nothing is ever deleted by a sync.
+- A character missing from an upload is left alone. No character is ever deleted by a sync.
+  (The proposed addon list is replaced whole, §3.5.)
 - `class` is mapped from the client's token; an unknown token means the character is ignored
   with a reason. **The race: a `race_id` in the table below decides it, whatever `race` says;
   otherwise the `race` token decides; when neither is known the entry sets no race.** Nor does
@@ -820,8 +829,8 @@ To the hub: each character with its name, realm, class, race (token and id), lev
 and `seen` (the game's time of the last read that named it); whether the game is running; after a
 stretch in which the hub could not be reached, when that stretch began and ended; and, once, when a PC
 is linked, the PC's name and its public key, and with them the one-time code of §3.4 when it is
-connected from the site. *Proposed (§3.5):* also the title and version of each addon the game lists,
-whether it is switched off, and the game's time of that read. To the game: members' display names and their
+connected from the site. *Proposed (§3.5):* also the title and version of each addon the game lists
+and whether it is switched off. To the game: members' display names and their
 characters with class and level.
 
 Never: gold, play time, location, gear, guild notes, chat, anything about other players, and

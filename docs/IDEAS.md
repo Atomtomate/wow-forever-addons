@@ -45,7 +45,7 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   in game: the program does not look for the game on macOS, and on Linux a game under Wine or
   Proton runs as the loader, not as a file in the game folder (matching the process's command
   line is the likely way; nobody has tried it). Needs someone with a Mac and someone on Linux
-  to run the checks. The addon list comes first (2026-12-24). Since D9
+  to run the checks. D13 proposes the addon list first; the owner's yes settles it. Since D9
   (2026-11-14) this is done in the companion app: piece 6 of the plan in
   `docs/HANDOFF.md`. The Deck part (Linux, game detection under Proton, a user service) is
   piece 9 and comes right after the first Windows release (D12); macOS and the Linux desktop stay in piece 6.

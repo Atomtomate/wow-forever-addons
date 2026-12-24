@@ -510,8 +510,7 @@ v Addons
     Questie 11.2.1 (off)
 ```
 
-No number, no date, no comparison, nothing about newer versions (the hub's D10); nobody can hide it
-(its D3). A member without a list has no such line.
+Nothing else is shown: §3.5 has what stays off the page. A member without a list has no such line.
 
 1. **Where.** The Members page, because the hub has no page of another member: a profile is seen by
    its owner alone. *Not a page per member:* a new page for one list.
@@ -532,7 +531,8 @@ No number, no date, no comparison, nothing about newer versions (the hub's D10);
    wrote its file), needs no new state, and repairs itself: a site that did not know the field gets
    the list at the next logout.
 5. **Kept per PC, in two new columns of `devices`**, so it goes with the PC and with the member. Of
-   two PCs the one read last is shown.
+   two PCs the one played on last is shown, told by the characters' `seen`, which the hub already has:
+   the list brings no time of its own, because a login time beside it would give away play time.
 6. **What a member is told.** They read it on Home, in the announcement an admin puts there before
    `app-v0.0.2` is published: "From the next version on, Forever Friends also shows the others which
    addons you use." It also stands under "What it sends" on the Companion page, from the day the site
@@ -549,7 +549,8 @@ No number, no date, no comparison, nothing about newer versions (the hub's D10);
      `/run for i=1,C_AddOns.GetNumAddOns() do local n,t,_,_,_,s=C_AddOns.GetAddOnInfo(i) local m=C_AddOns.GetAddOnMetadata print(n,t,s,m(i,"Group"),m(i,"Version"),C_AddOns.GetAddOnEnableState(i)) end`:
      do its parts name it as their group, what do the game's own say, is the last number 0 for one
      switched off for all characters?
-   - after `/reload`, does `/dump ForeverFriendsDB.addons` match the game's list with groups closed?
+   - after `/reload`, does `/dump ForeverFriendsDB.addons` match the game's list with **All** chosen
+     in its menu and the groups closed?
 
    And one row in "Verify on the PC" of `companion-app/README.md`: after a logout the Members page
    shows the same list, with readable names.

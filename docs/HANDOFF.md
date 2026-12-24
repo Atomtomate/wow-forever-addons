@@ -7,16 +7,18 @@ Read this after `CLAUDE.md`. Replace it when the next session closes.
 yes: the hub's half first (§3.5's checklist), then one pull request here for the app and the addon.
 It goes into `app-v0.0.2`; the first release does not wait for it.
 
-**The owner's next steps, in this order.** 1 and 2 need nothing from the site's server; any Windows PC
-with the game will do.
+**The owner's next steps, in this order.** 1 and 2 need no update of the site,
+only the site running; any Windows PC with the game will do.
 
 1. **The app, linked by hand**, with the installer from **Run workflow** on "Release" (at the bottom of
    the run's page, under Artifacts): rows 1 to 5, 7, 8 and 10 of "Verify on the PC" in
-   `companion-app/README.md`, then L1 to L6 of "Verify the look on the PC".
+   `companion-app/README.md`, then L1 to L6 of "Verify the look on the
+   PC" (L6 before L5: row 10 unlinked the PC, and L6 links it again). Row 9 is not in this round.
 2. **The key**: the four steps under piece 7 below. A session puts the public line into
    `companion-app/app/tauri.conf.json` by a small pull request.
 3. **After the site's update:**
-   - C1 to C13 of "Verify Connect this PC on the PC" in `companion-app/README.md`.
+   - Row 6 of "Verify on the PC" ("In game"), then C1 to C13 of "Verify Connect this PC on
+     the PC", both in `companion-app/README.md`.
    - The tag, never over GitHub's Releases page (that would break the hub's Download):
      `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
      Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC".
@@ -350,7 +352,7 @@ the hub update still stand.
    the game disagrees. Since 2026-12-23 both are checked against Blizzard's data (the note at the
    top): the skill ids are confirmed, the Skyborne token is `Skyborne` for both races. What the
    run still has to show is items 2 and 4 of the addon's "Verify in client".
-4. Then the next work: **the addon list per member** (D13, designed 2026-12-24), then **macOS and
+4. Then the next work, in the order D13 proposes: **the addon list per member**, then **macOS and
    Linux** (the group has Mac and Linux players; in version one they link and upload but never show as
    in game). The Steam Deck (piece 9) comes right after the first Windows release (D12); macOS and the
    Linux desktop stay in piece 6.
