@@ -203,6 +203,14 @@ in the client; a flag in a documentation file is not proof of behaviour (§4.1).
   `GetNumAddOns`, `GetAddOnName(index)`, `GetAddOnInfo` (name, title, notes, loadable, reason,
   security), `GetAddOnMetadata(name, variable)`, `GetAddOnEnableState(name, character)`,
   `IsAddOnLoaded`.
+  (2026-12-24, build 1.60.1.71619, for D13: no function there is marked as returning a secret.
+  `AddOnConstantsDocumentation.lua` has the enable states None 0, Some 1, All 2. How the game's own
+  list uses them is `Blizzard_AddOnList/AddonList.lua`, `AddonList_Update`: `GetAddOnMetadata(i,
+  "Group")` "is automatically set by C++ for addons with similar names and dependencies", every
+  addon gets one, and without similar ones it is the addon's own name; security `"SECURE"` is
+  what it separates from "user addons"; no character means all characters; the version is
+  `GetAddOnMetadata(id, "Version")`. Not in the source: what a real big addon's folders answer, and
+  the client's per-character file of enabled addons under `WTF`.)
 - **Addons can talk to each other in game.** `C_ChatInfo.SendAddonMessage(prefix, message,
   chatType, target)` and `SendAddonMessageLogged` exist (`ChatInfoDocumentation.lua`), both
   with `SecretArguments = "NotAllowed"`: a secret value cannot be sent. Not used in version

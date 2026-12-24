@@ -350,10 +350,9 @@ Expected, **not yet observed on a Deck** (check with `status`, and the table bel
 
 ## Verify on a Steam Deck
 
-For the owner, on the Deck, once. The Deck is the first user: the owner wants "a first iteration
-on their father's Steam Deck" (2026-12-06), and plays like this, in his words: "he launches wow
-through steam -> launch battle.net then he clicks on play". Nothing below is claimed to work until
-a result is written in. Run the commands in **Desktop Mode**, in Konsole. A phone photo of the
+For the owner, on the Deck, once, right after the first Windows release (D12). The game is started
+there through Steam, then Battle.net, then Play. Nothing below is claimed to work until a result is
+written in. Run the commands in **Desktop Mode**, in Konsole. A phone photo of the
 terminal is fine.
 
 What reads the answers: `gamefind::running` and `platform::ProcFs`. Everything they assume about

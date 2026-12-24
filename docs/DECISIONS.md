@@ -151,6 +151,8 @@ it. The rules that shape them:
   and to the members' games once the contract says which fields; until `docs/CONTRACT.md` names
   them, nothing new is sent. Gold, play time, location and chat stay out, and so does everything
   about players who are not members.
+- **D13 (proposed 2026-12-24) adds to "to the hub":** the names and versions of a member's addons and
+  which are switched off. "To the game" does not change.
 
 ## D9 — The companion becomes a desktop app in Rust and Tauri 2, tray-first (2026-11-14)
 
@@ -489,3 +491,70 @@ for them, each in a piece of its own (D10 stands).
 **Decided** by the owner on 2026-12-23: the first release goes to the friends on Windows
 (`app-v0.0.1`), and the Steam Deck comes right after it. This replaces the order in D10; the rest of
 D10 stands.
+
+## D13 — The addon list of each member (2026-12-24, proposed)
+
+**Proposed: nothing is built until the owner says yes.** Formats, limits and the checklists for
+building: `docs/CONTRACT.md` §3.5.
+
+**What a member sees.** In each member's entry on the Members page there is a line "Addons"; a click
+opens the names and versions of the addons that member has in the game, with "off" behind one that is
+switched off. The same list stands on their own profile, under "Game link".
+
+```
+Anna
+Anna Example · Anna#1234 · Steam
+v Addons
+    Auctionator 312
+    Details! 13405
+    Questie 11.2.1 (off)
+```
+
+No number, no date, no comparison, nothing about newer versions (the hub's D10); nobody can hide it
+(its D3). A member without a list has no such line.
+
+1. **Where.** The Members page, because the hub has no page of another member: a profile is seen by
+   its owner alone. *Not a page per member:* a new page for one list.
+2. **The addon asks the game**, and the list travels in the file the app already reads.
+
+   | | The addon asks (chosen) | The app reads the game folder |
+   |---|---|---|
+   | Fresh | after the next logout or `/reload` | within seconds |
+   | Knows | what the game's own list shows: title, version, parts of one addon, switched off | folders and files; the client's grouping would have to be guessed |
+   | §5's promise | stays: one file per account | every addon's `.toc`, and files per character under `WTF` |
+   | Size | about 85 lines of Lua, 180 of Rust | more Rust, and rules for `.toc` variants and languages |
+
+   Nobody needs this list within seconds, and "the app reads one file per account" is worth keeping.
+3. **One addon is one line of the game's own list with its groups closed.** The client sets a `Group`
+   for every folder and says which are its own (`docs/RESEARCH.md` §6). Ours are left out. "Off"
+   means off for every character of the account, so the list does not change with the character.
+4. **It is sent with the characters**, not by a comparison of its own. That is as rare (when the game
+   wrote its file), needs no new state, and repairs itself: a site that did not know the field gets
+   the list at the next logout.
+5. **Kept per PC, in two new columns of `devices`**, so it goes with the PC and with the member. Of
+   two PCs the one read last is shown.
+6. **What a member is told.** They read it on Home, in the announcement an admin puts there before
+   `app-v0.0.2` is published: "From the next version on, Forever Friends also shows the others which
+   addons you use." It also stands under "What it sends" on the Companion page, from the day the site
+   can take it. Whoever connects after that has the question in the app point there. *The gap:* the
+   app updates within hours, so a friend who does not open the site first learns it later. A line in
+   the app's window would not close it: no window opens after an update (D11).
+7. **Order.** The hub, then the app with the addon in one pull request. `app-v0.0.1` does not wait;
+   `app-v0.0.2` with the list also shows that the app updates itself (rows U1 to U4). If the hub's
+   half is merged before the server's next update, one update is enough; nothing breaks if it is not.
+8. **Proof.** Specs with a simulated `C_AddOns`, the core's and the hub's tests, and the three real
+   programs run together in the cloud, once more against the hub of 2026-11-13. Left for the game,
+   in "Verify in client" of `addons/ForeverFriends/README.md`:
+   - with one addon of many folders installed,
+     `/run for i=1,C_AddOns.GetNumAddOns() do local n,t,_,_,_,s=C_AddOns.GetAddOnInfo(i) local m=C_AddOns.GetAddOnMetadata print(n,t,s,m(i,"Group"),m(i,"Version"),C_AddOns.GetAddOnEnableState(i)) end`:
+     do its parts name it as their group, what do the game's own say, is the last number 0 for one
+     switched off for all characters?
+   - after `/reload`, does `/dump ForeverFriendsDB.addons` match the game's list with groups closed?
+
+   And one row in "Verify on the PC" of `companion-app/README.md`: after a logout the Members page
+   shows the same list, with readable names.
+9. **Size.** The hub: `db.js`, `companion.js`, `devices.js`, `app.js`, `views.js`, `style.css`, about
+   100 lines and 100 of tests. Here: a new Lua file, `Core.lua`, and in the core `savedvars`, `wire`,
+   `syncer` and one new module, about 265 lines and 250 of tests. No new dependency.
+
+The headless program for the Steam Deck uses the same core and addon, so this holds there unchanged.
