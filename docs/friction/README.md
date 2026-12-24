@@ -4,9 +4,9 @@ One file per time the *process* failed an agent of the fleet (`.claude/agents/`)
 definition it ran under was wrong or had to repeat itself, a tool or command fought back, a
 document had to be worked around, or a "what not to report" rule made it drop something it
 believes is real. The agent writes the note itself at the end of its task. Why the channel
-exists is the fleet manual's to say (`.claude/agents/CLAUDE.md`, "Three channels beyond the
+exists is the fleet manual's to say (`.claude/agents/CLAUDE.md`, "Two channels beyond the
 findings"). The session that called the agent commits the note with the pull request it is
-working on; the owner or a `retro` reads it later.
+working on; the weekly agent review reads it later.
 
 ## What a note contains
 

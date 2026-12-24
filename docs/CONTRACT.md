@@ -44,6 +44,7 @@ ForeverFriendsDB = {
             seen = 1763000000,              -- GetServerTime() of the last read that named the character
         },
     },
+    addons = { ... },                       -- optional: the member's addons (§3.5, proposed)
     log = { "2026-11-13 20:15:01 login: Thrallina-Everlook level 23" },   -- ring, at most 50 lines
 }
 ```
@@ -283,6 +284,7 @@ signature          /ugHnkaZUd3KLobU7MuwmJfVZHMDdseFQ0WO5IjfJh0xvHvEWIB8dSWXhpVvP
 | `v` | yes | `1`. The hub answers any other value with 400 `unsupported version`. |
 | `game_running` | yes | whether a process of this game installation is running right now |
 | `characters` | no | sent when a SavedVariables file changed since the last sync the hub answered with 200, and always on the first sync after linking: the merged entries of every account on this PC, as §1 has them, without the skills' names |
+| `addons` | no | *(proposed, §3.5)* the PC's addon list, sent when `characters` is |
 | `outage` | no | after two consecutive failed requests, every request carries it until one is answered: `from` is the first failure, `to` this request, both the companion's clock in UTC. The hub keeps one report per `from`, so a request that was stored but whose answer was lost does not count twice |
 | `roster_etag` | no | the `roster_etag` of the member list the companion last wrote, sent only while `Data.lua` in the game folder it now uses still holds that list; not for the empty first file, and not after the game folder changed |
 
@@ -604,6 +606,122 @@ already linked refuses every link.
 - [x] The setup window: "Go back to the site and press Connect this PC", and **Set up by hand**
   for today's form.
 
+### 3.5 The addon list
+
+**Proposed 2026-12-24 (`docs/DECISIONS.md` D13); nothing of it is built.** Additive: the version
+stays 1, and a site, an app or an addon that does not know this section behaves as before. The
+addon asks the game which addons there are and writes them into its own file; the companion cleans
+and sends them; the hub shows them to the logged-in members. Nothing of it goes to the game.
+
+**In the addon's file (§1)**, one more optional key beside `characters`, read once per session at
+`PLAYER_LOGIN` and replaced whole:
+
+```lua
+    addons = {
+        list = {                            -- in the client's order, the first 200
+            { folder = "Auctionator", title = "|cff00ff00Auctionator|r", version = "312" },
+            { folder = "Questie", title = "Questie", version = "11.2.1", off = true },
+        },
+    },
+```
+
+- **What counts as one addon** is what the game's own addon list shows as one line with its groups
+  closed. `C_AddOns.GetAddOnMetadata(i, "Group")` names the addon a folder belongs to; a folder
+  whose group is another folder in the list is a part of that one and is not written. A folder with
+  no usable group, or with one that is not in the list, counts by itself.
+- Not written: the game's own (`security`, the sixth return of `C_AddOns.GetAddOnInfo`, is `SECURE`,
+  or the folder begins `Blizzard_`), and ours, `ForeverFriends` and `ForeverFriendsData`.
+- `title` is `GetAddOnTitle`, as the client gives it: in the member's language, colour codes
+  included. `version` is `GetAddOnMetadata(i, "Version")`. Either is left out when the client gives
+  none, a secret value or more than 255 bytes.
+- `off = true` when `C_AddOns.GetAddOnEnableState(i)`, asked without a character, is 0: switched off
+  for every character of the account. Otherwise, and when the client does not say, it is left out.
+- A call that raises counts as "the client gives none", as everywhere in the addon: no title, no
+  version, no usable group, no `off`. The old `addons` stays, whole, when the count of addons is
+  unusable or 0, or when one folder's name is: a list with a hole would look like a removed addon.
+- The list carries no time. A login time beside a character's `seen`, which is the logout, would give
+  the length of a play session, and §5 promises that play time is never sent.
+
+**In the sync request (§3.3)**, one more optional field:
+
+```json
+"addons": { "list": [
+  { "name": "Auctionator", "version": "312" },
+  { "name": "Questie", "version": "11.2.1", "off": true } ] }
+```
+
+- **When:** with `characters` and by their rule: in the first sync after linking, and when a
+  SavedVariables file changed since the last sync the hub answered with 200. The game writes the file
+  at logout and at `/reload`, so that is about once per evening. Of several accounts on one PC the
+  list of the file with the newest character `seen` is sent, whole. When no account has a list, or the
+  request carries no `characters`, the field is left out.
+- **`name`** is the title without the client's codes, removed in one pass from left to right (`A||r`
+  is `A|r`): `|cAARRGGBB`, `|cn<name>:`, `|r`, `|T...|t`, `|A...|a`, `|K...|k`, `|H...|h` and `|h` go, `||` becomes `|`, `|n`, control characters and runs of
+  blanks become one blank, the ends are trimmed. When nothing is left it is the folder's name. It is
+  cut to 64 bytes at the end of a character. **`version`** is cleaned the same way and left out when
+  empty, over 32 bytes, or a placeholder (`@project-version@`).
+- **The size:** at most 200 entries. The largest upload of characters is about 88 KB and 200
+  entries at the limits 26 KB more, under the 128 KiB of §3.3. Characters come first: when the
+  body would still be larger, the companion leaves `addons` out and logs that.
+- The answer does not change, and the list is in neither `roster` nor `roster_etag`.
+
+**What the hub does with it.** `addons` never makes a request fail: when it is not an object with a
+`list` array it is read as left out. The hub first drops control, format and line-separator characters
+from a `name` and a `version`; then an entry that is not an object, or whose `name` is not a string or
+is empty or over 64 bytes, is skipped, and so is everything after the 200th; a `version` that is not
+a string or is over 32 bytes is dropped; only `off: true` means off. The rest
+is escaped for HTML like any text. Otherwise:
+
+- The list belongs to the PC that sent it and replaces the one before; a request without `addons`
+  leaves it. An empty `list` empties it.
+- A member with two PCs is shown with one list: of the PC that was played on last. For
+  that the hub keeps with the list the newest `seen` among the characters of the same request (0 when
+  none has one; when two are equal, the PC linked last). Lists are not merged.
+- It goes with the PC: removed on the profile, unlinked, replaced by one of the same name, or its
+  member deleted. A PC that stays linked and is never used again keeps its list until it is removed.
+- That time is a copy of one the hub already has, and like it is never shown (§4).
+- Every logged-in member sees it, in the member's entry on the Members page, and the member also on
+  their own profile: sorted by name, with "off" where it is off. No number of addons, no time, no
+  comparison, nothing about a newer version, and no switch to hide it.
+
+**Old and new together.** The hub reads the fields it knows and ignores the others, so an app that
+sends `addons` works with a hub that does not know it: checked on 2026-12-24 by sending the field, in
+its right shape (then still with a time beside `list`) and in wrong ones, to the hub of 2026-11-13 (`773806e`) and to its `main` (`f83b0d3`).
+Each answered 200 and stored the characters. After such a hub is updated the list arrives with the
+member's next logout. An older app sends no `addons`; the newer hub then shows no list. An older app
+also ignores the new key in the file (§1).
+
+**What stays on the PC:** folder names (except as the name of an addon without a title), any path, the
+WoW account's name, which account or character the list came from, an addon's notes and author, and
+anything from the saved data or settings of other addons, which nobody reads.
+
+#### Checklist for the hub (first)
+
+- [ ] `devices` gains `addons` (JSON text, default empty) and `addons_seen` (integer, default 0), added
+  to an existing database like the columns of `users` and `characters`.
+- [ ] `sync` reads `addons` as above, in a pure function; tests for every wrong shape, for the bounds,
+  and that `characters` beside a bad `addons` are stored.
+- [ ] The list on the Members page, closed until it is clicked, and on the member's own profile; tests
+  for two PCs, a removed PC, a deleted member, a name with HTML in it, and that no page shows
+  `addons_seen`.
+- [ ] The Companion page's "What it sends" names it, with the app version that starts it, and its "What
+  it never sends" stays true. A decision entry says what the hub now keeps per PC (its D17 counts it).
+
+#### Checklist for the app and the addon (one pull request, after the hub's)
+
+- [ ] The addon: the choosing as a pure function in a file of its own, the reading in `Core.lua`; the
+  addon's `## Version` raised, so that an older copy of the app leaves the newer addon alone.
+- [ ] Specs: groups, a group that is not in the list, the game's own, ours, no title, a secret value
+  and an error in every call, more than 200; `C_AddOns` in `spec/support/wow.lua`.
+- [ ] The core: reading the key, the cleaning, the newest of two accounts, the bounds, the size rule;
+  the frozen golden files pass unchanged (the field is left out when there is none).
+- [ ] Together, before the merge: the addon in the simulated client writes the file, the headless
+  program sends it to the real hub on loopback, the page shows it; then the same program against the
+  hub of 2026-11-13.
+- [ ] The app's Settings line ("Sends your characters and keeps the addon up to date.") and the addon's
+  `## Notes` name the list too.
+- [ ] The rows of D13, point 8, in the two sheets that exist.
+
 ## 4. What the hub does with an upload
 
 Observable rules, so the addon's and the companion's tests can state them; how they are
@@ -632,7 +750,8 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
   the reason `same name`.
 - A member holds at most 60 characters; a new one beyond that is ignored with the reason
   `too many characters`.
-- A character missing from an upload is left alone. Nothing is ever deleted by a sync.
+- A character missing from an upload is left alone. No character is ever deleted by a sync.
+  (The proposed addon list is replaced whole, §3.5.)
 - `class` is mapped from the client's token; an unknown token means the character is ignored
   with a reason. **The race: a `race_id` in the table below decides it, whatever `race` says;
   otherwise the `race` token decides; when neither is known the entry sets no race.** Nor does
@@ -710,7 +829,8 @@ To the hub: each character with its name, realm, class, race (token and id), lev
 and `seen` (the game's time of the last read that named it); whether the game is running; after a
 stretch in which the hub could not be reached, when that stretch began and ended; and, once, when a PC
 is linked, the PC's name and its public key, and with them the one-time code of §3.4 when it is
-connected from the site. To the game: members' display names and their
+connected from the site. *Proposed (§3.5):* also the title and version of each addon the game lists
+and whether it is switched off. To the game: members' display names and their
 characters with class and level.
 
 Never: gold, play time, location, gear, guild notes, chat, anything about other players, and
@@ -719,7 +839,8 @@ seen" and no time of a sync or of a PC (its D10 and D15). The one time it does s
 itself: its Admin page lists when a stretch in which it could not be reached was reported and
 how long it lasted, without saying whose PC saw it.
 
-Of the game's files the companion reads one per account, `SavedVariables/ForeverFriends.lua`,
+Of the game's files the companion reads one per account, `SavedVariables/ForeverFriends.lua`
+(the addon list of §3.5 comes in it too: no other addon's folder or saved data is opened),
 and it writes only inside `Interface/AddOns/ForeverFriends` and
 `Interface/AddOns/ForeverFriendsData`, creating `Interface/AddOns` if it is missing. To know
 whether the game runs it looks at which programs are running, and at nothing inside them; on

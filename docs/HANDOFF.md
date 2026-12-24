@@ -1,22 +1,34 @@
-# Handoff — 2026-12-23 (the app updates itself; the Go companion removed; "Connect this PC" in the app), over the contract of 2026-12-07, the Windows fixes of 2026-12-06, the tray window session and the companion app record of 2026-11-14
+# Handoff — 2026-12-24 (the addon list per member, designed; the order of the PC steps), over the self-update of 2026-12-23 and what came before
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-**Last (2026-12-23, `claude/self-update`): the app updates itself on Windows** (D11,
+**Last (2026-12-24, `claude/addon-list-design`): the addon list per member, a design, no code.**
+`docs/DECISIONS.md` D13 and `docs/CONTRACT.md` §3.5, proposed. Building starts only after the owner's
+yes: the hub's half first (§3.5's checklist), then one pull request here for the app and the addon.
+It goes into `app-v0.0.2`; the first release does not wait for it.
+
+**The owner's next steps, in this order.** 1 and 2 need no update of the site,
+only the site running; any Windows PC with the game will do.
+
+1. **The app, linked by hand**, with the installer from **Run workflow** on "Release" (at the bottom of
+   the run's page, under Artifacts): rows 1 to 5, 7, 8 and 10 of "Verify on the PC" in
+   `companion-app/README.md`, then L1 to L6 of "Verify the look on the
+   PC" (L6 before L5: row 10 unlinked the PC, and L6 links it again). Row 9 is not in this round.
+2. **The key**: the four steps under piece 7 below. A session puts the public line into
+   `companion-app/app/tauri.conf.json` by a small pull request.
+3. **After the site's update:**
+   - Row 6 of "Verify on the PC" ("In game"), then C1 to C13 of "Verify Connect this PC on
+     the PC", both in `companion-app/README.md`.
+   - The tag, never over GitHub's Releases page (that would break the hub's Download):
+     `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
+     Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC".
+   - The download address on the site's Admin page (`docs/CONTRACT.md` §6).
+4. Rows U1 to U4 with `app-v0.0.2`.
+
+**Before it (2026-12-23, `claude/self-update`): the app updates itself on Windows** (D11,
 `docs/CONTRACT.md` §5.3): `app/src/update.rs`, the job `update` in `companion-app.yml`, which proves
 it with throwaway keys, and the job `publish` in `release.yml`, which signs. Until the owner's key
 is in the app it asks nobody, and a tag `app-v*` fails. The design was pull request 28.
-**The owner's next steps, in this order:**
-
-1. The key: the four steps under piece 7 below. A session puts the public line into
-   `companion-app/app/tauri.conf.json` by a small pull request.
-2. The sheet C1 to C13 in `companion-app/README.md`, with the installer from **Run workflow** on
-   "Release" (at the bottom of the run's page, under Artifacts): there is no release yet.
-3. The tag, never over GitHub's Releases page (that would break the hub's Download):
-   `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
-   Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC". Rows U1
-   to U4 follow with `app-v0.0.2`.
-
 **Before it (2026-12-23, `claude/remove-go-companion`, PR #27): the Go companion is gone** (D9,
 decision 4): `companion/`, `go.mod`, `embed.go`, its CI job and the `v*` release job, which built
 nothing else and never published anything. The golden files stay, frozen. What is left of its README's list for
@@ -203,9 +215,12 @@ decided scope**: the owner can reorder or cut it.
    provider, which upstream has deprecated in favour of `aws-lc-rs`; updates refresh both. The
    updater itself trusts Windows' certificates, so an app with aged roots can still update.
    - **The owner, one sitting at the PC**:
-     1. In PowerShell: `cargo install tauri-cli --version 2.12.4 --locked`, then
-        `cargo tauri signer generate --ci -w "$HOME\ff-update.key"`. It prints two paths, not the
-        key, and warns that there is no password: that is intended (D11).
+     1. No Rust needed. Download `cargo-tauri-x86_64-pc-windows-msvc.zip` from Tauri's own release
+        `tauri-cli-v2.12.4` (https://github.com/tauri-apps/tauri/releases/tag/tauri-cli-v2.12.4),
+        extract it, open PowerShell in that folder and run
+        `.\cargo-tauri.exe signer generate --ci -w "$HOME\ff-update.key"`. It prints two paths, not
+        the key, and warns that there is no password: that is intended (D11). The same command was run
+        with that release's Linux build and a throwaway key; the Windows file has not been run.
      2. On GitHub, this repository, Settings, Environments, New environment, `release`: tick
         **Required reviewers**, add yourself and press **Save protection rules**; under **Deployment branches and tags** choose
         selected ones and add the **tag** rule `app-v*`; **Add environment secret**, name
@@ -337,10 +352,10 @@ the hub update still stand.
    the game disagrees. Since 2026-12-23 both are checked against Blizzard's data (the note at the
    top): the skill ids are confirmed, the Skyborne token is `Skyborne` for both races. What the
    run still has to show is items 2 and 4 of the addon's "Verify in client".
-4. Then the next work, both marked next in `docs/IDEAS.md`; the owner says which first:
-   **macOS and Linux** (the group has Mac and Linux players; in version one they link and upload
-   but never show as in game) and **the addon list per member**. The Steam
-   Deck (piece 9) comes right after the first Windows release (D12); macOS and the Linux desktop stay in piece 6.
+4. Then the next work, in the order D13 proposes: **the addon list per member**, then **macOS and
+   Linux** (the group has Mac and Linux players; in version one they link and upload but never show as
+   in game). The Steam Deck (piece 9) comes right after the first Windows release (D12); macOS and the
+   Linux desktop stay in piece 6.
 5. MarketScan's own "Verify in client" list is still open.
 
 ### Decided by the owner on 2026-11-13
