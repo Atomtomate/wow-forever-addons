@@ -1,6 +1,7 @@
--- Client-facing part, kept thin. Reads the character being played and nothing else (D5): the only
--- client calls are UnitName, UnitClass, UnitRace, UnitLevel, GetRealmName, GetServerTime,
--- C_Secrets.ShouldUnitIdentityBeSecret and C_SkillInfo's two readers. Nothing here acts for the player.
+-- Client-facing part, kept thin. Reads the character being played and which addons there are (D13),
+-- and nothing else (D5): the only client calls are UnitName, UnitClass, UnitRace, UnitLevel,
+-- GetRealmName, GetServerTime, C_Secrets.ShouldUnitIdentityBeSecret, C_SkillInfo's two readers and
+-- C_AddOns' five (count, info, title, metadata, enable state). Nothing here acts for the player.
 local addonName, ns = ...
 
 local SKILL_DELAY = 2 -- seconds; SKILL_LINES_CHANGED fires on every weapon skill-up, also in combat
@@ -84,6 +85,29 @@ local function refresh(levelOverride)
     return key, entry
 end
 
+local function readAddon(i)
+    local folder, security = attempt(function()
+        local name, _, _, _, _, secure = C_AddOns.GetAddOnInfo(i)
+        return name, secure
+    end)
+    return {
+        folder = folder,
+        security = security,
+        group = attempt(C_AddOns.GetAddOnMetadata, i, "Group"),
+        title = attempt(C_AddOns.GetAddOnTitle, i),
+        version = attempt(C_AddOns.GetAddOnMetadata, i, "Version"),
+        state = attempt(C_AddOns.GetAddOnEnableState, i), -- no character: all of the account's
+    }
+end
+
+-- Once a session, replaced whole and without a time (contract §3.5).
+local function readAddons()
+    local list = C_AddOns and ns.chooseAddons(attempt(C_AddOns.GetNumAddOns), readAddon)
+    if list then
+        ForeverFriendsDB.addons = { list = list }
+    end
+end
+
 local function describe(key, entry)
     return key .. (entry.level and " level " .. entry.level or "")
 end
@@ -99,6 +123,7 @@ local function onLogin()
     if key then
         log("login: " .. describe(key, entry))
     end
+    readAddons()
 end
 
 local function onLevelUp(level)

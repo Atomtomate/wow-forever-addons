@@ -20,6 +20,12 @@ pub const MAX_CHARACTERS: usize = 50;
 pub const MAX_SKILLS: usize = 40;
 /// Longest text field the hub keeps, in bytes.
 pub const MAX_FIELD_BYTES: usize = 64;
+/// Most addons in one upload.
+pub const MAX_ADDONS: usize = 200;
+/// Longest addon name sent, in bytes.
+pub const MAX_ADDON_NAME: usize = 64;
+/// Longest addon version sent, in bytes.
+pub const MAX_ADDON_VERSION: usize = 32;
 /// Largest request body the hub accepts.
 pub const MAX_BODY_BYTES: usize = 128 << 10;
 /// Longest member display name in the member list, in bytes.
@@ -87,6 +93,29 @@ pub struct Character {
     pub seen: i64,
 }
 
+/// One addon as sent (§3.5). The folder's name stays on the PC, except as the name of an addon
+/// without a title.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Addon {
+    /// The title without the client's codes.
+    pub name: String,
+    /// Version, left out when empty.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub version: String,
+    /// Switched off for every character of the account; left out when not.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub off: bool,
+}
+
+/// The `addons` object of the sync body.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AddonList {
+    /// In the client's order.
+    pub list: Vec<Addon>,
+}
+
 /// A stretch of failed requests, in the companion's clock, UTC.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -108,6 +137,9 @@ pub struct SyncRequest {
     /// The characters, left out when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub characters: Vec<Character>,
+    /// The PC's addon list, sent only beside characters; an empty list empties the hub's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub addons: Option<AddonList>,
     /// An outage to report, left out when none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outage: Option<Outage>,
@@ -366,6 +398,31 @@ mod tests {
         })
         .expect("serialises");
         assert_eq!(String::from_utf8(b).expect("utf8"), r#"{"v":1,"game_running":false}"#);
+    }
+
+    /// The example of `docs/CONTRACT.md` §3.5: an empty version and `off` when on are left out.
+    #[test]
+    fn the_addon_list_is_written_as_the_contract_shows_it() {
+        let addon = |name: &str, version: &str, off| Addon {
+            name: name.into(),
+            version: version.into(),
+            off,
+        };
+        let list = vec![
+            addon("Auctionator", "312", false),
+            addon("Questie", "11.2.1", true),
+            addon("Bare", "", false),
+        ];
+        let req = SyncRequest {
+            v: 1,
+            addons: Some(AddonList { list }),
+            ..SyncRequest::default()
+        };
+        let body = to_body(&req).expect("serialises");
+        assert_eq!(
+            String::from_utf8(body).expect("utf8"),
+            r#"{"v":1,"game_running":false,"addons":{"list":[{"name":"Auctionator","version":"312"},{"name":"Questie","version":"11.2.1","off":true},{"name":"Bare"}]}}"#
+        );
     }
 
     #[test]

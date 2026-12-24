@@ -52,8 +52,8 @@ files["addons/*/spec/**"] = {
 
 -- Pure files see no client global at all: "pure" is checked here, not only said in a comment.
 for _, file in ipairs({
-    "addons/ForeverFriends/Snapshot.lua", "addons/ForeverFriends/Roster.lua",
-    "addons/ForeverFriends/Lines.lua", "addons/MarketScan/Pack.lua",
+    "addons/ForeverFriends/Snapshot.lua", "addons/ForeverFriends/Roster.lua", "addons/ForeverFriends/Lines.lua",
+    "addons/ForeverFriends/AddonList.lua", "addons/MarketScan/Pack.lua",
 }) do
     files[file] = { new_globals = {}, new_read_globals = {} }
 end

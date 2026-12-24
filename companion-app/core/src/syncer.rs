@@ -7,7 +7,7 @@ use crate::clock::{Cancelled, Sleeper, format_utc};
 use crate::config::{State, Store};
 use crate::hub::{Answer, Outcome};
 use crate::savedvars::Snapshot;
-use crate::wire::{self, Outage, Roster, SyncRequest, SyncResponse};
+use crate::wire::{self, AddonList, Outage, Roster, SyncRequest, SyncResponse};
 use std::collections::BTreeMap;
 use std::io;
 use std::time::Duration;
@@ -163,6 +163,15 @@ impl<'a> Syncer<'a> {
             let h = w.roster_hash();
             if !h.is_empty() && h == state.roster_hash {
                 req.roster_etag.clone_from(&state.roster_etag);
+            }
+        }
+        // By the characters' rule, and only beside them. Characters come first: the list is what
+        // goes when the body would be larger than the hub takes (§3.5).
+        if !req.characters.is_empty() {
+            req.addons = snap.addons.clone().map(|list| AddonList { list });
+            if wire::to_body(&req).is_ok_and(|body| body.len() > wire::MAX_BODY_BYTES) {
+                req.addons = None;
+                w.log("the addon list does not fit into the upload and is left out");
             }
         }
         let (resp, res) = w.sync(&req);

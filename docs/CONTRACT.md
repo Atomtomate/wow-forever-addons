@@ -44,7 +44,7 @@ ForeverFriendsDB = {
             seen = 1763000000,              -- GetServerTime() of the last read that named the character
         },
     },
-    addons = { ... },                       -- optional: the member's addons (§3.5, proposed)
+    addons = { ... },                       -- optional: the member's addons (§3.5)
     log = { "2026-11-13 20:15:01 login: Thrallina-Everlook level 23" },   -- ring, at most 50 lines
 }
 ```
@@ -284,7 +284,7 @@ signature          /ugHnkaZUd3KLobU7MuwmJfVZHMDdseFQ0WO5IjfJh0xvHvEWIB8dSWXhpVvP
 | `v` | yes | `1`. The hub answers any other value with 400 `unsupported version`. |
 | `game_running` | yes | whether a process of this game installation is running right now |
 | `characters` | no | sent when a SavedVariables file changed since the last sync the hub answered with 200, and always on the first sync after linking: the merged entries of every account on this PC, as §1 has them, without the skills' names |
-| `addons` | no | *(proposed, §3.5)* the PC's addon list, sent when `characters` is |
+| `addons` | no | the PC's addon list, sent when `characters` is (§3.5) |
 | `outage` | no | after two consecutive failed requests, every request carries it until one is answered: `from` is the first failure, `to` this request, both the companion's clock in UTC. The hub keeps one report per `from`, so a request that was stored but whose answer was lost does not count twice |
 | `roster_etag` | no | the `roster_etag` of the member list the companion last wrote, sent only while `Data.lua` in the game folder it now uses still holds that list; not for the empty first file, and not after the game folder changed |
 
@@ -608,7 +608,7 @@ already linked refuses every link.
 
 ### 3.5 The addon list
 
-**Proposed 2026-12-24 (`docs/DECISIONS.md` D13); nothing of it is built.** Additive: the version
+**Decided by the owner on 2026-12-24 (`docs/DECISIONS.md` D13).** Additive: the version
 stays 1, and a site, an app or an addon that does not know this section behaves as before. The
 addon asks the game which addons there are and writes them into its own file; the companion cleans
 and sends them; the hub shows them to the logged-in members. Nothing of it goes to the game.
@@ -653,13 +653,14 @@ and sends them; the hub shows them to the logged-in members. Nothing of it goes 
 - **When:** with `characters` and by their rule: in the first sync after linking, and when a
   SavedVariables file changed since the last sync the hub answered with 200. The game writes the file
   at logout and at `/reload`, so that is about once per evening. Of several accounts on one PC the
-  list of the file with the newest character `seen` is sent, whole. When no account has a list, or the
+  list of the file with the newest character `seen` is sent, whole, among the files that have one
+  (the earlier path on a tie). When no account has a list, or the
   request carries no `characters`, the field is left out.
 - **`name`** is the title without the client's codes, removed in one pass from left to right (`A||r`
   is `A|r`): `|cAARRGGBB`, `|cn<name>:`, `|r`, `|T...|t`, `|A...|a`, `|K...|k`, `|H...|h` and `|h` go, `||` becomes `|`, `|n`, control characters and runs of
   blanks become one blank, the ends are trimmed. When nothing is left it is the folder's name. It is
   cut to 64 bytes at the end of a character. **`version`** is cleaned the same way and left out when
-  empty, over 32 bytes, or a placeholder (`@project-version@`).
+  empty, over 32 bytes, or a placeholder (it holds two `@` or more, as `@project-version@` does).
 - **The size:** at most 200 entries. The largest upload of characters is about 88 KB and 200
   entries at the limits 26 KB more, under the 128 KiB of §3.3. Characters come first: when the
   body would still be larger, the companion leaves `addons` out and logs that.
@@ -668,7 +669,8 @@ and sends them; the hub shows them to the logged-in members. Nothing of it goes 
 **What the hub does with it.** `addons` never makes a request fail: when it is not an object with a
 `list` array it is read as left out. The hub first drops control, format and line-separator characters
 from a `name` and a `version`; then an entry that is not an object, or whose `name` is not a string or
-is empty or over 64 bytes, is skipped, and so is everything after the 200th; a `version` that is not
+is empty, only blanks or over 64 bytes, is skipped, and so is everything after the 200th entry of
+the request, skipped ones counted; a `version` that is not
 a string or is over 32 bytes is dropped; only `off: true` means off. The rest
 is escaped for HTML like any text. Otherwise:
 
@@ -709,18 +711,18 @@ anything from the saved data or settings of other addons, which nobody reads.
 
 #### Checklist for the app and the addon (one pull request, after the hub's)
 
-- [ ] The addon: the choosing as a pure function in a file of its own, the reading in `Core.lua`; the
+- [x] The addon: the choosing as a pure function in a file of its own, the reading in `Core.lua`; the
   addon's `## Version` raised, so that an older copy of the app leaves the newer addon alone.
-- [ ] Specs: groups, a group that is not in the list, the game's own, ours, no title, a secret value
+- [x] Specs: groups, a group that is not in the list, the game's own, ours, no title, a secret value
   and an error in every call, more than 200; `C_AddOns` in `spec/support/wow.lua`.
-- [ ] The core: reading the key, the cleaning, the newest of two accounts, the bounds, the size rule;
+- [x] The core: reading the key, the cleaning, the newest of two accounts, the bounds, the size rule;
   the frozen golden files pass unchanged (the field is left out when there is none).
-- [ ] Together, before the merge: the addon in the simulated client writes the file, the headless
+- [x] Together, before the merge: the addon in the simulated client writes the file, the headless
   program sends it to the real hub on loopback, the page shows it; then the same program against the
   hub of 2026-11-13.
-- [ ] The app's Settings line ("Sends your characters and keeps the addon up to date.") and the addon's
+- [x] The app's Settings line ("Sends your characters and keeps the addon up to date.") and the addon's
   `## Notes` name the list too.
-- [ ] The rows of D13, point 8, in the two sheets that exist.
+- [x] The rows of D13, point 8, in the two sheets that exist.
 
 ## 4. What the hub does with an upload
 
@@ -751,7 +753,7 @@ implemented is the hub's (`wow-forever-hub`, `docs/DECISIONS.md` D17).
 - A member holds at most 60 characters; a new one beyond that is ignored with the reason
   `too many characters`.
 - A character missing from an upload is left alone. No character is ever deleted by a sync.
-  (The proposed addon list is replaced whole, §3.5.)
+  (The addon list is replaced whole, §3.5.)
 - `class` is mapped from the client's token; an unknown token means the character is ignored
   with a reason. **The race: a `race_id` in the table below decides it, whatever `race` says;
   otherwise the `race` token decides; when neither is known the entry sets no race.** Nor does
@@ -829,12 +831,13 @@ To the hub: each character with its name, realm, class, race (token and id), lev
 and `seen` (the game's time of the last read that named it); whether the game is running; after a
 stretch in which the hub could not be reached, when that stretch began and ended; and, once, when a PC
 is linked, the PC's name and its public key, and with them the one-time code of §3.4 when it is
-connected from the site. *Proposed (§3.5):* also the title and version of each addon the game lists
+connected from the site. Also (§3.5) the title and version of each addon the game lists
 and whether it is switched off. To the game: members' display names and their
 characters with class and level.
 
 Never: gold, play time, location, gear, guild notes, chat, anything about other players, and
-nothing else about the PC. The hub keeps `seen` only to order uploads (§4) and shows no "last
+nothing else about the PC. The hub uses `seen` to order uploads (§4), to name the character of
+someone in game and to pick which PC's addon list is shown (§3.5); it shows no "last
 seen" and no time of a sync or of a PC (its D10 and D15). The one time it does show is about
 itself: its Admin page lists when a stretch in which it could not be reached was reported and
 how long it lasted, without saying whose PC saw it.

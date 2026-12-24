@@ -176,7 +176,7 @@ fn a_file_replaced_while_it_is_read_gives_the_old_content_and_the_old_fingerprin
         #[cfg(not(unix))]
         fs::remove_file(&tmp).unwrap();
     });
-    let entries = result.unwrap();
+    let (entries, _) = result.unwrap();
     assert!(fp.starts_with(&format!("{old_len}-")), "{fp}");
     #[cfg(unix)]
     {
@@ -235,4 +235,73 @@ fn go_lossy_replaces_each_bad_byte() {
     assert_eq!(go_lossy(b"a\xc3"), "a\u{FFFD}");
     assert_eq!(go_lossy(b"\xed\xa0\x80"), "\u{FFFD}\u{FFFD}\u{FFFD}");
     assert_eq!(go_lossy(b"\xf0\x9f\x98x"), "\u{FFFD}\u{FFFD}\u{FFFD}x");
+}
+
+fn with_addons(seen: u64, list: &str) -> String {
+    let characters = ch("C", "R", seen, "");
+    format!("ForeverFriendsDB = {{ version = 1, characters = {{ {characters} }}, addons = {{ list = {{ {list} }} }} }}")
+}
+
+fn addon(name: &str, version: &str, off: bool) -> Addon {
+    let (name, version) = (name.into(), version.into());
+    Addon { name, version, off }
+}
+
+#[test]
+fn reads_the_addon_list_in_its_order() {
+    let t = tempfile::tempdir().unwrap();
+    let list = r#"{ folder = "Questie", title = "|cff00ff00Questie|r", version = "11.2.1", off = true },
+        7, { folder = "Bare" }, { folder = "On", title = "On", off = false },"#;
+    put(t.path(), &account("A"), &with_addons(1, list));
+    let want = vec![
+        addon("Questie", "11.2.1", true),
+        addon("Bare", "", false),
+        addon("On", "", false),
+    ];
+    assert_eq!(read(t.path()).addons, Some(want));
+}
+
+#[test]
+fn a_file_without_a_list_gives_none_and_an_empty_list_is_one() {
+    let t = tempfile::tempdir().unwrap();
+    for without in ["", "addons = 5,", "addons = {},", "addons = { list = \"x\" },"] {
+        let body = format!("ForeverFriendsDB = {{ version = 1, characters = {{}}, {without} }}");
+        put(t.path(), &account("A"), &body);
+        assert_eq!(read(t.path()).addons, None, "{without}");
+    }
+    put(t.path(), &account("A"), &with_addons(1, ""));
+    assert_eq!(read(t.path()).addons, Some(Vec::new()));
+}
+
+#[test]
+fn the_list_of_the_account_seen_last_is_taken_whole() {
+    let t = tempfile::tempdir().unwrap();
+    let names = |t: &Path| {
+        let list = read(t).addons.unwrap_or_default();
+        list.into_iter().map(|a| a.name).collect::<Vec<_>>()
+    };
+    put(
+        t.path(),
+        &account("A"),
+        &with_addons(200, r#"{ folder = "FromA" }, { folder = "Both" }"#),
+    );
+    put(t.path(), &account("B"), &with_addons(100, r#"{ folder = "FromB" }"#));
+    assert_eq!(names(t.path()), ["FromA", "Both"]);
+    put(t.path(), &account("B"), &with_addons(300, r#"{ folder = "FromB" }"#));
+    assert_eq!(names(t.path()), ["FromB"]);
+    put(t.path(), &account("B"), &with_addons(200, r#"{ folder = "FromB" }"#));
+    assert_eq!(names(t.path()), ["FromA", "Both"], "a tie goes to the earlier path");
+    // The newest file of all has no list: the newest of those with one is sent.
+    put(t.path(), &account("C"), &db(&ch("C", "R", 900, "")));
+    assert_eq!(names(t.path()), ["FromA", "Both"]);
+}
+
+#[test]
+fn at_most_200_addons_are_sent() {
+    let t = tempfile::tempdir().unwrap();
+    let list: String = (0..201).map(|i| format!(r#"{{ folder = "A{i}" }},"#)).collect();
+    put(t.path(), &account("A"), &with_addons(1, &list));
+    let addons = read(t.path()).addons.unwrap_or_default();
+    assert_eq!(addons.len(), 200);
+    assert_eq!(addons[199].name, "A199");
 }
