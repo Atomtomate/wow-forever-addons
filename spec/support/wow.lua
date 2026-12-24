@@ -119,6 +119,24 @@ function wow.reset()
             return wow.identityRestricted
         end,
     }
+    -- The installed addon folders, as wow.addon builds them.
+    wow.addons = {}
+    _G.C_AddOns = {
+        GetNumAddOns = function() return #wow.addons end,
+        GetAddOnInfo = function(index)
+            local a = wow.addons[index]
+            return a.folder, a.title, "", true, "", a.security
+        end,
+        GetAddOnTitle = function(index) return wow.addons[index].title end,
+        GetAddOnMetadata = function(index, variable)
+            return wow.addons[index][({ Group = "group", Version = "version" })[variable]]
+        end,
+        -- Asked with a character the answer would be that character's, not the account's (§3.5).
+        GetAddOnEnableState = function(index, character)
+            assert(character == nil, "asked for one character")
+            return wow.addons[index].state
+        end,
+    }
     _G.ForeverFriendsDB, _G.ForeverFriendsData = nil, nil
     _G.SLASH_FOREVERFRIENDS1, _G.SLASH_FOREVERFRIENDS2 = nil, nil
 end
@@ -134,6 +152,14 @@ end
 -- One skill line as C_SkillInfo.GetSkillLineInfo returns it.
 function wow.skill(id, rank, max, isHeader)
     return { skillID = id, name = "Skill", isHeader = isHeader or false, rank = rank, maxRank = max }
+end
+
+-- One addon folder: by itself in its group, not the game's, switched on for all, its name as title.
+-- `fields` replaces any of those; false removes one.
+function wow.addon(folder, fields)
+    local a = { folder = folder, title = folder, version = "1.0", group = folder, security = "INSECURE", state = 2 }
+    for k, v in pairs(fields or {}) do a[k] = v or nil end
+    return a
 end
 
 -- Sends an event to every frame that registered for it, in creation order.

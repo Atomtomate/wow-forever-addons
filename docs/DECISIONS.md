@@ -151,7 +151,7 @@ it. The rules that shape them:
   and to the members' games once the contract says which fields; until `docs/CONTRACT.md` names
   them, nothing new is sent. Gold, play time, location and chat stay out, and so does everything
   about players who are not members.
-- **D13 (proposed 2026-12-24) adds to "to the hub":** the names and versions of a member's addons and
+- **D13 (2026-12-24) adds to "to the hub":** the names and versions of a member's addons and
   which are switched off. "To the game" does not change.
 
 ## D9 — The companion becomes a desktop app in Rust and Tauri 2, tray-first (2026-11-14)
@@ -387,17 +387,17 @@ answer follows its item; only 5 stays open.
   app's data folder and its registration with the system and is expensive to change after a
   release: the owner confirms it before the first one.
 
-## D10 — The first release target is the father's Steam Deck (2026-12-06)
+## D10 — The first release target is a friend's Steam Deck (2026-12-06)
 
 *The order below was replaced on 2026-12-23: D12.*
 
-The owner, in the companion-app coordinator session (2026-12-06): "I would like to ship a first
-iteration to the steamdeck of my dad". And on how it gets there: "We have an installer app that
+The owner, in the companion-app coordinator session (2026-12-06), asked for a first iteration
+to be shipped to a friend's Steam Deck. And on how it gets there: "We have an installer app that
 is developed in another session which will take care of how to get stuff onto the deck,
 including companion app and addon. The companion app should eventually handle addon management
 on the deck".
 
-**Decided.** The first release target is the father's Steam Deck (Linux, the game under
+**Decided.** The first release target is a friend's Steam Deck (Linux, the game under
 Proton). It comes ahead of the Windows release that the plan in `docs/HANDOFF.md` put first.
 Getting the companion and the addon onto the Deck is the job of the separate installer app,
 developed in another session; its repository is not yet known here. The seam between the two
@@ -492,9 +492,9 @@ for them, each in a piece of its own (D10 stands).
 (`app-v0.0.1`), and the Steam Deck comes right after it. This replaces the order in D10; the rest of
 D10 stands.
 
-## D13 — The addon list of each member (2026-12-24, proposed)
+## D13 — The addon list of each member (2026-12-24)
 
-**Proposed: nothing is built until the owner says yes.** Formats, limits and the checklists for
+**Decided by the owner on 2026-12-24.** Formats, limits and the checklists for
 building: `docs/CONTRACT.md` §3.5.
 
 **What a member sees.** In each member's entry on the Members page there is a line "Addons"; a click
@@ -539,9 +539,14 @@ Nothing else is shown: §3.5 has what stays off the page. A member without a lis
    can take it. Whoever connects after that has the question in the app point there. *The gap:* the
    app updates within hours, so a friend who does not open the site first learns it later. A line in
    the app's window would not close it: no window opens after an update (D11).
+   *2026-12-24, the owner:* the list goes into the first Windows version, `app-v0.0.1`. Every friend's
+   first version sends it and "What it sends" on the Companion page tells them before they install, so
+   the gap is closed and the announcement on Home is not needed.
 7. **Order.** The hub, then the app with the addon in one pull request. `app-v0.0.1` does not wait;
    `app-v0.0.2` with the list also shows that the app updates itself (rows U1 to U4). If the hub's
    half is merged before the server's next update, one update is enough; nothing breaks if it is not.
+   *2026-12-24, the owner:* the list is in `app-v0.0.1`, so it is merged before the tag and checked on
+   the PC before it. Rows U1 to U4 are tried with whatever `app-v0.0.2` brings.
 8. **Proof.** Specs with a simulated `C_AddOns`, the core's and the hub's tests, and the three real
    programs run together in the cloud, once more against the hub of 2026-11-13. Left for the game,
    in "Verify in client" of `addons/ForeverFriends/README.md`:

@@ -1,11 +1,13 @@
-# Handoff — 2026-12-24 (the addon list per member, designed; the order of the PC steps), over the self-update of 2026-12-23 and what came before
+# Handoff — 2026-12-24 (the addon list per member, built; the order of the PC steps), over the self-update of 2026-12-23 and what came before
 
 Read this after `CLAUDE.md`. Replace it when the next session closes.
 
-**Last (2026-12-24, `claude/addon-list-design`): the addon list per member, a design, no code.**
-`docs/DECISIONS.md` D13 and `docs/CONTRACT.md` §3.5, proposed. Building starts only after the owner's
-yes: the hub's half first (§3.5's checklist), then one pull request here for the app and the addon.
-It goes into `app-v0.0.2`; the first release does not wait for it.
+**Last (2026-12-24, `claude/addon-list-build`): the addon list, the app's and the addon's half**
+(`docs/DECISIONS.md` D13, decided; `docs/CONTRACT.md` §3.5). The site's half is in the hub's `main`.
+Run together in the cloud; not run in the game. The owner decided the same day that it is in
+`app-v0.0.1`: its checks on the PC are in step 3 below, before the tag.
+
+**Before it (2026-12-24, `claude/addon-list-design`): the design of the list** (D13, §3.5).
 
 **The owner's next steps, in this order.** 1 and 2 need no update of the site,
 only the site running; any Windows PC with the game will do.
@@ -19,6 +21,11 @@ only the site running; any Windows PC with the game will do.
 3. **After the site's update:**
    - Row 6 of "Verify on the PC" ("In game"), then C1 to C13 of "Verify Connect this PC on
      the PC", both in `companion-app/README.md`.
+   - The addon list, with a new installer from **Run workflow** on "Release" that has it: rows 9 and 10
+     of "Verify in client" in `addons/ForeverFriends/README.md` (the lines for the game), then row 12
+     of "Verify on the PC".
+   - The tag waits until "What it sends" on the site's Companion page names the list from 0.0.1; the
+     hub's page said 0.0.2 on 2026-12-24 (corrected there, not here). No announcement on Home.
    - The tag, never over GitHub's Releases page (that would break the hub's Download):
      `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
      Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC".
@@ -251,7 +258,7 @@ decided scope**: the owner can reorder or cut it.
    Piece 9 leaves these **open for the owner**:
    - the `docs/CONTRACT.md` §5 change for the Deck: the user-service unit file and the
      program copy;
-   - whether "the first release waits for piece 8" applies to the father's Deck;
+   - whether "the first release waits for piece 8" applies to that friend's Deck;
    - who builds the Linux release;
    - "autostart only once linked" (`docs/CONTRACT.md` §3.1 step 4, near line 181), now for the
      unit;

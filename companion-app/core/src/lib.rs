@@ -16,6 +16,7 @@
 //! ([`app_log::Logger`], [`config::Store`], whatever the app keeps in managed state) are shared
 //! through `Arc`. Build the per-call values inside the closure that runs on the blocking thread.
 
+pub mod addons;
 pub mod app_log;
 pub mod atomic_file;
 pub mod clock;

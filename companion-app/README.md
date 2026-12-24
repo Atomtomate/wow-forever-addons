@@ -22,7 +22,8 @@ No hub address is in this repository: the site's link carries it, or the member 
   shows a code and the site's page (with **Copy**) where a logged-in member presses Link.
 - **Afterwards:** the background loop of the core (`service::run`, the same function the
   headless program runs) syncs, and the window lists who is in game first ("In game · last on
-  <character>", the D8 revision's wording), then everyone with their main. An older
+  <character>", the D8 revision's wording), then everyone with their main. The characters go up
+  with this PC's addon list (`docs/CONTRACT.md` §3.5). An older
   hub that does not say who is in game gets one plain list. No times are shown. Once linked,
   the window has two tabs, **Friends** and **Settings** (this PC's link, and the same start
   with the computer switch as the tray menu).
@@ -171,6 +172,7 @@ here are the way by hand.
 | 9 | Failure wording: on a fresh config folder (rename `%LOCALAPPDATA%\ForeverFriends`), try `https://nowhere.invalid`, then a wrong game folder. | "Could not reach the site (...). Check the address and the internet connection, then press Connect again." and "That is not the game's _forever_ folder (it holds Interface and WTF)."; the fields keep what you typed. |
 | 10 | On the site, remove this PC from your profile; wait up to five minutes. | "This PC is no longer linked to the site. Connect it again." on the first screen. |
 | 11 | The published installer, signed out of GitHub, in Edge: follow the release notes; afterwards check `docs/CONTRACT.md` §5.2 with `dir` and `reg query`, before and after uninstalling. | The warnings and buttons as the notes name them; **Run Forever Friends** ticked; the tray note after Finish. Write down each §5.2 line that differs. |
+| 12 | Before the tag, with an installer that has the addon list (**Run workflow** on "Release") and the site updated: restart the game, play, log out, wait a minute, open **Members** on the site and click **Addons** under your name. | The same list as the game's own addon list with **All** chosen in its menu and the groups closed, without Forever Friends' two folders: readable names (no colour codes), versions, "off" behind one switched off for all characters. |
 
 The update, once `app-v0.0.1` is installed and `app-v0.0.2` is published. CI installs one with a
 throwaway key from its own machine; it cannot show GitHub's real address, what Defender, SmartScreen
@@ -308,7 +310,7 @@ Evaluation.
 
 `forever-friends-headless` does the companion's jobs with no window, as a `systemctl --user`
 service, because Game Mode has no tray and no desktop autostart (D10). The owner sets it up once,
-in Desktop Mode, in Konsole (or over `ssh`); the father then just plays.
+in Desktop Mode, in Konsole (or over `ssh`); the friend then just plays.
 
 ```sh
 mkdir -p ~/.local/bin && cd ~/.local/bin
@@ -339,7 +341,7 @@ flags, then `service install`.
 Expected, **not yet observed on a Deck** (check with `status`, and the table below):
 
 - That the game is seen as running under Proton (S1, S1b). If not, `status` says
-  "Game running: no" and everything else still works: the father just never shows as in game.
+  "Game running: no" and everything else still works: the friend just never shows as in game.
 - That a user service runs while the Deck is in Game Mode: from another PC, `ssh` in during
   play and run `status` (the service should be `active`).
 - That it survives a SteamOS update: `~/.config` and `~/.local` live on `/home`, which an

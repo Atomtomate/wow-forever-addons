@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use super::parse::{ParseError, Table, Value, parse};
+use crate::addons;
 use crate::pathx::lookup_ci;
-use crate::wire::{Character, MAX_CHARACTERS, MAX_FIELD_BYTES, MAX_SKILLS, Skill};
+use crate::wire::{Addon, Character, MAX_ADDONS, MAX_CHARACTERS, MAX_FIELD_BYTES, MAX_SKILLS, Skill};
 
 /// The version of the §1 file this reader knows; the sync body's version is another number and
 /// the two change separately.
@@ -88,6 +89,9 @@ pub struct Snapshot {
     /// The merge over every file that was read, as the sync sends it: newest `seen` first, at
     /// most 50, skill names dropped.
     pub characters: Vec<Character>,
+    /// The addon list to send (§3.5): of the files that have one, the one with the newest
+    /// character `seen`, the earlier path winning a tie. `None` when no file has one.
+    pub addons: Option<Vec<Addon>>,
 }
 
 /// A character with the raw bytes sorting and merging use.
@@ -110,10 +114,17 @@ struct Entry {
 pub fn read(game_root: &Path) -> Snapshot {
     let mut snap = Snapshot::default();
     let mut merged: BTreeMap<Vec<u8>, Entry> = BTreeMap::new();
+    let mut listed: Option<(i64, Vec<Addon>)> = None;
     for (rel, full) in find_files(game_root) {
         let (result, fingerprint) = read_one(&full, &|| {});
         let problem = match result {
-            Ok(entries) => {
+            Ok((entries, list)) => {
+                if let Some(list) = list {
+                    let seen = entries.values().map(|e| e.ch.seen).max().unwrap_or(0);
+                    if listed.as_ref().is_none_or(|(newest, _)| seen > *newest) {
+                        listed = Some((seen, list));
+                    }
+                }
                 for (key, e) in entries {
                     if merged.get(&key).is_none_or(|old| e.ch.seen > old.ch.seen) {
                         merged.insert(key, e);
@@ -138,6 +149,7 @@ pub fn read(game_root: &Path) -> Snapshot {
     });
     all.truncate(MAX_CHARACTERS);
     snap.characters = all.into_iter().map(|e| e.ch).collect();
+    snap.addons = listed.map(|(_, list)| list);
     snap
 }
 
@@ -192,12 +204,14 @@ fn fingerprint(md: &fs::Metadata) -> String {
 }
 
 type Entries = BTreeMap<Vec<u8>, Entry>;
+/// One file's characters, and its addon list when it has one.
+type Contents = (Entries, Option<Vec<Addon>>);
 
 /// Reads one file through one handle: the size, the modification time and the bytes all come
 /// from the file that was opened, so a file replaced while it is read gives the old content
 /// with the old fingerprint, consistently. `after_open` runs between opening and reading (a test
 /// hook).
-fn read_one(path: &Path, after_open: &dyn Fn()) -> (Result<Entries, Problem>, String) {
+fn read_one(path: &Path, after_open: &dyn Fn()) -> (Result<Contents, Problem>, String) {
     let io_problem = |e: io::Error| Problem::Io(e.kind());
     let mut f = match fs::File::open(path) {
         Ok(f) => f,
@@ -219,7 +233,9 @@ fn read_one(path: &Path, after_open: &dyn Fn()) -> (Result<Entries, Problem>, St
     if buf.len() as u64 > MAX_FILE_BYTES {
         return (Err(Problem::TooLarge), fp);
     }
-    let result = parse(&buf).map_err(Problem::Syntax).and_then(|top| characters(&top));
+    let result = parse(&buf)
+        .map_err(Problem::Syntax)
+        .and_then(|top| Ok((characters(&top)?, addon_list(&top))));
     (result, fp)
 }
 
@@ -312,6 +328,27 @@ fn characters(top: &BTreeMap<String, Value>) -> Result<Entries, Problem> {
         );
     }
     Ok(out)
+}
+
+/// `ForeverFriendsDB.addons.list` as it is sent, `None` when the file has none. An entry that is
+/// not a table, or has no name to send, is skipped.
+fn addon_list(top: &BTreeMap<String, Value>) -> Option<Vec<Addon>> {
+    let Some(Value::Table(db)) = top.get("ForeverFriendsDB") else {
+        return None;
+    };
+    let Value::Table(addons) = db.get("addons") else {
+        return None;
+    };
+    let Value::Table(list) = addons.get("list") else {
+        return None;
+    };
+    let entry = |v: &Value| {
+        let Value::Table(t) = v else { return None };
+        let text = |name: &str| go_lossy(as_bytes(t.get(name)).unwrap_or(&[]));
+        let off = *t.get("off") == Value::Bool(true);
+        addons::entry(&text("folder"), &text("title"), &text("version"), off)
+    };
+    Some(list.list().into_iter().filter_map(entry).take(MAX_ADDONS).collect())
 }
 
 fn skills(sk: &Table) -> Vec<Skill> {

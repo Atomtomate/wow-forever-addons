@@ -1,7 +1,7 @@
 # ForeverFriends
 
-Records the character you play into SavedVariables, for the group's hub, and shows the group's
-member list with `/ff`. It reads only: it never acts for you (D5), has no file or network access,
+Records the character you play and which addons you have into SavedVariables, for the group's hub,
+and shows the group's member list with `/ff`. It reads only: it never acts for you (D5), has no file or network access,
 prints nothing at login, and shows no time about anyone.
 
 ## Install
@@ -23,6 +23,8 @@ folder, `ForeverFriendsData`, the addon still records the character and `/ff` sa
 
 The addon records at login, on a level-up, a moment after the skill lines change, and at logout.
 The client writes `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFriends.lua` at logout and `/reload`.
+At login it also writes the addon list the logged-in members see on the site: the game's own list
+with its groups closed, without the game's addons and ours (`docs/CONTRACT.md` §3.5).
 
 ## The data
 
@@ -64,3 +66,10 @@ realm is `UnitName`'s second return; class and race tokens are as documented.
 8. After a level-up: does the log show the new level (is the event's first argument the new
    level)? How often `SKILL_LINES_CHANGED` fires at login and in combat. No Lua error or taint at
    login (`/console scriptErrors 1`).
+9. The addon list, with one addon of many folders installed:
+   `/run for i=1,C_AddOns.GetNumAddOns() do local n,t,_,_,_,s=C_AddOns.GetAddOnInfo(i) local m=C_AddOns.GetAddOnMetadata print(n,t,s,m(i,"Group"),m(i,"Version"),C_AddOns.GetAddOnEnableState(i)) end`:
+   do its parts name it as their group, what do the game's own say (`SECURE`?), is the last number 0
+   for one switched off for all characters?
+10. After `/reload`: does `/dump ForeverFriendsDB.addons` match the game's list with **All** chosen in
+    its menu and the groups closed? A list only partly shown by `/dump` is counted with
+    `/dump #ForeverFriendsDB.addons.list`.

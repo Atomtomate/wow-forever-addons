@@ -5,7 +5,7 @@ assistant in the loop. Each addon lives under `addons/<Name>/`; lint, tests and 
 loop are shared.
 
 - **ForeverFriends** links the game to the group's site (the hub): it records the character
-  being played and shows who is whose character. A small **companion** program on each
+  being played and the addons installed, and shows who is whose character. A small **companion** program on each
   member's PC installs it and carries the data, because an addon cannot reach the network
   (`docs/DECISIONS.md` D6 to D8, formats in `docs/CONTRACT.md`).
 - **MarketScan** records auction-house prices. Merged, not yet run in the client.

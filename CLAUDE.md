@@ -34,7 +34,10 @@ here too (lightweight, decisions written down, the owner merges).
   from `impl-director` first, a specialist in its own worktree, one `pr-review` pass before the
   owner sees the pull request. `.claude/agents/CLAUDE.md` is the fleet's manual and
   `.claude/agents.local.md` this repository's answers to it. A session whose list of agents
-  does not show the fleet runs a definition through the manual's fallback. The tracker's
+  does not show the fleet runs a definition through the manual's fallback. That fallback runs the
+  file: where `.claude/agents/pr-review.md` is missing there is no review, and the session attaches
+  `Atomtomate/agents` (add_repo, then `git submodule update --init .claude/agents`) or says it is
+  blocked. The tracker's
   scripts, boards and hooks are not taken: this stays lightweight. Activate the hooks once per
   clone with `git config core.hooksPath .githooks`; `post-checkout` fills the fleet submodule
   in a new worktree, which a cloud session can only do when `Atomtomate/agents` is among its

@@ -2,7 +2,7 @@
 use super::*;
 use crate::config::ConfigDir;
 use crate::savedvars::{File, Problem};
-use crate::wire::{Character, RosterMember};
+use crate::wire::{Addon, Character, RosterMember};
 
 type Next = Box<dyn FnMut(usize, &SyncRequest) -> (SyncResponse, Answer)>;
 
@@ -122,6 +122,7 @@ fn file_snap(fp: &str, chars: &[&str]) -> Snapshot {
                 ..Character::default()
             })
             .collect(),
+        addons: None,
     }
 }
 
@@ -336,4 +337,40 @@ fn a_wake_from_sleep_forgives_failures() {
     r.advance(&mut s, 300);
     assert!(r.reqs.iter().all(|q| q.outage.is_none()));
     assert!(!r.logs.iter().any(|l| l.contains("not reachable")));
+}
+
+/// `file_snap` with a list of `n` addons whose names serialise to 384 bytes each.
+fn listed_snap(fp: &str, chars: &[&str], n: usize) -> Snapshot {
+    let addon = Addon {
+        name: "<".repeat(64),
+        ..Addon::default()
+    };
+    Snapshot {
+        addons: Some(vec![addon; n]),
+        ..file_snap(fp, chars)
+    }
+}
+
+#[test]
+fn the_addon_list_goes_with_the_characters_and_only_with_them() {
+    let (_t, st) = store();
+    let (mut s, mut r) = (Syncer::new(&st), Rig::new());
+    r.snap = listed_snap("1-1", &["Thrall"], 2);
+    r.advance(&mut s, 2 * IDLE_EVERY);
+    assert_eq!(r.reqs[0].addons.as_ref().map(|a| a.list.len()), Some(2));
+    assert!(r.reqs[1..].iter().all(|q| q.addons.is_none()));
+    r.snap = listed_snap("2-2", &[], 2);
+    assert_eq!(r.advance(&mut s, TICK), 1);
+    assert_eq!(r.last().addons, None);
+}
+
+#[test]
+fn a_list_that_would_make_the_body_too_large_is_left_out_and_logged() {
+    let (_t, st) = store();
+    let (mut s, mut r) = (Syncer::new(&st), Rig::new());
+    r.snap = listed_snap("1-1", &["Thrall"], 400);
+    r.advance(&mut s, TICK);
+    assert_eq!(r.reqs[0].addons, None);
+    assert_eq!(r.reqs[0].characters.len(), 1);
+    assert!(r.logs.iter().any(|l| l.contains("addon list")), "{:?}", r.logs);
 }

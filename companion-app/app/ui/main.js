@@ -327,7 +327,7 @@
     $("pc-title").textContent = away ? "Synced in the background" : "Linked to the site";
     $("pc-sub").textContent = away
       ? "Another copy of the companion looks after this PC."
-      : "Sends your characters and keeps the addon up to date.";
+      : "Sends your characters and your addon list, and keeps the Forever Friends addon up to date.";
   }
 
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));

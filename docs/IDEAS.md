@@ -10,10 +10,9 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
 - **MarketScan** — merged (PR #1), not yet run in the client. One-button full scan of the
   auction house, per-item minimum buyout, median, quantity and auction count, stored compactly
   in SavedVariables with a timestamp. Its "Verify in client" list is still open.
-- **Addon list per member** — next: designed 2026-12-24, waiting for the owner's yes
-  (`docs/DECISIONS.md` D13, `docs/CONTRACT.md` §3.5). Name, version and whether it is switched off,
-  for each addon a member has in the game, shown to the group on the hub. The hub's half first, then
-  the app and the addon for `app-v0.0.2`; `app-v0.0.1` does not wait for it.
+- **Addon list per member** — built 2026-12-24 for `app-v0.0.1` (`docs/DECISIONS.md` D13,
+  `docs/CONTRACT.md` §3.5), not yet run in the client. Name, version and whether it is switched off, for each addon a
+  member has in the game, shown to the group on the hub.
 - **Whose character is this, in the tooltip** — next. One line on a player's tooltip when the
   name is a member's character. Waits for a look at the tooltip hook in the real client, where
   unit names can be secret values (`docs/RESEARCH.md` §6); a tooltip that errors nags on every
@@ -45,7 +44,7 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
   in game: the program does not look for the game on macOS, and on Linux a game under Wine or
   Proton runs as the loader, not as a file in the game folder (matching the process's command
   line is the likely way; nobody has tried it). Needs someone with a Mac and someone on Linux
-  to run the checks. D13 proposes the addon list first; the owner's yes settles it. Since D9
+  to run the checks. The addon list (D13) came first. Since D9
   (2026-11-14) this is done in the companion app: piece 6 of the plan in
   `docs/HANDOFF.md`. The Deck part (Linux, game detection under Proton, a user service) is
   piece 9 and comes right after the first Windows release (D12); macOS and the Linux desktop stay in piece 6.
