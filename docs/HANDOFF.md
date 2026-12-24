@@ -4,10 +4,8 @@ Read this after `CLAUDE.md`. Replace it when the next session closes.
 
 **Last (2026-12-24, `claude/addon-list-build`): the addon list, the app's and the addon's half**
 (`docs/DECISIONS.md` D13, decided; `docs/CONTRACT.md` §3.5). The site's half is in the hub's `main`.
-Run together in the cloud; not run in the game. Left for the PC: rows 9 and 10 of "Verify in client"
-in `addons/ForeverFriends/README.md` and row 12 of "Verify on the PC". The release tagged after the
-merge is the first to carry it: merged before the tag in step 3 it is in that release, else in a
-later one. The owner says which.
+Run together in the cloud; not run in the game. The owner decided the same day that it is in
+`app-v0.0.1`: its checks on the PC are in step 3 below, before the tag.
 
 **Before it (2026-12-24, `claude/addon-list-design`): the design of the list** (D13, §3.5).
 
@@ -23,6 +21,9 @@ only the site running; any Windows PC with the game will do.
 3. **After the site's update:**
    - Row 6 of "Verify on the PC" ("In game"), then C1 to C13 of "Verify Connect this PC on
      the PC", both in `companion-app/README.md`.
+   - The addon list, with a new installer from **Run workflow** on "Release" that has it: rows 9 and 10
+     of "Verify in client" in `addons/ForeverFriends/README.md` (the lines for the game), then row 12
+     of "Verify on the PC".
    - The tag, never over GitHub's Releases page (that would break the hub's Download):
      `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
      Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC".

@@ -709,7 +709,7 @@ anything from the saved data or settings of other addons, which nobody reads.
 - [ ] The Companion page's "What it sends" names it, with the app version that starts it, and its "What
   it never sends" stays true. A decision entry says what the hub now keeps per PC (its D17 counts it).
 
-#### Checklist for the app and the addon (one pull request, after the hub's)
+#### Checklist for the app and the addon (one pull request, after the hub's; in `app-v0.0.1`)
 
 - [x] The addon: the choosing as a pure function in a file of its own, the reading in `Core.lua`; the
   addon's `## Version` raised, so that an older copy of the app leaves the newer addon alone.

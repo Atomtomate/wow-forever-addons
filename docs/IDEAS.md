@@ -10,8 +10,8 @@ The durable backlog; entries are updated, never deleted. Status words: **next**,
 - **MarketScan** — merged (PR #1), not yet run in the client. One-button full scan of the
   auction house, per-item minimum buyout, median, quantity and auction count, stored compactly
   in SavedVariables with a timestamp. Its "Verify in client" list is still open.
-- **Addon list per member** — built 2026-12-24 (`docs/DECISIONS.md` D13, `docs/CONTRACT.md`
-  §3.5), not yet run in the client. Name, version and whether it is switched off, for each addon a
+- **Addon list per member** — built 2026-12-24 for `app-v0.0.1` (`docs/DECISIONS.md` D13,
+  `docs/CONTRACT.md` §3.5), not yet run in the client. Name, version and whether it is switched off, for each addon a
   member has in the game, shown to the group on the hub.
 - **Whose character is this, in the tooltip** — next. One line on a player's tooltip when the
   name is a member's character. Waits for a look at the tooltip hook in the real client, where

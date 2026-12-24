@@ -539,9 +539,14 @@ Nothing else is shown: §3.5 has what stays off the page. A member without a lis
    can take it. Whoever connects after that has the question in the app point there. *The gap:* the
    app updates within hours, so a friend who does not open the site first learns it later. A line in
    the app's window would not close it: no window opens after an update (D11).
+   *2026-12-24, the owner:* the list goes into the first Windows version, `app-v0.0.1`. Every friend's
+   first version sends it and "What it sends" on the Companion page tells them before they install, so
+   the gap is closed and the announcement on Home is not needed.
 7. **Order.** The hub, then the app with the addon in one pull request. `app-v0.0.1` does not wait;
    `app-v0.0.2` with the list also shows that the app updates itself (rows U1 to U4). If the hub's
    half is merged before the server's next update, one update is enough; nothing breaks if it is not.
+   *2026-12-24, the owner:* the list is in `app-v0.0.1`, so it is merged before the tag and checked on
+   the PC before it. Rows U1 to U4 are tried with whatever `app-v0.0.2` brings.
 8. **Proof.** Specs with a simulated `C_AddOns`, the core's and the hub's tests, and the three real
    programs run together in the cloud, once more against the hub of 2026-11-13. Left for the game,
    in "Verify in client" of `addons/ForeverFriends/README.md`:
