@@ -1,3 +1,16 @@
 {
-  "autoCompactWindow": 400000
+  "autoCompactWindow": 400000,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "awk '/^## /{p=($0~/^## Sessions/)} /^<!-[-]/{c=1} p&&!c; /-[-]>/{c=0}' \"$CLAUDE_PROJECT_DIR/.claude/agents.local.md\" 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -5,7 +5,7 @@ World of Warcraft: Forever addons for a friend group of 5–15. `README.md` is t
 `docs/IDEAS.md` the backlog, `docs/FEATURES.md` the full features (never dropped; read it when
 planning), `docs/HANDOFF.md` what the last session left in flight — read it first. The
 group's community site is `Atomtomate/wow-forever-hub`; its CLAUDE.md's working style applies
-here too (lightweight, decisions written down, the owner merges).
+here too (lightweight, decisions written down).
 
 ## Facts that do not move until the client proves otherwise
 
@@ -54,11 +54,13 @@ here too (lightweight, decisions written down, the owner merges).
   `docs/HANDOFF.md`, with the exact `/dump` or `/run` line to try.
 - A pull request is a draft only while it is being worked on. Once CI is green and its reviews
   are folded it is marked ready for review, which is what tells the owner to look; a stacked
-  one says "merge after #N" in its first line. The owner says merge.
-  **One exception** (the owner, 2026-12-06: "these text only PRs can be merged without asking
+  one says "merge after #N" in its first line. Who merges what is
+  `.claude/agents/coordinator/coordinator.md`, "Merging".
+  **Pre-approved here** (the owner, 2026-12-06: "these text only PRs can be merged without asking
   me, this breaks the workflow"): a pull request that only changes the record (`docs/` and
   the prose of a `CLAUDE.md` or README; no code, no format in `docs/CONTRACT.md`, no decision
-  the owner has not already taken) is merged by the session that wrote it once CI is green.
+  the owner has not already taken) is merged by the session that wrote it, after
+  `pr-review`, once CI is green.
 - **One session carries one pull request, from its brief to ready for review, then ends.** Work
   is cut so that each piece finishes inside one session, and the next piece starts from this
   file, `docs/HANDOFF.md` and the contract, not from a carried conversation. A piece that

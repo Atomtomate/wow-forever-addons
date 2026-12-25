@@ -8,8 +8,8 @@ copying it, and it is short on purpose: every agent reads it cold, every run.
 Mounted on 2026-11-13 at the owner's direction ("we have this agent fleet ... that is used
 for software products"), when the repository grew a companion program beside the Lua addons. What is
 taken from the fleet: its agents, the plan before code, the one `pr-review` pass with its report
-on disk, friction notes. What is not: the tracker's scripts, boards, hooks and close block. This
-repository stays lightweight (`CLAUDE.md`).
+on disk, friction notes, the hook that prints "Sessions". What is not: the tracker's scripts, boards
+and close block. This repository stays lightweight (`CLAUDE.md`).
 
 ## File ownership
 
@@ -53,13 +53,31 @@ breaking for the other two parties: say so.
 ## Where direction and the record live
 
 - What this is and why: `README.md`, `docs/DECISIONS.md` (append-only; a decision changes by a
-  new entry), `docs/RESEARCH.md` (facts marked by how they were checked).
+  new entry), `docs/RESEARCH.md` (facts marked by how they were checked). A business rule goes where
+  `coding/coding.md` says, into the directory's `CLAUDE.md`; `docs/DECISIONS.md` keeps why it was
+  decided and does not repeat it.
 - What is out of scope: `docs/IDEAS.md`. An entry marked later or parked is not to be built
   early; say so if a change does.
 - What is in flight: `docs/HANDOFF.md`, one file, replaced by the session that closes. It is
-  this repository's handoff; there is no `docs/handoffs/` directory, no roadmap, no board.
+  this repository's handoff; there is no `docs/handoffs/` directory and no board.
   Open pull requests: `gh api repos/Atomtomate/wow-forever-addons/pulls`.
+- The roadmap: the plan on the desk's page, which the coordinator keeps ("Sessions"), fed from
+  `docs/IDEAS.md`.
 - Friction notes: `docs/friction/`, rules in its README.
+
+## Sessions
+
+This repository is public: the links, the scheduled tasks and what the owner allowed are in the same
+section of `Atomtomate/wow-forever-hub`'s `.claude/agents.local.md` (private). Never copy them here,
+nor a link to a session into a commit message.
+
+- Coordinator (2026-12-23): the session "Coordinator Forever Friends", for both repositories.
+- Desk (2026-12-23): the session "Forever Friends: desk".
+- Documentation session (2026-12-25): none yet, and no pages folder.
+- Pre-approved kinds of change: a pull request that changes only the record (2026-12-06,
+  `CLAUDE.md`, "Working agreement").
+- Exempt from `pr-review` (2026-12-25): nothing.
+- Busy mode: off (2026-12-24).
 
 ## Review reports and modes
 
@@ -79,8 +97,7 @@ with the keys `date, repo, pr, source, kind, angle, rank, claim, checked, outcom
 | large | a format changes, or more than one party is touched | `impl-director`'s plan, read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
 
 A question only the owner can answer is asked, in either mode. It goes to the coordinator, who gives
-it to the project's desk, the session "Forever Friends: desk"; merges are asked in the
-coordinator's own chat.
+it to the desk ("Sessions"), merges included.
 
 ## Invariants `pr-review` enforces
 
