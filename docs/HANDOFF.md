@@ -12,8 +12,9 @@ Run together in the cloud; not run in the game. The owner decided the same day t
 **The owner's next steps, in this order.** 1 and 2 need no update of the site,
 only the site running; any Windows PC with the game will do.
 
-1. **The app, linked by hand**, with the installer from **Run workflow** on "Release" (at the bottom of
-   the run's page, under Artifacts): rows 1 to 5, 7, 8 and 10 of "Verify on the PC" in
+1. **The app, linked by hand**, with the installer of run 51599465622 (at the bottom of
+   the run's page, under Artifacts; it has the addon list) or a newer one from **Run workflow** on
+   "Release": rows 1 to 5, 7, 8 and 10 of "Verify on the PC" in
    `companion-app/README.md`, then L1 to L6 of "Verify the look on the
    PC" (L6 before L5: row 10 unlinked the PC, and L6 links it again). Row 9 is not in this round.
 2. **The key**: the four steps under piece 7 below. A session puts the public line into
@@ -21,11 +22,9 @@ only the site running; any Windows PC with the game will do.
 3. **After the site's update:**
    - Row 6 of "Verify on the PC" ("In game"), then C1 to C13 of "Verify Connect this PC on
      the PC", both in `companion-app/README.md`.
-   - The addon list, with a new installer from **Run workflow** on "Release" that has it: rows 9 and 10
-     of "Verify in client" in `addons/ForeverFriends/README.md` (the lines for the game), then row 12
-     of "Verify on the PC".
-   - The tag waits until "What it sends" on the site's Companion page names the list from 0.0.1; the
-     hub's page said 0.0.2 on 2026-12-24 (corrected there, not here). No announcement on Home.
+   - The addon list: row 12 of "Verify on the PC". Rows 9 and 10 of "Verify in client" in
+     `addons/ForeverFriends/README.md` (the lines for the game) need no update of the site and go with
+     step 1. No announcement on Home.
    - The tag, never over GitHub's Releases page (that would break the hub's Download):
      `git fetch origin; git tag app-v0.0.1 origin/main; git push origin app-v0.0.1`. Then on GitHub:
      Actions, the run, **Review deployments**, **Approve**. Then row 11 of "Verify on the PC".

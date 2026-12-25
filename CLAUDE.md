@@ -54,8 +54,9 @@ here too (lightweight, decisions written down, the owner merges).
   `docs/HANDOFF.md`, with the exact `/dump` or `/run` line to try.
 - A pull request is a draft only while it is being worked on. Once CI is green and its reviews
   are folded it is marked ready for review, which is what tells the owner to look; a stacked
-  one says "merge after #N" in its first line. The owner says merge.
-  **One exception** (the owner, 2026-12-06: "these text only PRs can be merged without asking
+  one says "merge after #N" in its first line. Who merges what is
+  `.claude/agents/coordinator/coordinator.md`, "Merging".
+  **Pre-approved here** (the owner, 2026-12-06: "these text only PRs can be merged without asking
   me, this breaks the workflow"): a pull request that only changes the record (`docs/` and
   the prose of a `CLAUDE.md` or README; no code, no format in `docs/CONTRACT.md`, no decision
   the owner has not already taken) is merged by the session that wrote it once CI is green.

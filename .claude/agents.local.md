@@ -61,6 +61,17 @@ breaking for the other two parties: say so.
   Open pull requests: `gh api repos/Atomtomate/wow-forever-addons/pulls`.
 - Friction notes: `docs/friction/`, rules in its README.
 
+## Sessions
+
+This repository is public: the links, the scheduled tasks and what the owner allowed are in the same
+section of `Atomtomate/wow-forever-hub`'s `.claude/agents.local.md` (private). Never copy them here.
+
+- Coordinator (2026-12-23): the session "Coordinator Forever Friends", for both repositories.
+- Desk (2026-12-23): the session "Forever Friends: desk".
+- Pre-approved kinds of change: a pull request that changes only the record (2026-12-06,
+  `CLAUDE.md`, "Working agreement").
+- Busy mode: off (2026-12-24).
+
 ## Review reports and modes
 
 `pr-review`'s brief is written by the session and names the head commit, the base, the command
@@ -79,8 +90,7 @@ with the keys `date, repo, pr, source, kind, angle, rank, claim, checked, outcom
 | large | a format changes, or more than one party is touched | `impl-director`'s plan, read by `pr-review` before code | specialists, each in its own worktree | one `pr-review` |
 
 A question only the owner can answer is asked, in either mode. It goes to the coordinator, who gives
-it to the project's desk, the session "Forever Friends: desk"; merges are asked in the
-coordinator's own chat.
+it to the desk ("Sessions"), merges included.
 
 ## Invariants `pr-review` enforces
 
