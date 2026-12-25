@@ -73,8 +73,10 @@ nor a link to a session into a commit message.
 
 - Coordinator (2026-12-23): the session "Coordinator Forever Friends", for both repositories.
 - Desk (2026-12-23): the session "Forever Friends: desk".
+- Documentation session (2026-12-25): none yet, and no pages folder.
 - Pre-approved kinds of change: a pull request that changes only the record (2026-12-06,
   `CLAUDE.md`, "Working agreement").
+- Exempt from `pr-review` (2026-12-25): nothing.
 - Busy mode: off (2026-12-24).
 
 ## Review reports and modes
